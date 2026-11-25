@@ -15,11 +15,28 @@ export function createApp(config) {
   if (config.trustProxy) app.set('trust proxy', 1);
   app.disable('x-powered-by');
   app.use(requestContext);
-  app.use(helmet({ crossOriginResourcePolicy: { policy: 'cross-origin' } }));
+  app.use(helmet({
+    crossOriginResourcePolicy: { policy: 'cross-origin' },
+    contentSecurityPolicy: {
+      directives: {
+        defaultSrc: ["'self'"],
+        scriptSrc: ["'self'", "'unsafe-inline'", "'unsafe-eval'", 'https://cdn.jsdelivr.net'],
+        scriptSrcElem: ["'self'", "'unsafe-inline'", 'https://cdn.jsdelivr.net'],
+        styleSrc: ["'self'", "'unsafe-inline'", 'https://cdn.jsdelivr.net', 'https://fonts.googleapis.com'],
+        fontSrc: ["'self'", 'https://fonts.gstatic.com', 'https://cdn.jsdelivr.net'],
+        imgSrc: ["'self'", 'data:', 'https:'],
+        connectSrc: ["'self'", '*'],
+      },
+    },
+  }));
   app.use(cors({
     origin(origin, callback) {
       if (!origin || config.corsOrigins.includes(origin)) return callback(null, true);
-      if (config.nodeEnv !== 'production' && config.corsOrigins.length === 0) return callback(null, true);
+      // In development, allow localhost/127.0.0.1 (e.g. Scalar docs at :4000, Vite at :5173, etc.)
+      if (config.nodeEnv !== 'production') {
+        if (/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)) return callback(null, true);
+        if (config.corsOrigins.length === 0) return callback(null, true);
+      }
       return callback(Object.assign(new Error('Origin not allowed by CORS'), { status: 403, code: 'CORS_ORIGIN_DENIED' }));
     },
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
@@ -33,6 +50,7 @@ export function createApp(config) {
   const globalLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: Number(process.env.API_RATE_LIMIT || 300), standardHeaders: 'draft-7', legacyHeaders: false, handler: (req, res) => res.status(429).json({ success: false, error: 'Too many requests. Please try again later.', code: 'RATE_LIMITED', requestId: req.id }) });
   const authLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: Number(process.env.AUTH_RATE_LIMIT || 20), standardHeaders: 'draft-7', legacyHeaders: false, handler: (req, res) => res.status(429).json({ success: false, error: 'Too many authentication attempts. Please try again later.', code: 'AUTH_RATE_LIMITED', requestId: req.id }) });
 
+  app.get('/favicon.ico', (_req, res) => res.status(204).end());
   app.get('/api/health', (_req, res) => res.json({ success: true, status: 'ok', service: 'bluecode-os-api' }));
   app.get('/api/ready', async (_req, res, next) => {
     try {
