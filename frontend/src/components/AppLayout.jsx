@@ -1,4 +1,4 @@
-import { clearSession } from "../api";
+import { clearSession, post } from "../api";
 
 import founderLogo from "../assets/founder-logo.png";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
@@ -7,6 +7,7 @@ import {
   BarChart3,
   Bell,
   Compass,
+  ChevronDown,
   FileBarChart2,
   Inbox,
   LayoutDashboard,
@@ -19,7 +20,7 @@ import {
   Users,
   X,
 } from "lucide-react";
-import { useState } from "react";
+import { useState, useEffect, useRef } from "react";
 import { usePrototype } from "../context/PrototypeContext";
 import { DemoNotice } from "./UI";
 
@@ -90,7 +91,19 @@ const navItems = [
 export default function AppLayout() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
-  const logout = () => { clearSession(); window.location.assign('/login'); };
+  const profileRef = useRef(null);
+  const [signingOut, setSigningOut] = useState(false);
+  useEffect(() => {
+    const close = e => { if (!profileRef.current?.contains(e.target)) setProfileOpen(false); };
+    document.addEventListener('pointerdown', close);
+    return () => document.removeEventListener('pointerdown', close);
+  }, []);
+  const logout = async () => {
+    if (signingOut) return;
+    setSigningOut(true);
+    try { await post('/auth/logout', {}); } catch (error) { console.warn('Server sign-out failed', error.message); }
+    finally { clearSession(); window.location.replace('/login'); }
+  };
 
   const { account } = usePrototype();
   const navigate = useNavigate();
@@ -189,7 +202,6 @@ export default function AppLayout() {
           </div>
 
           <div className="topbar-right">
-            <NavLink to="/pages" className="button button-secondary">All pages</NavLink>
             <span className="prototype-label">
               <span />
               Development mode
@@ -205,18 +217,23 @@ export default function AppLayout() {
               <Bell size={18} />
             </button>
 
-            <div className="profile-dropdown-wrap" onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget)) setProfileOpen(false); }} onKeyDown={e => { if(e.key === 'Escape') setProfileOpen(false); }}>
+            <div ref={profileRef} className="profile-dropdown-wrap" onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget)) setProfileOpen(false); }} onKeyDown={e => { if(e.key === 'Escape') setProfileOpen(false); }}>
             <button type="button" className="user-menu profile-toggle" aria-expanded={profileOpen} onClick={() => setProfileOpen(v => !v)}>
               <div className="user-avatar">
-                {(account.name || "A").slice(0, 1).toUpperCase()}
+                {(account.name || "F").slice(0, 1).toUpperCase()}
               </div>
 
               <div>
-                <strong>{account.name || "Alex Morgan"}</strong>
+                <strong>{account.name || "Founder"}</strong>
                 <span>Founder</span>
               </div>
+              <ChevronDown size={15} aria-hidden="true" />
             </button>
-            {profileOpen && <div className="profile-dropdown"><button type="button" className="button button-secondary" onClick={logout}><LogOut size={16}/> Log out</button></div>}
+            {profileOpen && <div className="profile-dropdown founder-account-menu">
+              <div className="account-menu-heading"><strong>{account.name || 'Founder'}</strong><small>{account.email || 'Founder account'}</small></div>
+              <button type="button" onClick={() => { setProfileOpen(false); navigate('/settings'); }}><Settings size={17}/> Account settings</button>
+              <button type="button" className="account-signout" disabled={signingOut} onClick={logout}><LogOut size={17}/> {signingOut ? 'Signing out…' : 'Sign out'}</button>
+            </div>}
             </div>
           </div>
         </header>

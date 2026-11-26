@@ -22,7 +22,6 @@ import Reports from "./pages/Reports";
 import { usePrototype } from "./context/PrototypeContext";
 import { StandaloneAdminApp } from "./admin/StandaloneAdminApp.jsx";
 import AdminLoginPage from "./admin/AdminLoginPage.jsx";
-import { PageGalleryRoutes } from "./page-gallery/PageGallery.jsx";
 
 const onboardingPaths = [
   "/startup-setup",
@@ -104,7 +103,6 @@ export default function App() {
     <Routes>
       <Route path="/admin/login" element={<AdminLoginPage />} />
       <Route path="/admin/*" element={<StandaloneAdminApp />} />
-      {PageGalleryRoutes()}
       <Route path="/login" element={<Login />} />
 
       <Route

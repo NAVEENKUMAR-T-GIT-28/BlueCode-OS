@@ -1,6 +1,5 @@
 import { ArrowRight, Compass, ShieldCheck, Target, Eye, CheckCircle2 } from "lucide-react";
 import { useMemo, useState } from "react";
-import { Link } from "react-router-dom";
 import { usePrototype } from "../context/PrototypeContext";
 import founderLogo from "../assets/founder-logo.png";
 import { post } from "../api";
@@ -116,7 +115,6 @@ export default function Login() {
             {mode === "signin" && <button type="button" className="auth-reset-link" onClick={() => switchMode("forgot")}>Forgot password?</button>}
             {mode === "forgot" && <button type="button" className="auth-reset-link" onClick={() => switchMode("signin")}>Back to sign in</button>}
             {mode !== "forgot" && <p className="auth-switch">{mode === "create" ? "Already have an account?" : "New to BlueCode-OS?"} <button type="button" className="text-button" onClick={() => switchMode(mode === "create" ? "signin" : "create")}>{mode === "create" ? "Sign in" : "Create account"}</button></p>}
-            {mode === "signin" && <p className="auth-admin-entry"><ShieldCheck size={15} aria-hidden="true" /><span>Website administrator?</span> <Link to="/admin/login">Sign in to the admin console</Link></p>}
             {mode === "create" && <p className="agreement-storage-note">Agreement acceptance is recorded on the server. These documents are placeholders pending approval.</p>}
             {mode === "forgot" && <p className="agreement-storage-note">Password recovery is disabled until a verified recovery channel is configured.</p>}
           </div>
