@@ -1,0 +1,11 @@
+-- BlueCode OS uses Supabase PostgreSQL. The canonical schema is versioned in:
+--   backend/supabase/migrations/0001_initial_schema.sql
+--   backend/supabase/migrations/0002_atomic_registration.sql
+--   backend/supabase/migrations/0003_legal_consents_and_mock_services.sql
+--   backend/supabase/migrations/0004_workspace_documents.sql
+--   backend/supabase/migrations/0005_admin_mock_dataset.sql
+--   backend/supabase/migrations/0006_dedicated_admin_system.sql
+--
+-- Apply those migrations in order for a new database, or only the missing ones for
+-- an existing database. This root file is retained as a pointer because the former
+-- proposed schema here described a different model and must not be applied.

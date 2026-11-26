@@ -1,0 +1,144 @@
+
+import { Navigate, Route, Routes, useLocation } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { api } from "./api";
+import AppLayout from "./components/AppLayout";
+import Login from "./pages/Login";
+import StartupSetup from "./pages/StartupSetup";
+import ICPBuilder from "./pages/ICPBuilder";
+import ICPReview from "./pages/ICPReview";
+import BookingSetup from "./pages/BookingSetup";
+import Dashboard from "./pages/Dashboard";
+import Prospects from "./pages/Prospects";
+import ProspectIntelligence from "./pages/ProspectIntelligence";
+import Leads from "./pages/Leads";
+import DecisionMakers from "./pages/DecisionMakers";
+import Outreach from "./pages/Outreach";
+import FollowUps from "./pages/FollowUps";
+import NextBestAction from "./pages/NextBestAction";
+import Pipeline from "./pages/Pipeline";
+import SettingsPage from "./pages/SettingsPage";
+import Reports from "./pages/Reports";
+import { usePrototype } from "./context/PrototypeContext";
+import { StandaloneAdminApp } from "./admin/StandaloneAdminApp.jsx";
+import AdminLoginPage from "./admin/AdminLoginPage.jsx";
+import { PageGalleryRoutes } from "./page-gallery/PageGallery.jsx";
+
+const onboardingPaths = [
+  "/startup-setup",
+  "/icp-builder",
+  "/icp-review",
+  "/booking-setup"
+];
+
+
+function ScrollToTop() {
+  const { pathname } = useLocation();
+  useEffect(() => {
+    window.scrollTo({ top: 0, left: 0, behavior: "auto" });
+  }, [pathname]);
+  return null;
+}
+
+function RequireAuth({ children }) {
+  const location = useLocation();
+  const { hydrated, loadError, saveStatus } = usePrototype();
+  const [status, setStatus] = useState('loading');
+  useEffect(() => {
+    let alive = true;
+    api('/auth/me').then(() => { if (alive) setStatus('authenticated'); }).catch(() => { if (alive) setStatus('unauthenticated'); });
+    return () => { alive = false; };
+  }, []);
+  if (status === 'loading') return <div style={{ padding: 40 }}>Loading your workspace...</div>;
+  if (status !== 'authenticated') return <Navigate to="/login" replace state={{ from: location.pathname }} />;
+  if (!hydrated) return <div style={{padding:40}}>{loadError || 'Loading workspace…'} <button onClick={()=>window.location.reload()}>Retry</button></div>;
+  return <>{children}{saveStatus.startsWith('Save failed') && <div role="alert" style={{position:'fixed',bottom:0,right:0,background:'white',padding:12,zIndex:9999}}>{saveStatus} <button onClick={()=>window.location.reload()}>Reload (unsaved changes may be lost)</button></div>}</>;
+}
+
+function FlowGate({ children }) {
+  const {
+    icp,
+    icpApproved,
+    bookingUrl,
+    setupComplete
+  } = usePrototype();
+
+  const location = useLocation();
+
+  const hasBookingUrl = (() => {
+    try {
+      return new URL(bookingUrl).protocol === "https:";
+    } catch {
+      return false;
+    }
+  })();
+
+  // New workspaces complete company setup first, then build and review the ICP.
+  const requiredPath = !setupComplete
+    ? "/startup-setup"
+    : !icp
+      ? "/icp-builder"
+      : !icpApproved
+        ? "/icp-review"
+        : !hasBookingUrl
+          ? "/booking-setup"
+          : null;
+
+  const currentStep = onboardingPaths.indexOf(location.pathname);
+  const requiredStep = onboardingPaths.indexOf(requiredPath);
+
+  if (
+    requiredPath &&
+    (currentStep === -1 || currentStep > requiredStep)
+  ) {
+    return <Navigate to={requiredPath} replace />;
+  }
+
+  return children;
+}
+
+export default function App() {
+  return (
+    <>
+    <ScrollToTop />
+    <Routes>
+      <Route path="/admin/login" element={<AdminLoginPage />} />
+      <Route path="/admin/*" element={<StandaloneAdminApp />} />
+      {PageGalleryRoutes()}
+      <Route path="/login" element={<Login />} />
+
+      <Route
+        path="/startup-setup"
+        element={<RequireAuth><FlowGate><StartupSetup /></FlowGate></RequireAuth>}
+      />
+      <Route
+        path="/icp-builder"
+        element={<RequireAuth><FlowGate><ICPBuilder /></FlowGate></RequireAuth>}
+      />
+      <Route
+        path="/icp-review"
+        element={<RequireAuth><FlowGate><ICPReview /></FlowGate></RequireAuth>}
+      />
+      <Route
+        path="/booking-setup"
+        element={<RequireAuth><FlowGate><BookingSetup /></FlowGate></RequireAuth>}
+      />
+      <Route element={<RequireAuth><FlowGate><AppLayout /></FlowGate></RequireAuth>}>
+        <Route path="/dashboard" element={<Dashboard />} />
+        <Route path="/prospects" element={<Prospects />} />
+        <Route path="/prospects/:id" element={<ProspectIntelligence />} />
+        <Route path="/leads" element={<Leads />} />
+        <Route path="/decision-makers" element={<DecisionMakers />} />
+        <Route path="/outreach" element={<Outreach />} />
+        <Route path="/follow-ups" element={<FollowUps />} />
+        <Route path="/next-best-action" element={<NextBestAction />} />
+        <Route path="/pipeline" element={<Pipeline />} />
+        <Route path="/reports" element={<Reports />} />
+        <Route path="/settings" element={<SettingsPage />} />
+      </Route>
+
+      <Route path="*" element={<Navigate to="/login" replace />} />
+    </Routes>
+    </>
+  );
+}

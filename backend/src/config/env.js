@@ -1,0 +1,29 @@
+const required = ['JWT_SECRET', 'ADMIN_JWT_SECRET', 'SUPABASE_URL', 'SUPABASE_SERVICE_ROLE_KEY'];
+export function loadConfig() {
+  for (const key of required) if (!process.env[key]) throw new Error(`Missing required environment variable: ${key}`);
+  const jwtSecret = process.env.JWT_SECRET.trim();
+  if (jwtSecret.length < 32) throw new Error('JWT_SECRET must contain at least 32 characters');
+  if (/replace-with|change-me|placeholder|your_secret/i.test(jwtSecret)) throw new Error('JWT_SECRET still contains a template value. Set a unique random secret in backend/.env.');
+  const adminJwtSecret = process.env.ADMIN_JWT_SECRET.trim();
+  if (adminJwtSecret.length < 32) throw new Error('ADMIN_JWT_SECRET must contain at least 32 characters');
+  if (/replace-with|change-me|placeholder|your_secret/i.test(adminJwtSecret)) throw new Error('ADMIN_JWT_SECRET still contains a template value. Set a separate random secret in backend/.env.');
+  let supabaseUrl;
+  try { supabaseUrl = new URL(process.env.SUPABASE_URL); } catch { throw new Error('SUPABASE_URL must be a valid URL'); }
+  if (!['https:', 'http:'].includes(supabaseUrl.protocol)) throw new Error('SUPABASE_URL must use HTTP or HTTPS');
+  const supabaseConfigured = !/your[-_]project|example\.com|placeholder/i.test(supabaseUrl.hostname) &&
+    !/^your_|placeholder|replace-with/i.test(process.env.SUPABASE_SERVICE_ROLE_KEY);
+  const origins = (process.env.CORS_ORIGINS || '').split(',').map(x => x.trim()).filter(Boolean);
+  const port = Number(process.env.PORT || 4000);
+  if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('PORT must be an integer from 1 to 65535');
+  return Object.freeze({
+    host: process.env.HOST || '0.0.0.0',
+    port,
+    nodeEnv: process.env.NODE_ENV || 'development',
+    corsOrigins: origins,
+    trustProxy: process.env.TRUST_PROXY === 'true',
+    jwtSecret,
+    adminJwtSecret,
+    supabaseUrl: supabaseUrl.toString().replace(/\/$/, ''),
+    supabaseConfigured,
+  });
+}

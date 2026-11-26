@@ -1,0 +1,81 @@
+const protectedOp = (summary, tags, responses = {}) => ({
+  summary, tags, security: [{ bearerAuth: [] }],
+  responses: { '200': { description: 'Successful response' }, '400': { description: 'Validation error' }, '401': { description: 'Authentication required' }, '403': { description: 'Insufficient permissions' }, '500': { description: 'Server error' }, ...responses },
+});
+const adminOp = (summary, responses = {}) => ({
+  summary, tags: ['Admin'], security: [{ adminBearer: [] }],
+  responses: { '200': { description: 'Successful response' }, '401': { description: 'Super Admin authentication required' }, '403': { description: 'Super Admin access required' }, '500': { description: 'Server error' }, ...responses },
+});
+const publicOp = (summary, tags, responses = {}) => ({ ...protectedOp(summary, tags, responses), security: [] });
+const jsonBody = (schema = { type: 'object', additionalProperties: true }) => ({ required: true, content: { 'application/json': { schema } } });
+
+export const openApiSpec = {
+  openapi: '3.0.3',
+  info: { title: 'BlueCode OS Internal API', version: '1.0.0', description: 'Internal MVP API for BlueCode OS. Protected routes require a Bearer JWT. Tenant scope is derived from the authenticated token.' },
+  servers: [
+    // Keep Scalar's Try it URL aligned with the same PORT used by server.js.
+    { url: `http://localhost:${process.env.PORT || 4000}`, description: 'Local development' },
+    ...(process.env.STAGING_API_URL ? [{ url: process.env.STAGING_API_URL, description: 'Staging' }] : []),
+    ...(process.env.PRODUCTION_API_URL ? [{ url: process.env.PRODUCTION_API_URL, description: 'Production' }] : []),
+  ],
+  tags: ['Health','Authentication','Workspace','Startup','ICP','Prospects','Outreach','Dashboard','Follow-ups','Usage','Integrations','Admin'].map(name => ({ name })),
+  components: {
+    securitySchemes: {
+      bearerAuth: { type: 'http', scheme: 'bearer', bearerFormat: 'JWT', description: 'Founder session token.' },
+      adminBearer: { type: 'http', scheme: 'bearer', bearerFormat: 'JWT', description: 'Dedicated Super Admin token from POST /api/admin/auth/login.' },
+    },
+    schemas: {
+      Error: { type: 'object', required: ['success', 'error', 'code', 'requestId'], properties: { success: { type: 'boolean', example: false }, error: { type: 'string', example: 'Request validation failed' }, code: { type: 'string', example: 'VALIDATION_ERROR' }, details: { type: 'object' }, requestId: { type: 'string' } } },
+      Credentials: { type: 'object', required: ['email','password'], properties: { email: { type: 'string', format: 'email' }, password: { type: 'string', minLength: 8, maxLength: 128 } } },
+    },
+  },
+  paths: {
+    '/api/health': { get: publicOp('Liveness check', ['Health']) },
+    '/api/ready': { get: publicOp('Readiness check including Supabase connectivity', ['Health'], { '503': { description: 'Dependency unavailable' } }) },
+    '/api/auth/register': { post: { ...publicOp('Register user, startup workspace, trial and accepted demo agreements', ['Authentication'], { '201': { description: 'Account created' }, '409': { description: 'Email already registered' } }), requestBody: jsonBody({ type: 'object', required: ['name','email','password','legalConsents'], properties: { name: { type: 'string', maxLength: 100 }, email: { type: 'string', format: 'email' }, password: { type: 'string', minLength: 8, maxLength: 128 }, legalConsents: { type: 'array', minItems: 4, maxItems: 4, items: { type: 'object', required: ['documentId','documentTitle','version','accepted','acceptedAt'], properties: { documentId: { type: 'string', enum: ['terms','privacy','ai','email'] }, documentTitle: { type: 'string' }, version: { type: 'string', example: 'demo-2026-11-06' }, accepted: { type: 'boolean', enum: [true] }, acceptedAt: { type: 'string', format: 'date-time' }, openedAt: { type: 'string', format: 'date-time', nullable: true }, readAt: { type: 'string', format: 'date-time', nullable: true } } } } } }) } },
+    '/api/auth/logout': { post: publicOp('Clear the client-held access token (stateless logout)', ['Authentication']) },
+    '/api/auth/login': { post: { ...publicOp('Authenticate and issue JWT', ['Authentication'], { '401': { description: 'Invalid credentials' } }), requestBody: jsonBody({ $ref: '#/components/schemas/Credentials' }) } },
+    '/api/auth/me': { get: protectedOp('Get current authenticated user', ['Authentication']) },
+    '/api/workspace': { get: protectedOp('Load UI-compatible workspace from normalized database records', ['Workspace']), put: { ...protectedOp('Persist UI-compatible workspace snapshot', ['Workspace']), requestBody: jsonBody({ type: 'object', required: ['data'], properties: { data: { type: 'object' } } }) } },
+    '/api/startup': { get: protectedOp('Get startup and subscription', ['Startup']), patch: { ...protectedOp('Update startup profile', ['Startup']), requestBody: jsonBody() } },
+    '/api/icp': { get: protectedOp('Get current ICP', ['ICP']), put: { ...protectedOp('Create or update ICP', ['ICP']), requestBody: jsonBody() } },
+    '/api/icp/approve': { post: protectedOp('Approve current ICP', ['ICP']) },
+    '/api/prospects': { get: protectedOp('List prospects with filters and pagination', ['Prospects']), post: { ...protectedOp('Create prospects', ['Prospects']), requestBody: jsonBody() } },
+    '/api/prospects/{id}': { get: protectedOp('Get prospect detail', ['Prospects']), patch: { ...protectedOp('Update prospect', ['Prospects']), requestBody: jsonBody() }, delete: protectedOp('Delete prospect', ['Prospects']) },
+    '/api/prospects/{id}/signals': { put: { ...protectedOp('Replace prospect signals', ['Prospects']), requestBody: jsonBody() } },
+    '/api/prospects/{id}/decision-makers': { get: protectedOp('List decision makers', ['Prospects']), post: { ...protectedOp('Add decision maker', ['Prospects']), requestBody: jsonBody() } },
+    '/api/prospects/{id}/decision-makers/{dmId}': { patch: { ...protectedOp('Update decision maker', ['Prospects']), requestBody: jsonBody() }, delete: protectedOp('Delete decision maker', ['Prospects']) },
+    '/api/outreach': { get: protectedOp('List outreach drafts', ['Outreach']), post: { ...protectedOp('Create outreach draft', ['Outreach']), requestBody: jsonBody() } },
+    '/api/outreach/{id}': { patch: { ...protectedOp('Update draft', ['Outreach']), requestBody: jsonBody() }, delete: protectedOp('Delete draft', ['Outreach']) },
+    '/api/outreach/{id}/approve': { post: protectedOp('Approve outreach draft; does not send email', ['Outreach']) },
+    '/api/outreach/{id}/replies': { post: { ...protectedOp('Record and classify a pasted reply', ['Outreach']), requestBody: jsonBody() } },
+    '/api/outreach/{id}/replies/{replyId}': { patch: { ...protectedOp('Update reply metadata and response draft', ['Outreach']), requestBody: jsonBody() } },
+    '/api/outreach/{id}/follow-ups': { post: { ...protectedOp('Create follow-up record; does not send email', ['Follow-ups']), requestBody: jsonBody() } },
+    '/api/follow-ups': { get: protectedOp('List follow-ups', ['Follow-ups']) },
+    '/api/follow-ups/{id}': { patch: { ...protectedOp('Update follow-up', ['Follow-ups']), requestBody: jsonBody() }, delete: protectedOp('Delete follow-up', ['Follow-ups']) },
+    '/api/dashboard': { get: protectedOp('Get dashboard counters and recent activity', ['Dashboard']) },
+    '/api/activities': { get: protectedOp('Get activity feed', ['Dashboard']) },
+    '/api/usage': { get: protectedOp('Get usage and subscription summary', ['Usage']) },
+    '/api/integrations/status': { get: protectedOp('Get external integration configuration status', ['Integrations']) },
+    '/api/discover': { post: { ...protectedOp('Search workspace mock companies from the database', ['Prospects']), requestBody: jsonBody({ type: 'object', properties: { domain: { type: 'string', maxLength: 253 } } }) } },
+    '/api/contacts/find': { post: { ...protectedOp('Find stored mock decision makers by company domain', ['Prospects']), requestBody: jsonBody({ type: 'object', required: ['domain'], properties: { domain: { type: 'string' } } }) } },
+    '/api/ai/draft': { post: { ...protectedOp('Create a deterministic mock email draft from stored workspace data', ['Outreach']), requestBody: jsonBody({ type: 'object', required: ['prospectId'], properties: { prospectId: { type: 'string' } } }) } },
+    '/api/mail/status': { get: protectedOp('Get mock mailbox connection state', ['Integrations']) },
+    '/api/mail/oauth/{provider}/start': { get: protectedOp('Return the non-external mailbox mock status', ['Integrations']) },
+    '/api/mail/{provider}': { delete: protectedOp('Clear the mock mailbox connection state', ['Integrations']) },
+    '/api/mail/send': { post: { ...protectedOp('Record a mock email event; does not send email', ['Integrations']), requestBody: jsonBody() } },
+    '/api/admin/auth/login': { post: { ...publicOp('Sign in a dedicated Super Admin account', ['Admin'], { '401': { description: 'Invalid administrator credentials' } }), requestBody: jsonBody({ type: 'object', required: ['email','password'], properties: { email: { type: 'string', format: 'email' }, password: { type: 'string' } } }) } },
+    '/api/admin/auth/me': { get: adminOp('Get current Super Admin session') },
+    '/api/admin/auth/logout': { post: adminOp('Revoke the current Super Admin session') },
+    '/api/admin/overview': { get: adminOp('Get global startup, activity, usage, subscription, and audit overview') },
+    '/api/admin/dashboard': { get: adminOp('Get global platform dashboard metrics') },
+    '/api/admin/startups': { get: adminOp('List all startups and aggregate workspace activity') },
+    '/api/admin/startups/{id}/status': { patch: { ...adminOp('Activate or suspend a startup'), requestBody: jsonBody({ type: 'object', required: ['status'], properties: { status: { type: 'string', enum: ['active','suspended'] } } }) } },
+    '/api/admin/subscriptions': { get: adminOp('List all startup subscriptions') },
+    '/api/admin/subscriptions/{id}': { patch: { ...adminOp('Update a startup subscription'), requestBody: jsonBody() } },
+    '/api/admin/usage': { get: adminOp('View global AI, workflow, and API usage') },
+    '/api/admin/prospect-activity': { get: adminOp('View prospect research activity across startups') },
+    '/api/admin/email-activity': { get: adminOp('View aggregate email workflow activity across startups') },
+    '/api/admin/audit-events': { get: adminOp('View founder and administrator audit events') },
+  },
+};

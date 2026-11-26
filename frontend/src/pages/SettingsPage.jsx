@@ -1,0 +1,339 @@
+
+import { useState } from "react";
+import {
+  ArrowUpRight,
+  Building2,
+  CalendarDays,
+  CheckCircle2,
+  CreditCard,
+  Link2,
+  Save,
+  ShieldCheck,
+  Users,
+  LockKeyhole,
+  Mail,
+  Search,
+  Sparkles,
+} from "lucide-react";
+
+import { usePrototype } from "../context/PrototypeContext";
+import { PageHeader, Pill } from "../components/UI";
+
+const plans = [{name:'Starter',price:5000,prospects:200,searches:100,emails:100},{name:'Growth',price:10000,prospects:400,searches:200,emails:200},{name:'Pro',price:15000,prospects:800,searches:400,emails:400}];
+export default function SettingsPage() {
+  const {
+    startup,
+    updateStartup,
+    bookingUrl,
+    updateBookingUrl,
+    account,
+    updateAccount,
+    selectedPlan,
+    selectPlan,
+  } = usePrototype();
+
+  const [company, setCompany] = useState({ ...startup });
+  const [user, setUser] = useState({ ...account });
+  const [link, setLink] = useState(bookingUrl);
+  const [saved, setSaved] = useState(false);
+  const [linkError, setLinkError] = useState("");
+  const [checkoutPlan, setCheckoutPlan] = useState(null);
+  const [paymentMethod, setPaymentMethod] = useState("card");
+  const [checkoutNotice, setCheckoutNotice] = useState("");
+
+  const validLink = (value) => {
+    try {
+      const url = new URL(value);
+      return url.protocol === "https:";
+    } catch {
+      return false;
+    }
+  };
+
+  const save = () => {
+    if (!validLink(link)) {
+      setLinkError(
+        "Enter a complete HTTPS booking URL before saving."
+      );
+      return;
+    }
+
+    setLinkError("");
+    updateStartup(company);
+    updateAccount(user);
+    updateBookingUrl(link);
+    setSaved(true);
+    setTimeout(() => setSaved(false), 2200);
+  };
+
+  const choosePlan = (plan) => {
+    selectPlan(plan.name);
+    setCheckoutPlan(plan);
+    setCheckoutNotice("");
+    setPaymentMethod("card");
+  };
+
+  return (
+    <div>
+      <PageHeader
+        eyebrow="WORKSPACE CONFIGURATION"
+        title="Settings"
+        description="Manage your startup, founder profile, meeting link, integrations and subscription allowances."
+        action={
+          <button
+            className="button button-primary"
+            onClick={save}
+          >
+            <Save size={16} />
+            Save settings
+          </button>
+        }
+      />
+
+      {saved && (
+        <div className="save-success">
+          <CheckCircle2 size={17} />
+          Settings saved in this browser for the demo.
+        </div>
+      )}
+
+      <div className="settings-layout">
+        <div className="settings-main">
+          {/* Company Profile */}
+          <section className="panel settings-panel">
+            <div className="settings-section-title">
+              <div className="section-icon">
+                <Building2 size={19} />
+              </div>
+
+              <div>
+                <h2>Company profile</h2>
+                <p>
+                  Startup context for prospect research and
+                  personalization.
+                </p>
+              </div>
+            </div>
+
+            <div className="form-grid">
+              <div className="form-field">
+                <label>Company name</label>
+                <input
+                  className="input"
+                  value={company.companyName || ""}
+                  onChange={(e) =>
+                    setCompany((s) => ({
+                      ...s,
+                      companyName: e.target.value,
+                    }))
+                  }
+                />
+              </div>
+
+              <div className="form-field">
+                <label>Target geography</label>
+                <select
+                  className="input"
+                  value={company.geography || "India"}
+                  onChange={(e) =>
+                    setCompany((s) => ({
+                      ...s,
+                      geography: e.target.value,
+                    }))
+                  }
+                >
+                  <option>India</option>
+                  <option>India and Southeast Asia</option>
+                  <option>North America</option>
+                  <option>United Kingdom</option>
+                  <option>Global</option>
+                </select>
+              </div>
+
+              <div className="form-field full-field">
+                <label>Product description</label>
+                <textarea
+                  className="input textarea"
+                  rows={3}
+                  value={company.product || ""}
+                  onChange={(e) =>
+                    setCompany((s) => ({
+                      ...s,
+                      product: e.target.value,
+                    }))
+                  }
+                />
+              </div>
+
+              <div className="form-field full-field">
+                <label>Sales objective</label>
+                <input
+                  className="input"
+                  value="Book Qualified Discovery Conversations"
+                  readOnly
+                  aria-readonly="true"
+                />
+              </div>
+            </div>
+          </section>
+
+          {/* Meeting Booking Link */}
+          <section className="panel settings-panel">
+            <div className="settings-section-title">
+              <div className="section-icon">
+                <CalendarDays size={19} />
+              </div>
+
+              <div>
+                <h2>Meeting booking link</h2>
+                <p>
+                  Required workspace setting used for meeting
+                  suggestions.
+                </p>
+              </div>
+
+              <Pill tone={validLink(link) ? "green" : "orange"}>
+                {validLink(link) ? "Link added" : "Required"}
+              </Pill>
+            </div>
+
+            <div className="form-field">
+              <label>Calendly or custom booking URL</label>
+
+              <div className="input-with-icon">
+                <Link2 size={17} />
+
+                <input
+                  className="input"
+                  type="url"
+                  placeholder="https://calendly.com/your-name/intro"
+                  value={link}
+                  onChange={(e) => {
+                    setLink(e.target.value);
+                    setLinkError("");
+                  }}
+                />
+              </div>
+
+              {linkError && (
+                <p className="auth-error" role="alert">
+                  {linkError}
+                </p>
+              )}
+
+              <small className="field-help">
+                Use a complete HTTPS URL. This demo saves the
+                link locally; no calendar service is connected.
+              </small>
+            </div>
+
+            {link && validLink(link) && (
+              <div className="booking-preview">
+                <CheckCircle2 size={16} />
+                <span>Secure URL format looks valid.</span>
+
+                <a
+                  href={link}
+                  target="_blank"
+                  rel="noreferrer"
+                  aria-label="Open booking link"
+                >
+                  <ArrowUpRight size={15} />
+                </a>
+              </div>
+            )}
+          </section>
+
+          {/* Founder Profile */}
+          <section className="panel settings-panel">
+            <div className="settings-section-title">
+              <div className="section-icon">
+                <Users size={19} />
+              </div>
+
+              <div>
+                <h2>Founder profile</h2>
+                <p>
+                  Basic details shown in your workspace.
+                </p>
+              </div>
+            </div>
+
+            <div className="form-grid">
+              <div className="form-field">
+                <label>Display name</label>
+                <input
+                  className="input"
+                  value={user.name || ""}
+                  onChange={(e) =>
+                    setUser((s) => ({
+                      ...s,
+                      name: e.target.value,
+                    }))
+                  }
+                />
+              </div>
+
+              <div className="form-field">
+                <label>Work email</label>
+                <input
+                  className="input"
+                  type="email"
+                  value={user.email || ""}
+                  onChange={(e) =>
+                    setUser((s) => ({
+                      ...s,
+                      email: e.target.value,
+                    }))
+                  }
+                />
+              </div>
+            </div>
+          </section>
+
+          </div>
+
+        <aside className="settings-side">
+          {/* Integrations */}
+          <section className="panel settings-panel integration-settings-panel">
+            <div className="settings-section-title integration-settings-heading">
+              <div className="section-icon">
+                <ShieldCheck size={19} />
+              </div>
+              <div>
+                <h2>Integrations</h2>
+                <p className="integration-intro">
+                  Research services are managed centrally by Blue Code. You do not need to connect a separate data-provider account.
+                </p>
+              </div>
+            </div>
+
+            <div className="integration-row">
+              <div className="integration-logo ai-logo">H</div>
+              <div className="integration-copy">
+                <strong>Hunter.io</strong>
+                <span className="integration-description">
+                  Used for supported business email discovery. Blue Code manages the provider connection; secure backend configuration is still being completed.
+                </span>
+              </div>
+              <Pill tone="orange">Backend setup pending</Pill>
+            </div>
+
+            <div className="integration-row">
+              <div className="integration-logo ai-logo">AI</div>
+              <div className="integration-copy">
+                <strong>AI intelligence</strong>
+                <span className="integration-description">
+                  Supports ICP interpretation, prospect-fit explanations, research summaries and next-best-action recommendations.
+                </span>
+              </div>
+              <Pill>Prototype</Pill>
+            </div>
+          </section>
+        </aside>
+      </div>
+
+      <section className="panel settings-panel"><h2>Subscription plans</h2><p>Growth trial: 15 days. Paid checkout is pending activation. One decision-maker per lead.</p><div className="form-grid">{plans.map(p=><div className="panel" key={p.name}><h3>{p.name}</h3><strong>₹{p.price.toLocaleString('en-IN')}{p.name==='Pro'?' (GST pending)':' + GST'}</strong><p>{p.prospects} prospects · {p.searches} leads · {p.emails} initial emails</p><button className="button button-primary" disabled>Checkout pending</button></div>)}</div></section>
+    </div>
+  );
+}
