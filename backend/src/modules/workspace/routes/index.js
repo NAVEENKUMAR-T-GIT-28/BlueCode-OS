@@ -33,7 +33,7 @@ const documentListSchema = z.array(documentSchema).max(10).refine((items) => new
 const stateSchema = z.object({
   account: obj.optional(), startup: obj.optional(), icp: obj.nullable().optional(),
   icpApproved: z.boolean().optional(), bookingUrl: z.string().max(2048).optional(),
-  prospects: z.array(obj).max(500).optional(), outreach: z.array(obj).max(1000).optional(),
+  prospects: z.array(obj).max(1000).optional(), outreach: z.array(obj).max(1000).optional(),
   activities: z.array(obj).max(1000).optional()
 }).passthrough();
 
@@ -45,6 +45,7 @@ r.get("/", wrap(async (req, res) => {
     db.from("users").select("name,email").eq("id", req.user.id).single().then((x) => ok(x)),
     db.from("icps").select("*").eq("startup_id", sid).order("created_at", { ascending: false }).limit(1).maybeSingle().then((x) => ok(x)),
     db.from("prospects").select("*, prospect_signals(*), decision_makers(*)").eq("startup_id", sid)
+      .not("source", "ilike", "Illustrative mock record%")
       .order("sort_order", { ascending: true }).order("created_at", { ascending: true }).limit(1000).then((x) => ok(x)),
     db.from("outreach").select("*, outreach_replies(*)").eq("startup_id", sid)
       .order("sort_order", { ascending: false }).order("created_at", { ascending: false }).limit(1000).then((x) => ok(x)),
@@ -168,7 +169,7 @@ async function sync(user, st) {
   // Prospects (+ signals + primary decision maker)
   const rowIdOf = new Map();
   if (st.prospects) {
-    const ex = ok(await db.from("prospects").select("id,client_ref,sync_hash,domain").eq("startup_id", sid));
+    const ex = ok(await db.from("prospects").select("id,client_ref,sync_hash,domain,source,pipeline_status").eq("startup_id", sid));
     const byRef = new Map(), byId = new Map(), domainOwner = new Map();
     for (const e of ex) {
       if (e.client_ref) { byRef.set(e.client_ref, e); rowIdOf.set(e.client_ref, e.id); }
@@ -176,11 +177,17 @@ async function sync(user, st) {
       if (e.domain) domainOwner.set(e.domain, e.id);
     }
     const ins = [], upd = [];
+    const hunterStatuses = [];
     st.prospects.forEach((p, i) => {
       if (!p || p.id == null) return;
       const X = String(p.id);
       const { row, signals, dm } = prospectToDb(p);
       const found = byRef.get(X) || byId.get(X);
+      if (p.source === "Hunter" && !found) return; // Ignore expired records from stale tabs.
+      if (found?.source === "Hunter") {
+        if (p.status && p.status !== found.pipeline_status) hunterStatuses.push({id:found.id,status:String(p.status).slice(0,60)});
+        return;
+      }
       const key = found ? found.id : `new:${X}`;
       if (row.domain) {
         const owner = domainOwner.get(row.domain);
@@ -191,6 +198,7 @@ async function sync(user, st) {
       else ins.push({ X, row, signals, dm, hash, order: i });
     });
 
+    for (const h of hunterStatuses) ok(await db.from("prospects").update({pipeline_status:h.status}).eq("startup_id",sid).eq("id",h.id).neq("pipeline_status",h.status));
     for (const part of chunks(ins)) {
       const created = ok(await db.from("prospects")
         .insert(part.map((x) => ({ ...x.row, startup_id: sid, client_ref: x.X, sync_hash: x.hash, sort_order: base + x.order })))

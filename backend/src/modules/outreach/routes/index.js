@@ -18,6 +18,13 @@ const classify = (text) => {
   if (/(interested|sounds good|let'?s (talk|chat|meet)|schedule|book|call|demo|available)/.test(s)) return "positive";
   return "unknown";
 };
+r.post("/campaign-templates", wrap(async (req,res) => {
+  const {subject,body} = parse(z.object({subject:z.string().trim().min(1).max(200),
+    body:z.string().trim().max(4000).refine(value=>value.includes("{{evidence}}"),"Include {{evidence}} in the body.")}),req.body);
+  const result = await db.rpc("approve_campaign_template",{sid:req.user.startupId,founder:req.user.id,title:subject,content:body});
+  if (result.error?.message === "allowance exhausted") throw new HttpError(429,"Monthly campaign approval allowance reached or not configured.");
+  res.json({id:ok(result)});
+}));
 const STATUS_BY_INTENT = { positive: "Interested", negative: "Not interested", neutral: "Contacted" };
 
 // GET /outreach?prospect_id=&status=

@@ -36,14 +36,15 @@ The workspace contract is an adapter over normalized Postgres tables, not a sing
 | `POST /outreach/:id/follow-ups` | sequence/body/due/status | 201 `{followUp}`; records only |
 | `GET /dashboard`, `/activities`, `/follow-ups`, `/usage` | optional filters | resource-specific counters and records |
 
-## Database-backed mock services
+## Provider and administration routes
 
-These return or persist local workspace data only. They do not call providers.
+Hunter routes require an approved ICP, schema 9 and a configured backend key.
 
 | Method and path | Body | Response |
 | --- | --- | --- |
-| `POST /discover` | `{domain?}` | `{companies,source:"database-mock"}` from stored prospects |
-| `POST /contacts/find` | `{domain}` | `{contacts,source:"database-mock"}` from stored decision makers |
+| `POST /outreach/campaign-templates` | `{subject,body}` | Approve a reusable template for the current subscription cycle |
+| `POST /discover` | `{domain?,offset?}` | `{companies,nextOffset,source:"Hunter"}` from Hunter discovery or domain lookup |
+| `POST /contacts/find` | `{domain}` | `{contacts,source:"Hunter"}` with up to one role-matched contact |
 | `POST /ai/draft` | `{prospectId}` | `{subject,body,provider:"mock",source:"database-mock"}` |
 | `GET /integrations/status` | — | mock/configuration flags and stored mailbox states |
 | `GET /mail/status` | — | `{connections,mode:"mock"}` |

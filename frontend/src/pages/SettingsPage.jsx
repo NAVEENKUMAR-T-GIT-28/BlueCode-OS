@@ -18,8 +18,9 @@ import {
 
 import { usePrototype } from "../context/PrototypeContext";
 import { PageHeader, Pill } from "../components/UI";
+import { SUBSCRIPTION_PLANS } from "../data/plans";
 
-const plans = [{name:'Starter',price:5000,prospects:200,searches:100,emails:100},{name:'Growth',price:10000,prospects:400,searches:200,emails:200},{name:'Pro',price:15000,prospects:800,searches:400,emails:400}];
+const plans = Object.values(SUBSCRIPTION_PLANS).filter(plan => plan.code !== "trial");
 export default function SettingsPage() {
   const {
     startup,
@@ -335,11 +336,11 @@ export default function SettingsPage() {
 
       <section className="panel settings-panel subscription-section">
         <div className="settings-section-title"><div className="section-icon"><CreditCard size={20}/></div><div><h2>Subscription plans</h2><p>Choose the monthly allowance that fits your sales workflow.</p></div></div>
-        <div className="subscription-grid">{plans.map(p => <article className={`subscription-card ${p.name === 'Growth' ? 'subscription-growth' : ''}`} key={p.name}>
+        <div className="subscription-grid">{plans.map(p => <article className={`subscription-card ${p.name === 'Growth' ? 'subscription-growth' : ''}`} key={p.code}>
           <div className="subscription-heading"><h3>{p.name}</h3>{p.name === 'Growth' && <span className="subscription-trial">15-day free trial</span>}</div>
-          <div className="subscription-price">₹{p.price.toLocaleString('en-IN')}</div><p className="subscription-period">per month + GST</p>
-          <ul>{[[p.prospects,'prospects'],[p.searches,'qualified leads'],[p.searches,'decision-makers'],[p.emails,'initial emails'],[p.emails,'first follow-ups'],[p.emails,'second follow-ups']].map(([count,label]) => <li key={label}><CheckCircle2 size={16}/><span>{count} {label}</span></li>)}</ul>
-          <div className="subscription-total">{p.emails * 3} total campaign emails</div>
+          <div className="subscription-price">₹{p.priceInr.toLocaleString('en-IN')}</div><p className="subscription-period">per month + GST</p>
+          <ul>{[[p.prospects,'prospects'],[p.qualifiedLeads,'qualified leads'],[p.decisionMakers,'decision-makers'],[p.initialEmails,'initial emails'],[p.firstFollowUps,'first follow-ups'],[p.secondFollowUps,'second follow-ups']].map(([count,label]) => <li key={label}><CheckCircle2 size={16}/><span>{count} {label}</span></li>)}</ul>
+          <div className="subscription-total">{p.initialEmails + p.firstFollowUps + p.secondFollowUps} total campaign emails</div>
           <button type="button" className="button button-secondary" disabled>Checkout pending</button>
         </article>)}</div>
         <p className="subscription-note">Allowances reset at the start of each billing cycle. Unused allowances expire without rollover. The Growth trial includes Growth allowances. AI credit limits and paid checkout are pending activation.</p>

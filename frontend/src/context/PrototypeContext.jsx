@@ -163,13 +163,13 @@ export function PrototypeProvider({ children, previewMode = false, noWorkspace =
     return () => {active=false;};
   }, [previewMode, noWorkspace]);
   useEffect(() => {
-    if (!hydrated || previewMode) return;
+    if (!hydrated || previewMode || noWorkspace) return;
     setSaveStatus('Saving…');
     const timeout = setTimeout(() => {
       api('/workspace',{method:'PUT',body:JSON.stringify({data:state})}).then(()=>setSaveStatus('Saved')).catch(err=>setSaveStatus('Save failed: '+err.message));
     }, 500);
     return ()=>clearTimeout(timeout);
-  }, [state,hydrated,previewMode]);
+  }, [state,hydrated,previewMode,noWorkspace]);
 
   const actions = useMemo(
     () => ({

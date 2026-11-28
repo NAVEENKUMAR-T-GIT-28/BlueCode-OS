@@ -3,6 +3,7 @@ import workspace from '../modules/workspace/routes/index.js';
 import startup from '../modules/startup/routes/index.js';
 import icp from '../modules/icp/routes/index.js';
 import prospects from '../modules/prospects/routes/index.js';
+import discovery from '../modules/prospects/routes/discovery.js';
 import outreach from '../modules/outreach/routes/index.js';
 import dashboard from '../modules/dashboard/routes/index.js';
 import integrations from '../modules/integrations/routes/index.js';
@@ -16,10 +17,9 @@ export const modules = [
   { path: '/icp', router: icp },
   { path: '/prospects', router: prospects },
   { path: '/outreach', router: outreach },
-  // These dedicated admin mounts must precede the '/' integrations router,
-  // which applies founder authentication to every request it handles.
   { path: '/admin/auth', router: adminAuth, rateLimit: 'auth' },
   { path: '/admin', router: admin },
+  { path: '/', router: discovery },
   { path: '/', router: dashboard },
   { path: '/', router: integrations },
 ];

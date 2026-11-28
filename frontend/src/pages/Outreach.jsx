@@ -1,3 +1,4 @@
+import CampaignApproval from "../components/CampaignApproval";
 import { post } from "../api";
 
 import {
@@ -488,6 +489,7 @@ export default function Outreach() {
           title="Outreach"
           description="Manage prospect conversations and personalized email responses."
         />
+        <CampaignApproval />
         <section className="panel">
           <p>No email drafts are available yet. Create drafts from Prospects first.</p>
         </section>
@@ -520,6 +522,7 @@ export default function Outreach() {
         description="Manage prospect emails, understand replies, and move promising conversations toward meetings."
       />
 
+      <CampaignApproval />
       <div className="outreach-layout">
         <section className="panel draft-list-panel">
           <div className="panel-heading">

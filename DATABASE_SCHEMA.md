@@ -10,6 +10,8 @@ The modular API uses **Supabase PostgreSQL**. The canonical, versioned schema is
 4. `0004_workspace_documents.sql` normalizes small company documents uploaded in Startup Setup.
 5. `0005_admin_mock_dataset.sql` stores legacy synthetic preview records (no longer used by the live admin console).
 6. `0006_dedicated_admin_system.sql` creates a separate Super Admin identity table, revocable admin sessions, and admin audit log.
+7. `0007_one_user_per_startup.sql` enforces one founder/workspace user per startup with a unique database index.
+8. `0008_correct_subscription_plans.sql` aligns plan prices and usage allowances with the approved subscription cards.
 
 The old root `schema.sql` proposal is no longer authoritative. Do not apply archived MongoDB setup documents or `reference/old-sql` migrations to this backend.
 
@@ -27,15 +29,17 @@ The old root `schema.sql` proposal is no longer authoritative. Do not apply arch
 | Internal mock services | `mailbox_connections`, `mock_mail_events` | Mailbox state and recorded mock send activity; no email is sent |
 | Website administrators | `admin_users`, `admin_sessions`, `admin_audit_events` | Separate control-plane identities; never stored in founder `users` or attached to a startup |
 
+Each startup can have exactly one founder/workspace row in `users`. A unique index on `users.startup_id` enforces this for every database write, including concurrent registrations. Migration `0007` stops with a list of duplicate startup IDs if existing data needs cleanup; it does not delete users automatically.
+
 Every business record is scoped by `startup_id`. Child records use composite tenant foreign keys where applicable. The API uses the Supabase service key, so every protected query filters by the verified startup ID or proves ownership first. RLS is enabled as defense in depth; the service key bypasses it.
 
 Small presentation-only fields remain in `ui` JSONB columns, while queryable fields and relationships remain normalized. The `/api/workspace` adapter translates between the frontend's `data` object and these tables. Company documents are stored as tenant rows and constrained to the limits already presented in the UI.
 
 ## Applying migrations
 
-For a new Supabase project, run all migrations in numerical order. For an existing project, back it up, confirm earlier migrations, and apply only missing files. Apply `0003` before current registration, `0004` before document uploads, and `0006` before seeding or signing in as a Super Admin.
+For a new Supabase project, run all migrations in numerical order. For an existing project, back it up, confirm earlier migrations, and apply only missing files. Apply `0003` before current registration, `0004` before document uploads, `0006` before seeding or signing in as a Super Admin, `0007` to enforce one user per startup, and `0008` to align the stored plan catalog.
 
-`/api/ready` checks for schema version 6. Never commit `.env` or expose `SUPABASE_SERVICE_ROLE_KEY` or `ADMIN_JWT_SECRET`.
+`/api/ready` checks for schema version 9. Never commit `.env` or expose `SUPABASE_SERVICE_ROLE_KEY` or `ADMIN_JWT_SECRET`.
 
 ## Development sample data
 

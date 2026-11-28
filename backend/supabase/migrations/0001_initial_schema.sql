@@ -45,16 +45,20 @@ create table plans (
   max_users           int  not null,
   max_icps            int  not null,
   max_prospects       int  not null,               -- AI prospects per period
+  max_qualified_leads int  not null,
   max_dm_searches     int  not null,
+  max_initial_emails  int  not null,
+  max_first_follow_ups int not null,
+  max_second_follow_ups int not null,
   max_emails          int  not null,
   api_cost_cap_inr    int  not null,
   duration_days       int                          -- trial = 15, paid = null
 );
-insert into plans values
- ('trial',   '15-Day Free Trial', 0,     1, 1, 50,   50,  50,  1000, 15),
- ('starter', 'Starter',           2500,  1, 1, 100,  50,  100, 1000, null),
- ('growth',  'Growth',            5000,  3, 3, 500,  250, 500, 2000, null),
- ('pro',     'Pro',               10000, 10,10,2000, 1000,2000,5000, null)
+insert into plans (code, name, price_inr, max_users, max_icps, max_prospects, max_qualified_leads, max_dm_searches, max_initial_emails, max_first_follow_ups, max_second_follow_ups, max_emails, api_cost_cap_inr, duration_days) values
+ ('trial',   '15-Day Free Trial', 0,     1, 3, 400, 200, 200, 200, 200, 200, 600, 2000, 15),
+ ('starter', 'Starter',           5000,  1, 1, 200, 100, 100, 100, 100, 100, 300, 1000, null),
+ ('growth',  'Growth',            10000, 1, 3, 400, 200, 200, 200, 200, 200, 600, 2000, null),
+ ('pro',     'Pro',               15000, 1,10,800, 400, 400, 400, 400, 400, 1200, 5000, null)
 on conflict do nothing;
 
 create table subscriptions (

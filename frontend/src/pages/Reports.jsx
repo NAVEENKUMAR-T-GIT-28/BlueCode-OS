@@ -14,6 +14,7 @@ import {
 import founderLogo from "../assets/founder-logo.png";
 import { usePrototype } from "../context/PrototypeContext";
 import { PageHeader, Pill } from "../components/UI";
+import { SUBSCRIPTION_PLANS } from "../data/plans";
 
 const contactedStages = [
   "contacted",
@@ -129,22 +130,7 @@ export default function Reports() {
     };
   }, [prospects, outreach]);
 
-  const quota =
-    selectedPlan === "Growth"
-      ? { prospects: 500, dm: 250, emails: 500, users: 3 }
-      : selectedPlan === "Pro"
-        ? {
-            prospects: 2000,
-            dm: 1000,
-            emails: 2000,
-            users: 10,
-          }
-        : {
-            prospects: 100,
-            dm: 50,
-            emails: 100,
-            users: 1,
-          };
+  const quota = SUBSCRIPTION_PLANS[selectedPlan] || SUBSCRIPTION_PLANS.Starter;
 
   const typeTitle =
     reportType === "pilot"
@@ -734,13 +720,28 @@ export default function Reports() {
             </div>
 
             <div>
-              <span>Decision-maker search allowance</span>
-              <strong>{quota.dm.toLocaleString()}</strong>
+              <span>Qualified lead allowance</span>
+              <strong>{quota.qualifiedLeads.toLocaleString()}</strong>
             </div>
 
             <div>
-              <span>Email allowance</span>
-              <strong>{quota.emails.toLocaleString()}</strong>
+              <span>Decision-maker search allowance</span>
+              <strong>{quota.decisionMakers.toLocaleString()}</strong>
+            </div>
+
+            <div>
+              <span>Initial email allowance</span>
+              <strong>{quota.initialEmails.toLocaleString()}</strong>
+            </div>
+
+            <div>
+              <span>First follow-up allowance</span>
+              <strong>{quota.firstFollowUps.toLocaleString()}</strong>
+            </div>
+
+            <div>
+              <span>Second follow-up allowance</span>
+              <strong>{quota.secondFollowUps.toLocaleString()}</strong>
             </div>
           </div>
 

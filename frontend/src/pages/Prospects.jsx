@@ -83,7 +83,7 @@ export default function Prospects() {
           <input className="input" aria-label="Company domain" placeholder="example.com" value={lookupDomain} onChange={e => setLookupDomain(e.target.value)} required style={{ flex: 1, minWidth: 170 }} />
           <button className="button button-primary" disabled={lookupBusy || !icp}>{lookupBusy ? 'Looking up...' : 'Lookup company'}</button>
         </form>
-        <button type="button" className="button button-primary" style={{marginTop:12}} disabled={lookupBusy || !icp} onClick={async()=>{setLookupBusy(true);setLookupError('');setLookupResult(null);try{const result=await post('/discover',{});addProspects(result.companies);setLookupResult(result);}catch(e){setLookupError(e.message);}finally{setLookupBusy(false);}}}>Generate Prospects</button>
+        <button type="button" className="button button-primary" style={{marginTop:12}} disabled={lookupBusy || !icp} onClick={async()=>{setLookupBusy(true);setLookupError('');setLookupResult(null);try{const result=await post('/discover',{offset:lookupResult?.nextOffset || 0});addProspects(result.companies);setLookupResult(result);}catch(e){setLookupError(e.message);}finally{setLookupBusy(false);}}}>Generate Prospects</button>
         {lookupError && <p role="alert">{lookupError}</p>}
         {lookupResult && <p>{lookupResult.companies.length} company result(s) retrieved.</p>}
       </div>

@@ -5,6 +5,9 @@
 --   backend/supabase/migrations/0004_workspace_documents.sql
 --   backend/supabase/migrations/0005_admin_mock_dataset.sql
 --   backend/supabase/migrations/0006_dedicated_admin_system.sql
+--   backend/supabase/migrations/0007_one_user_per_startup.sql
+--   backend/supabase/migrations/0008_correct_subscription_plans.sql
+--   backend/supabase/migrations/0009_hunter_campaigns.sql
 --
 -- Apply those migrations in order for a new database, or only the missing ones for
 -- an existing database. This root file is retained as a pointer because the former

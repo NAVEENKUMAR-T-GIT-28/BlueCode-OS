@@ -32,7 +32,8 @@ r.get("/", wrap(async (req, res) => {
   const page = Math.max(1, parseInt(req.query.page) || 1);
   const limit = Math.min(100, Math.max(1, parseInt(req.query.limit) || 25));
 
-  let query = db.from("prospects").select("*", { count: "exact" }).eq("startup_id", req.user.startupId);
+  let query = db.from("prospects").select("*", { count: "exact" }).eq("startup_id", req.user.startupId)
+    .not("source", "ilike", "Illustrative mock record%");
   if (priority) query = query.in("priority", String(priority).split(",").filter((p) => ["Hot", "High", "Medium", "Low"].includes(p)));
   if (status) query = query.eq("pipeline_status", String(status));
   if (q) {

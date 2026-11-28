@@ -67,7 +67,7 @@ export function createApp(config) {
       ]);
       const failed = checks.find((result) => result.error);
       if (failed) throw failed.error;
-      if (checks[8].data !== 6) throw Object.assign(new Error('Unexpected schema version'), { code: 'DATABASE_SCHEMA_OUTDATED' });
+      if (checks[8].data !== 9) throw Object.assign(new Error('Unexpected schema version'), { code: 'DATABASE_SCHEMA_OUTDATED' });
       res.json({ success: true, status: 'ready', dependencies: { supabase: 'connected', schema: 'current' } });
     } catch (error) {
       const schemaError = ['DATABASE_SCHEMA_OUTDATED', 'PGRST200', 'PGRST202', 'PGRST204', 'PGRST205', '42P01'].includes(error?.code);

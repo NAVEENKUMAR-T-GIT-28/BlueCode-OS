@@ -6,50 +6,25 @@ import { HttpError } from "../../../core/errors/HttpError.js";
 import { ok, parse, wrap } from "../../../shared/helpers.js";
 import { prospectToUi } from "../../workspace/shared/workspaceMap.js";
 
+import { hunterConfigured, hunterLocked } from "../../../infrastructure/providers/hunter/client.js";
+import { limits as discoveryLimits } from "../../prospects/services/discovery.js";
 const r = Router();
-r.use(requireAuth);
 
-const domainSchema = z.object({ domain: z.string().trim().toLowerCase().max(253).optional() });
 const providers = z.enum(["google", "microsoft"]);
 
-r.get("/integrations/status", wrap(async (req, res) => {
+r.get("/integrations/status", requireAuth, wrap(async (req, res) => {
   const connections = ok(await db.from("mailbox_connections").select("provider,connected,email,updated_at")
     .eq("startup_id", req.user.startupId).order("provider"));
   res.json({
     ai: { configured: false, mode: "mock" },
-    hunter: { centrallyManaged: true, configured: false, mode: "database sample records" },
+    hunter: { centrallyManaged: true, maxCandidates: discoveryLimits.candidates, paid: discoveryLimits.paginate, locked: hunterLocked(), configured: hunterConfigured(), mode: hunterConfigured() ? "hunter" : "unconfigured" },
     email: { configured: false, mode: "mock" },
     payments: { configured: false, mode: "mock" },
     connections
   });
 }));
 
-// Internal data-backed stand-ins for provider calls. These routes do not contact external services.
-r.post("/discover", wrap(async (req, res) => {
-  const { domain } = parse(domainSchema, req.body || {});
-  let query = db.from("prospects").select("*, prospect_signals(*), decision_makers(*)")
-    .eq("startup_id", req.user.startupId).order("sort_order", { ascending: true }).limit(100);
-  if (domain) query = query.eq("domain", domain);
-  const rows = ok(await query);
-  res.json({ companies: rows.map(prospectToUi), source: "database-mock" });
-}));
-
-r.post("/contacts/find", wrap(async (req, res) => {
-  const { domain } = parse(domainSchema.extend({ domain: z.string().trim().toLowerCase().min(1).max(253) }), req.body || {});
-  const prospects = ok(await db.from("prospects").select("id")
-    .eq("startup_id", req.user.startupId).eq("domain", domain));
-  if (!prospects.length) return res.json({ contacts: [], source: "database-mock" });
-  const contacts = ok(await db.from("decision_makers").select("name,position,email,confidence,verification,provenance,prospect_id")
-    .eq("startup_id", req.user.startupId).in("prospect_id", prospects.map((item) => item.id))
-    .order("is_primary", { ascending: false }));
-  res.json({ contacts: contacts.map((item) => ({
-    name: item.name, position: item.position, email: item.email,
-    confidence: item.confidence ?? item.verification ?? null,
-    source: item.provenance || "database mock"
-  })), source: "database-mock" });
-}));
-
-r.post("/ai/draft", wrap(async (req, res) => {
+r.post("/ai/draft", requireAuth, wrap(async (req, res) => {
   const { prospectId } = parse(z.object({ prospectId: z.union([z.string().min(1).max(100), z.number()]) }), req.body || {});
   const identifier = String(prospectId);
   let query = db.from("prospects").select("*, prospect_signals(*), decision_makers(*)")
@@ -69,18 +44,18 @@ r.post("/ai/draft", wrap(async (req, res) => {
   res.json({ subject, body, provider: "mock", source: "database-mock" });
 }));
 
-r.get("/mail/status", wrap(async (req, res) => {
+r.get("/mail/status", requireAuth, wrap(async (req, res) => {
   const connections = ok(await db.from("mailbox_connections").select("provider,connected,email,updated_at")
     .eq("startup_id", req.user.startupId).order("provider"));
   res.json({ connections, mode: "mock" });
 }));
 
-r.get("/mail/oauth/:provider/start", wrap(async (req, res) => {
+r.get("/mail/oauth/:provider/start", requireAuth, wrap(async (req, res) => {
   const provider = parse(providers, req.params.provider);
   res.json({ mock: true, connected: false, provider, message: "Mailbox authorization is disabled. No external service was contacted." });
 }));
 
-r.delete("/mail/:provider", wrap(async (req, res) => {
+r.delete("/mail/:provider", requireAuth, wrap(async (req, res) => {
   const provider = parse(providers, req.params.provider);
   const connection = ok(await db.from("mailbox_connections").update({ connected: false, email: null, updated_at: new Date().toISOString() })
     .eq("startup_id", req.user.startupId).eq("provider", provider).select().maybeSingle());
@@ -88,7 +63,7 @@ r.delete("/mail/:provider", wrap(async (req, res) => {
   res.json({ connection, mode: "mock" });
 }));
 
-r.post("/mail/send", wrap(async (req, res) => {
+r.post("/mail/send", requireAuth, wrap(async (req, res) => {
   const input = parse(z.object({
     provider: providers,
     to: z.string().trim().email().max(254),
@@ -104,7 +79,7 @@ r.post("/mail/send", wrap(async (req, res) => {
 }));
 
 // Explicitly reject provider-like legacy endpoints instead of pretending they succeeded.
-r.all(["/hunter/*", "/email/*", "/payments/*"], (_req, _res, next) =>
+r.all(["/hunter/*", "/email/*", "/payments/*"], requireAuth, (_req, _res, next) =>
   next(new HttpError(501, "This external integration is disabled; use the internal mock routes.", undefined, "EXTERNAL_INTEGRATION_DISABLED")));
 
 export default r;

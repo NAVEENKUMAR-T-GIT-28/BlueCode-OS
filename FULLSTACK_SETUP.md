@@ -1,10 +1,10 @@
 # BlueCode OS — local full-stack setup
 
-This workspace has a React/Vite frontend and a modular Express API backed by Supabase PostgreSQL. Provider integrations are intentionally replaced with internal mock behavior; no Hunter, AI, mailbox, calendar, or payment provider is contacted.
+This workspace has a React/Vite frontend and a modular Express API backed by Supabase PostgreSQL. Hunter searches and opt-in SES campaign batches use server-side configuration. See backend/README.md for activation.
 
 ## 1. Configure and prepare the database
 
-Use Node.js 20 or newer. In `backend/`, copy `.env.example` to `.env`, set distinct random `JWT_SECRET` and `ADMIN_JWT_SECRET` values, and configure `SUPABASE_URL` plus the server-only `SUPABASE_SERVICE_ROLE_KEY`. Apply the SQL migrations under `backend/supabase/migrations/` through `0006_dedicated_admin_system.sql`. Apply only missing migrations on an existing database.
+Use Node.js 20 or newer. In `backend/`, copy `.env.example` to `.env`, set distinct random `JWT_SECRET` and `ADMIN_JWT_SECRET` values, and configure `SUPABASE_URL` plus the server-only `SUPABASE_SERVICE_ROLE_KEY`. Apply the SQL migrations under `backend/supabase/migrations/` through `0009_hunter_campaigns.sql`. Apply only missing migrations on an existing database. Migration 0007 enforces one user per startup and stops safely if existing duplicate users need review. Migration 0008 updates the stored plan catalog to the approved prices and allowances.
 
 ## 2. Start the API
 

@@ -29,10 +29,10 @@ try {
 
   // Ensure default plans exist so subscriptions FK (plan_code -> plans.code) is satisfied
   const defaultPlans = [
-    { code: 'trial', name: '15-Day Free Trial', price_inr: 0, max_users: 1, max_icps: 1, max_prospects: 50, max_dm_searches: 50, max_emails: 50, api_cost_cap_inr: 1000, duration_days: 15 },
-    { code: 'starter', name: 'Starter', price_inr: 2500, max_users: 1, max_icps: 1, max_prospects: 100, max_dm_searches: 50, max_emails: 100, api_cost_cap_inr: 1000, duration_days: null },
-    { code: 'growth', name: 'Growth', price_inr: 5000, max_users: 3, max_icps: 3, max_prospects: 500, max_dm_searches: 250, max_emails: 500, api_cost_cap_inr: 2000, duration_days: null },
-    { code: 'pro', name: 'Pro', price_inr: 10000, max_users: 10, max_icps: 10, max_prospects: 2000, max_dm_searches: 1000, max_emails: 2000, api_cost_cap_inr: 5000, duration_days: null },
+    { code: 'trial', name: '15-Day Free Trial', price_inr: 0, max_users: 1, max_icps: 3, max_prospects: 400, max_qualified_leads: 200, max_dm_searches: 200, max_initial_emails: 200, max_first_follow_ups: 200, max_second_follow_ups: 200, max_emails: 600, api_cost_cap_inr: 2000, duration_days: 15 },
+    { code: 'starter', name: 'Starter', price_inr: 5000, max_users: 1, max_icps: 1, max_prospects: 200, max_qualified_leads: 100, max_dm_searches: 100, max_initial_emails: 100, max_first_follow_ups: 100, max_second_follow_ups: 100, max_emails: 300, api_cost_cap_inr: 1000, duration_days: null },
+    { code: 'growth', name: 'Growth', price_inr: 10000, max_users: 1, max_icps: 3, max_prospects: 400, max_qualified_leads: 200, max_dm_searches: 200, max_initial_emails: 200, max_first_follow_ups: 200, max_second_follow_ups: 200, max_emails: 600, api_cost_cap_inr: 2000, duration_days: null },
+    { code: 'pro', name: 'Pro', price_inr: 15000, max_users: 1, max_icps: 10, max_prospects: 800, max_qualified_leads: 400, max_dm_searches: 400, max_initial_emails: 400, max_first_follow_ups: 400, max_second_follow_ups: 400, max_emails: 1200, api_cost_cap_inr: 5000, duration_days: null },
   ];
   dataOrThrow(await db.from("plans").upsert(defaultPlans, { onConflict: "code" }));
 
