@@ -1,3 +1,5 @@
+import { useState } from "react";
+import { api, post } from "../api";
 import { ArrowLeft, Building2, CheckCircle2, CircleHelp, ExternalLink, Mail, MapPin, Sparkles, Target, Users } from "lucide-react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { usePrototype } from "../context/PrototypeContext";
@@ -20,19 +22,29 @@ function EvidenceCard({ title, value, description, status, source }) {
 export default function ProspectIntelligence() {
   const { id } = useParams();
   const navigate = useNavigate();
-  const { prospects, outreach, createOutreachForProspects, selectProspect, updateProspectStatus } = usePrototype();
+  const { prospects, selectProspect, updateProspectStatus } = usePrototype();
   const p = prospects.find(item => String(item.id) === String(id));
 
+  const [opening, setOpening] = useState(false);
+  const [error, setError] = useState("");
   if (!p) {
     return <div><PageHeader title="Prospect not found" description="This prospect is not part of the current sample workspace." /><Link className="back-link" to="/prospects"><ArrowLeft size={16} /> Back to prospects</Link></div>;
   }
 
-  const openSelectedOutreach = () => {
-    const existingDraft = outreach.find(item => String(item.prospectId) === String(p.id));
-    if (!existingDraft) createOutreachForProspects([p.id]);
-    selectProspect(p.id);
-    navigate(`/outreach?prospectId=${encodeURIComponent(p.id)}`);
-  };
+  async function openSelectedOutreach() {
+    setOpening(true);
+    setError("");
+    try {
+      const prospectId = p.databaseId || p.id;
+      const list = await api("/outreach?limit=1&prospect_id=" + encodeURIComponent(prospectId));
+      const draft = list.outreach[0] || (await post("/outreach", {
+        prospect_id: prospectId, subject: "Introduction to " + p.company
+      })).outreach;
+      selectProspect(p.id);
+      navigate("/outreach?id=" + encodeURIComponent(draft.id));
+    } catch (err) { setError(err.message); }
+    finally { setOpening(false); }
+  }
 
   const score = Number(p.score ?? p.icpFitScore ?? 0);
   const priority = score >= 90 ? "Hot" : score >= 70 ? "High" : score >= 50 ? "Medium" : "Low";
@@ -47,6 +59,7 @@ export default function ProspectIntelligence() {
   return <div>
     <Link className="back-link" to="/prospects"><ArrowLeft size={16} /> Back to prospects</Link>
     <PageHeader eyebrow="PROSPECT INTELLIGENCE" title={p.company} description={p.description || "Sample company context for this prospect."} action={<Pill tone={priority.toLowerCase()}>{priority} priority</Pill>} />
+    {error && <p role="alert">{error}</p>}
     <div className="intelligence-grid">
       <div className="intelligence-main">
         <section className="panel score-panel">
@@ -85,7 +98,7 @@ export default function ProspectIntelligence() {
 
         <section className="panel">
           <div className="panel-heading"><div><h2>Suggested next step</h2><p>Human-reviewed recommendation based on this sample record.</p></div></div>
-          <div className="next-step-card"><div className="next-step-number">01</div><div><strong>{p.replyReceived ? "Review the reply and decide on the next conversation step" : String(p.status).toLowerCase().includes("follow-up") ? "Review the suggested follow-up message" : "Validate the context, then review a personalized draft"}</strong><p>Confirm the account is relevant, check the contact and source evidence, and edit the message to match your voice.</p><div className="next-step-actions"><button type="button" onClick={openSelectedOutreach} className="button button-primary"><Mail size={15} /> Review this company’s email</button><button className="button button-secondary" onClick={() => updateProspectStatus(p.id, "Research needed")}>Mark for more research</button></div></div></div>
+          <div className="next-step-card"><div className="next-step-number">01</div><div><strong>{p.replyReceived ? "Review the reply and decide on the next conversation step" : String(p.status).toLowerCase().includes("follow-up") ? "Review the suggested follow-up message" : "Validate the context, then review a personalized draft"}</strong><p>Confirm the account is relevant, check the contact and source evidence, and edit the message to match your voice.</p><div className="next-step-actions"><button type="button" disabled={opening} onClick={openSelectedOutreach} className="button button-primary"><Mail size={15} /> Review this company’s email</button><button className="button button-secondary" onClick={() => updateProspectStatus(p.id, "Research needed")}>Mark for more research</button></div></div></div>
         </section>
       </div>
 

@@ -3,6 +3,7 @@ import workspace from '../modules/workspace/routes/index.js';
 import startup from '../modules/startup/routes/index.js';
 import icp from '../modules/icp/routes/index.js';
 import prospects from '../modules/prospects/routes/index.js';
+import tracking from '../modules/outreach/routes/tracking.js';
 import discovery from '../modules/prospects/routes/discovery.js';
 import outreach from '../modules/outreach/routes/index.js';
 import dashboard from '../modules/dashboard/routes/index.js';
@@ -19,6 +20,8 @@ export const modules = [
   { path: '/outreach', router: outreach },
   { path: '/admin/auth', router: adminAuth, rateLimit: 'auth' },
   { path: '/admin', router: admin },
+  // Tracking URLs embedded in previously sent messages are permanent.
+  { path: '/mail/track', router: tracking },
   { path: '/', router: discovery },
   { path: '/', router: dashboard },
   { path: '/', router: integrations },

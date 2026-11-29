@@ -14,6 +14,9 @@
     "openapi:validate": "node scripts/validate-openapi.js",
     "test:db": "node scripts/test-db.js",
     "seed:demo": "node scripts/seed-demo.js",
+    "seed:gmail-click-test": "node scripts/dev-gmail-test/fixture.js click-test",
+    "seed:gmail-test": "node scripts/dev-gmail-test/fixture.js create",
+    "clean:gmail-test": "node scripts/dev-gmail-test/fixture.js clean",
     "seed:admin": "node scripts/seed-admin.js"
   },
   "dependencies": {

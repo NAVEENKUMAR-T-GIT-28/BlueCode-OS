@@ -4,6 +4,8 @@ import { db } from "../../../infrastructure/database/supabase.js";
 import { requireAuth } from "../../../core/middleware/auth.js";
 import { wrap, parse, ok, HttpError, findOwned, uuidParams, assertUuid, uuid, logActivity } from "../../../shared/helpers.js";
 
+import { prospectToUi } from "../../workspace/shared/workspaceMap.js";
+
 const r = Router();
 r.use(requireAuth);
 r.param("id", (req, res, next) => uuidParams("id")(req, res, next));
@@ -32,7 +34,9 @@ r.get("/", wrap(async (req, res) => {
   const page = Math.max(1, parseInt(req.query.page) || 1);
   const limit = Math.min(100, Math.max(1, parseInt(req.query.limit) || 25));
 
-  let query = db.from("prospects").select("*", { count: "exact" }).eq("startup_id", req.user.startupId)
+  const ui = req.query.view === "ui";
+  const columns = ui ? "*, prospect_signals(*), decision_makers(*)" : "*";
+  let query = db.from("prospects").select(columns, { count: "exact" }).eq("startup_id", req.user.startupId)
     .not("source", "ilike", "Illustrative mock record%");
   if (priority) query = query.in("priority", String(priority).split(",").filter((p) => ["Hot", "High", "Medium", "Low"].includes(p)));
   if (status) query = query.eq("pipeline_status", String(status));
@@ -41,11 +45,12 @@ r.get("/", wrap(async (req, res) => {
     if (s) query = query.or(`company.ilike.%${s}%,domain.ilike.%${s}%,industry.ilike.%${s}%`);
   }
   query = query.order(SORT[sort] || "icp_fit_score", { ascending: order === "asc", nullsFirst: false })
+    .order("id", { ascending: true })
     .range((page - 1) * limit, page * limit - 1);
 
   const { data, error, count } = await query;
   if (error) { console.error(error); throw new HttpError(500, "Database error"); }
-  res.json({ data, total: count ?? 0, page, limit });
+  res.json({ data: ui ? data.map(prospectToUi) : data, total: count ?? 0, page, limit });
 }));
 
 // POST /prospects  — one object, or { prospects: [...] } (max 50). Duplicate domains are skipped.

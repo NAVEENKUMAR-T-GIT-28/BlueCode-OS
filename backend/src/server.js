@@ -1,5 +1,4 @@
 import 'dotenv/config';
-import { startCampaignWorker } from './modules/outreach/services/campaignWorker.js';
 import { loadConfig } from './config/env.js';
 import { createApp } from './app.js';
 import { printStartupSummary } from './bootstrap/startupLogger.js';
@@ -10,7 +9,6 @@ catch (error) { console.error(`[startup] ${error.message}`); process.exit(1); }
 
 const app = createApp(config);
 const server = app.listen(config.port, config.host, () => {
-  startCampaignWorker();
   printStartupSummary(app, config);
   if (!config.supabaseConfigured) console.warn('[startup] Supabase settings are template values; API routes that use the database will return 503 until backend/.env has the real project URL and service_role key.');
 });

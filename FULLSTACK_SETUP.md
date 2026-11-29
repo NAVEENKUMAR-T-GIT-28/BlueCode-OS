@@ -1,10 +1,10 @@
 # BlueCode OS — local full-stack setup
 
-This workspace has a React/Vite frontend and a modular Express API backed by Supabase PostgreSQL. Hunter searches and opt-in SES campaign batches use server-side configuration. See backend/README.md for activation.
+This workspace has a React/Vite frontend and a modular Express API backed by Supabase PostgreSQL. Hunter searches and Gmail delivery use server-side configuration. Amazon SES campaign batches are coming soon. See backend/README.md for setup.
 
 ## 1. Configure and prepare the database
 
-Use Node.js 20 or newer. In `backend/`, copy `.env.example` to `.env`, set distinct random `JWT_SECRET` and `ADMIN_JWT_SECRET` values, and configure `SUPABASE_URL` plus the server-only `SUPABASE_SERVICE_ROLE_KEY`. Apply the SQL migrations under `backend/supabase/migrations/` through `0009_hunter_campaigns.sql`. Apply only missing migrations on an existing database. Migration 0007 enforces one user per startup and stops safely if existing duplicate users need review. Migration 0008 updates the stored plan catalog to the approved prices and allowances.
+Use Node.js 20 or newer. In `backend/`, copy `.env.example` to `.env`, set distinct random `JWT_SECRET` and `ADMIN_JWT_SECRET` values, and configure `SUPABASE_URL` plus the server-only `SUPABASE_SERVICE_ROLE_KEY`. Apply the SQL migrations under `backend/supabase/migrations/` through `0013_remove_demo_email_seed.sql`. Apply only missing migrations on an existing database. Migration 0007 enforces one user per startup and stops safely if existing duplicate users need review. Migration 0008 updates the stored plan catalog to the approved prices and allowances. Migration 0010 stores Gmail credentials encrypted and records email tracking in PostgreSQL. Migration 0013 removes sample outreach and the unused mock mail events table.
 
 ## 2. Start the API
 
@@ -24,7 +24,7 @@ In `backend/.env`, set `DEMO_USER_EMAIL`/`DEMO_USER_PASSWORD` and `ADMIN_USER_EM
 npm run seed:demo
 ```
 
-This imports the existing sample workspace, prospects, outreach drafts, and activities into Postgres. It skips a workspace that already has prospects. Sign in from the frontend with the configured demo email and password.
+This imports the existing sample workspace, prospects, and activities into Postgres without creating sample outreach drafts or replies. It skips a workspace that already has prospects. Sign in from the frontend with the configured demo email and password.
 
 ## 4. Start the frontend
 

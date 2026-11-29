@@ -27,15 +27,6 @@ try {
     throw new Error("Set ADMIN_USER_EMAIL and an ADMIN_USER_PASSWORD of at least 8 characters in backend/.env first.");
   }
 
-  // Ensure default plans exist so subscriptions FK (plan_code -> plans.code) is satisfied
-  const defaultPlans = [
-    { code: 'trial', name: '15-Day Free Trial', price_inr: 0, max_users: 1, max_icps: 3, max_prospects: 400, max_qualified_leads: 200, max_dm_searches: 200, max_initial_emails: 200, max_first_follow_ups: 200, max_second_follow_ups: 200, max_emails: 600, api_cost_cap_inr: 2000, duration_days: 15 },
-    { code: 'starter', name: 'Starter', price_inr: 5000, max_users: 1, max_icps: 1, max_prospects: 200, max_qualified_leads: 100, max_dm_searches: 100, max_initial_emails: 100, max_first_follow_ups: 100, max_second_follow_ups: 100, max_emails: 300, api_cost_cap_inr: 1000, duration_days: null },
-    { code: 'growth', name: 'Growth', price_inr: 10000, max_users: 1, max_icps: 3, max_prospects: 400, max_qualified_leads: 200, max_dm_searches: 200, max_initial_emails: 200, max_first_follow_ups: 200, max_second_follow_ups: 200, max_emails: 600, api_cost_cap_inr: 2000, duration_days: null },
-    { code: 'pro', name: 'Pro', price_inr: 15000, max_users: 1, max_icps: 10, max_prospects: 800, max_qualified_leads: 400, max_dm_searches: 400, max_initial_emails: 400, max_first_follow_ups: 400, max_second_follow_ups: 400, max_emails: 1200, api_cost_cap_inr: 5000, duration_days: null },
-  ];
-  dataOrThrow(await db.from("plans").upsert(defaultPlans, { onConflict: "code" }));
-
   let user = dataOrThrow(await db.from("users").select("id,startup_id,name,email").eq("email", email).maybeSingle());
   if (!user) {
     const created = dataOrThrow(await db.rpc("register_startup_user", {

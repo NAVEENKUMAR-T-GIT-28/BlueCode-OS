@@ -17,6 +17,7 @@ import Outreach from "./pages/Outreach";
 import FollowUps from "./pages/FollowUps";
 import NextBestAction from "./pages/NextBestAction";
 import Pipeline from "./pages/Pipeline";
+import GmailCallback from "./pages/GmailCallback";
 import SettingsPage from "./pages/SettingsPage";
 import Reports from "./pages/Reports";
 import { usePrototype } from "./context/PrototypeContext";
@@ -103,6 +104,7 @@ export default function App() {
     <Routes>
       <Route path="/admin/login" element={<AdminLoginPage />} />
       <Route path="/admin/*" element={<StandaloneAdminApp />} />
+      <Route path="/oauth/gmail/callback" element={<RequireAuth><GmailCallback /></RequireAuth>} />
       <Route path="/login" element={<Login />} />
 
       <Route

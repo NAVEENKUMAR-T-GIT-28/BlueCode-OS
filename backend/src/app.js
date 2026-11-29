@@ -58,7 +58,7 @@ export function createApp(config) {
         db.from('startups').select('id', { head: true }).limit(1),
         db.from('legal_acceptances').select('id', { head: true }).limit(1),
         db.from('mailbox_connections').select('startup_id', { head: true }).limit(1),
-        db.from('mock_mail_events').select('id', { head: true }).limit(1),
+        db.from('mail_messages').select('id', { head: true }).limit(1),
         db.from('documents').select('id', { head: true }).limit(1),
         db.from('admin_users').select('id', { head: true }).limit(1),
         db.from('admin_sessions').select('id', { head: true }).limit(1),
@@ -67,7 +67,7 @@ export function createApp(config) {
       ]);
       const failed = checks.find((result) => result.error);
       if (failed) throw failed.error;
-      if (checks[8].data !== 9) throw Object.assign(new Error('Unexpected schema version'), { code: 'DATABASE_SCHEMA_OUTDATED' });
+      if (checks[8].data !== 10) throw Object.assign(new Error('Unexpected schema version'), { code: 'DATABASE_SCHEMA_OUTDATED' });
       res.json({ success: true, status: 'ready', dependencies: { supabase: 'connected', schema: 'current' } });
     } catch (error) {
       const schemaError = ['DATABASE_SCHEMA_OUTDATED', 'PGRST200', 'PGRST202', 'PGRST204', 'PGRST205', '42P01'].includes(error?.code);

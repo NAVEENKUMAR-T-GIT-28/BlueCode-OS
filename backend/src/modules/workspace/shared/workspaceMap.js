@@ -14,7 +14,7 @@ const normIntent = (v) => {
 export const idOf = (row) => row.client_ref ?? row.id;
 
 // ───────── Prospects ─────────
-const PKEYS = new Set(["id", "company", "domain", "website", "industry", "location", "size", "description",
+const PKEYS = new Set(["id", "databaseId", "company", "domain", "website", "industry", "location", "size", "description",
   "source", "score", "icpFitScore", "priority", "scoreSource", "icpEvaluated", "fit", "icpEvaluation",
   "status", "whyNow", "trigger", "buyingSignal", "intent", "evidence", "person", "role", "email"]);
 
@@ -61,7 +61,7 @@ export function prospectToUi(row) {
   const evidence = sigs.find((x) => x.evidence)?.evidence ?? row.ui?.evidence ?? "";
   return {
     ...(row.ui || {}),
-    id: idOf(row), company: row.company, domain: row.domain ?? "", website: row.website ?? "",
+    id: idOf(row), databaseId: row.id, company: row.company, domain: row.domain ?? "", website: row.website ?? "",
     industry: row.industry ?? "", location: row.location ?? "", size: row.company_size ?? "",
     description: row.description ?? "", source: row.source,
     score: row.icp_fit_score, icpFitScore: row.icp_fit_score, priority: row.priority,
@@ -83,7 +83,7 @@ export function outreachToDb(o) {
   for (const k of Object.keys(o)) if (!OKEYS.has(k)) ui[k] = o[k];
   const row = {
     subject: s(o.subject, 300) ?? "", body: String(o.body ?? "").slice(0, 10000),
-    status: s(o.status, 80) || "draft", approved_at: date(o.approvedAt),
+    status: s(o.status, 80)?.toLowerCase() || "draft", approved_at: date(o.approvedAt),
     draft_provider: s(o.draftProvider, 50), draft_model: s(o.draftModel, 100),
     draft_generated_at: date(o.draftGeneratedAt), ui
   };
@@ -98,11 +98,19 @@ export function outreachToDb(o) {
 
 export function outreachToUi(row, prospect) {
   const reply = [...(row.outreach_replies || [])].sort((a, b) => String(b.received_at).localeCompare(String(a.received_at)))[0];
+  const trackedMessages = [...(row.mail_messages || [])].sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)));
+  const latestTrackedMessage = trackedMessages.at(-1);
+  const replyMessage = trackedMessages.find(message =>
+    (message.mail_observations || []).some(event => event.kind === "REPLIED" && event.provider_message_id === reply?.provider_message_id));
+  const replyEvent = (replyMessage?.mail_observations || [])
+    .find(event => event.kind === "REPLIED" && event.provider_message_id === reply?.provider_message_id);
   const out = {
     ...(row.ui || {}),
     id: idOf(row), prospectId: prospect ? idOf(prospect) : row.prospect_id,
     company: prospect?.company ?? "", person: prospect?.person ?? "",
-    subject: row.subject, body: row.body, status: row.status
+    subject: row.subject, body: row.body, status: row.status,
+    mailMessageId: replyMessage?.id ?? latestTrackedMessage?.id,
+    replyEventKey: replyEvent?.event_key
   };
   const opt = {
     approvedAt: row.approved_at, draftProvider: row.draft_provider, draftModel: row.draft_model,

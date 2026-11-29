@@ -40,14 +40,15 @@ const stateSchema = z.object({
 // ───────── GET /workspace ─────────
 r.get("/", wrap(async (req, res) => {
   const sid = req.user.startupId;
+  const includeProspects = req.query.includeProspects === "true";
   const [startup, user, icp, prospects, outreach, acts, documents] = await Promise.all([
     db.from("startups").select("*").eq("id", sid).single().then((x) => ok(x)),
     db.from("users").select("name,email").eq("id", req.user.id).single().then((x) => ok(x)),
     db.from("icps").select("*").eq("startup_id", sid).order("created_at", { ascending: false }).limit(1).maybeSingle().then((x) => ok(x)),
-    db.from("prospects").select("*, prospect_signals(*), decision_makers(*)").eq("startup_id", sid)
+    includeProspects ? db.from("prospects").select("*, prospect_signals(*), decision_makers(*)").eq("startup_id", sid)
       .not("source", "ilike", "Illustrative mock record%")
-      .order("sort_order", { ascending: true }).order("created_at", { ascending: true }).limit(1000).then((x) => ok(x)),
-    db.from("outreach").select("*, outreach_replies(*)").eq("startup_id", sid)
+      .order("sort_order", { ascending: true }).order("created_at", { ascending: true }).limit(1000).then((x) => ok(x)) : [],
+    db.from("outreach").select(includeProspects ? "*, outreach_replies(*), mail_messages(id,gmail_id,thread_id,submission,created_at,mail_observations(event_key,kind,provider_message_id,excerpt,observed_at))" : "*, outreach_replies(*), mail_messages(id,gmail_id,thread_id,submission,created_at,mail_observations(event_key,kind,provider_message_id,excerpt,observed_at)), prospect:prospects(id,client_ref,company,decision_makers(name,is_primary))").eq("startup_id", sid)
       .order("sort_order", { ascending: false }).order("created_at", { ascending: false }).limit(1000).then((x) => ok(x)),
     db.from("activities").select("*").eq("startup_id", sid)
       .order("created_at", { ascending: false }).order("id", { ascending: false }).limit(200).then((x) => ok(x)),
@@ -73,8 +74,8 @@ r.get("/", wrap(async (req, res) => {
     icp: icp ? { name: icp.name, industries: icp.industries, size: icp.company_size, geography: icp.geography,
       roles: icp.roles, painPoints: icp.pain_points, exclusions: icp.exclusions, objective: icp.objective } : null,
     icpApproved: !!icp?.is_approved,
-    prospects: uiProspects,
-    outreach: outreach.map((o) => outreachToUi(o, byRow.get(o.prospect_id) && { ...byRow.get(o.prospect_id), id: byRow.get(o.prospect_id).id, client_ref: null })),
+    ...(includeProspects && { prospects: uiProspects }),
+    outreach: outreach.map((o) => outreachToUi(o, o.prospect ? prospectToUi(o.prospect) : byRow.get(o.prospect_id))),
     activities: acts.map((a) => ({ id: activityId(a), title: a.title, detail: a.detail, time: timeLabel(a.created_at), kind: a.kind }))
   };
   res.json({ data: state, meta: { updatedAt: startup.updated_at, schemaVersion: 5 } });
@@ -229,7 +230,7 @@ async function sync(user, st) {
       const ex = ok(await db.from("prospects").select("id,client_ref").eq("startup_id", sid));
       for (const e of ex) { rowIdOf.set(e.id, e.id); if (e.client_ref) rowIdOf.set(e.client_ref, e.id); }
     }
-    const ex = ok(await db.from("outreach").select("id,client_ref,sync_hash").eq("startup_id", sid));
+    const ex = ok(await db.from("outreach").select("id,client_ref,sync_hash,status").eq("startup_id", sid));
     const byRef = new Map(), byId = new Map();
     for (const e of ex) { if (e.client_ref) byRef.set(e.client_ref, e); byId.set(e.id, e); }
     const ins = [], upd = [];
@@ -239,8 +240,9 @@ async function sync(user, st) {
       const prospectId = rowIdOf.get(String(o.prospectId));
       if (!prospectId) return;
       const { row, reply } = outreachToDb(o);
-      const hash = sha({ row, reply, prospectId });
       const found = byRef.get(X) || byId.get(X);
+      if (found && !["draft", "drafted", "needs review"].includes(found.status)) return;
+      const hash = sha({ row, reply, prospectId });
       if (found) { if (found.sync_hash !== hash) upd.push({ found, row, reply, hash, prospectId }); }
       else ins.push({ X, row, reply, hash, prospectId, order: i });
     });
@@ -254,7 +256,8 @@ async function sync(user, st) {
     }
     for (const u of upd) {
       const id = u.found.id;
-      ok(await db.from("outreach").update({ ...u.row, prospect_id: u.prospectId, sync_hash: u.hash }).eq("id", id).eq("startup_id", sid));
+      const changed = ok(await db.from("outreach").update({ ...u.row, prospect_id: u.prospectId, sync_hash: u.hash }).eq("id", id).eq("startup_id", sid).in("status", ["draft", "drafted", "needs review"]).select("id"));
+      if (!changed.length) continue;
       ok(await db.from("outreach_replies").delete().eq("outreach_id", id).eq("startup_id", sid).eq("intent_source", "workspace"));
       if (u.reply) ok(await db.from("outreach_replies").insert({ ...u.reply, startup_id: sid, outreach_id: id }));
     }

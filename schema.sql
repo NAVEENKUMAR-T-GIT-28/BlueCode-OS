@@ -8,6 +8,7 @@
 --   backend/supabase/migrations/0007_one_user_per_startup.sql
 --   backend/supabase/migrations/0008_correct_subscription_plans.sql
 --   backend/supabase/migrations/0009_hunter_campaigns.sql
+--   backend/supabase/migrations/0010_gmail_tracker.sql
 --
 -- Apply those migrations in order for a new database, or only the missing ones for
 -- an existing database. This root file is retained as a pointer because the former

@@ -60,7 +60,7 @@ export function mapDatabaseError(error, fallback = "Database operation failed") 
   const networkErrorText = [error?.message, error?.details, error?.hint, error?.cause?.message].filter(Boolean).join(" ");
   if (["57014", "08000", "08003", "08006", "ECONNRESET", "ECONNREFUSED", "ENOTFOUND", "EAI_AGAIN", "ETIMEDOUT", "AbortError"].includes(code) ||
     error?.name === "AbortError" || error?.name === "TimeoutError" || /fetch failed|ENOTFOUND|EAI_AGAIN|ECONNREFUSED|ECONNRESET|ETIMEDOUT/i.test(networkErrorText)) {
-    return new HttpError(503, "Database connection failed. Check SUPABASE_URL and network connectivity, then retry.", undefined, "DATABASE_UNAVAILABLE");
+    return new HttpError(503, "Database connection failed. Check SUPABASE_URL and network connectivity, then retry.", undefined, "DEPENDENCY_UNAVAILABLE");
   }
   return new HttpError(500, fallback, undefined, "DATABASE_ERROR");
 }

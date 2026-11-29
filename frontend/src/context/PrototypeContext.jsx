@@ -4,11 +4,11 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState
 } from "react";
 import {
   allInitialOutreach,
-  allInitialProspects,
   initialActivities
 } from "../data/mockData";
 import { api } from "../api";
@@ -63,7 +63,7 @@ const defaultState = {
   },
   icp: null,
   icpDraft: null,
-  prospects: allInitialProspects,
+  prospects: [],
   outreach: allInitialOutreach,
   activities: initialActivities,
   bookingUrl: "",
@@ -145,28 +145,52 @@ const buildInitialEmail = (prospect, startup, icp, founderName) => {
   return `Hi ${firstName},\n\n${opening}\n\nAt ${companyName}, we provide ${product}. The problem we focus on is ${problemSolved}. ${context}${value}\n\n${portfolioLine}\n\nWould you be open to a 20-minute qualified discovery conversation to see whether there is a genuine fit? If this is not relevant right now, no problem at all.\n\nBest regards,\n${founderName}`;
 };
 
+async function loadProspects() {
+  const rows = [];
+  let page = 1;
+  while (true) {
+    const result = await api(`/prospects?view=ui&limit=100&page=${page}`);
+    rows.push(...result.data);
+    if (!result.data.length || rows.length >= result.total) return rows;
+    page += 1;
+  }
+}
+
 export function PrototypeProvider({ children, previewMode = false, noWorkspace = false }) {
   const empty = () => ({ ...defaultState, account: {name:'',email:''}, startup: {...defaultState.startup, trialCompleted:false, completedBillingMonths:0}, prospects:[], outreach:[], activities:[], selectedProspectId:null });
   const [state, setState] = useState(() => previewMode ? defaultState : empty());
   const [hydrated, setHydrated] = useState(previewMode || noWorkspace);
   const [loadError, setLoadError] = useState('');
   const [saveStatus, setSaveStatus] = useState('');
+  const savedWorkspace = useRef(null);
+  const savedProspects = useRef(new WeakSet());
   useEffect(() => {
     if (previewMode || noWorkspace) return undefined;
     let active = true;
-    api('/workspace').then(({data}) => {
+    Promise.all([api('/workspace'), loadProspects()]).then(([{data}, prospects]) => {
       if (!active) return;
       const base = empty();
-      setState({...base,...data, startup:{...base.startup,...data.startup}, icp:normalizeIcpRecord(data.icp), icpDraft:normalizeIcpRecord(data.icpDraft)});
+      const initial = {...base,...data, prospects, startup:{...base.startup,...data.startup}, icp:normalizeIcpRecord(data.icp), icpDraft:normalizeIcpRecord(data.icpDraft)};
+      savedWorkspace.current = initial;
+      savedProspects.current = new WeakSet(prospects);
+      setState(initial);
+      setSaveStatus('Saved');
       setHydrated(true);
     }).catch(err => { if(active) setLoadError(err.message); });
     return () => {active=false;};
   }, [previewMode, noWorkspace]);
   useEffect(() => {
     if (!hydrated || previewMode || noWorkspace) return;
+    const { prospects, ...workspace } = state;
+    const edited = prospects.filter(p => !savedProspects.current.has(p));
+    if (!edited.length && Object.keys(workspace).every(key => workspace[key] === savedWorkspace.current?.[key])) return;
     setSaveStatus('Saving…');
     const timeout = setTimeout(() => {
-      api('/workspace',{method:'PUT',body:JSON.stringify({data:state})}).then(()=>setSaveStatus('Saved')).catch(err=>setSaveStatus('Save failed: '+err.message));
+      api('/workspace',{method:'PUT',body:JSON.stringify({data:{...workspace, outreach: workspace.outreach === savedWorkspace.current?.outreach ? undefined : workspace.outreach.filter(o => !savedWorkspace.current?.outreach?.includes(o)), ...(edited.length && { prospects: edited })}})}).then(()=>{
+        savedWorkspace.current = state;
+        edited.forEach(p => savedProspects.current.add(p));
+        setSaveStatus('Saved');
+      }).catch(err=>setSaveStatus('Save failed: '+err.message));
     }, 500);
     return ()=>clearTimeout(timeout);
   }, [state,hydrated,previewMode,noWorkspace]);
@@ -307,7 +331,15 @@ export function PrototypeProvider({ children, previewMode = false, noWorkspace =
           )
         })),
 
-      addProspects: items => setState(s=>({...s,prospects:[...s.prospects,...items.filter(p=>!s.prospects.some(old=>old.id===p.id))]})),
+      refreshProspects: async () => {
+        const records = await loadProspects();
+        records.forEach(p => savedProspects.current.add(p));
+        setState(s => {
+          const local = new Map(s.prospects.filter(p => !savedProspects.current.has(p)).map(p => [p.id, p]));
+          const ids = new Set(records.map(p => p.id));
+          return {...s, prospects: [...records.map(p => local.get(p.id) || p), ...[...local.values()].filter(p => !ids.has(p.id))]};
+        });
+      },
       updateProspectContact: (id, contact) => setState(s=>({...s,prospects:s.prospects.map(p=>p.id===id?{...p,person:contact.name,role:contact.position,email:contact.email,contactConfidence:contact.confidence,contactRetrievedAt:new Date().toISOString()}:p)})),
       selectProspect: id =>
         setState(s => ({
@@ -615,7 +647,7 @@ export function PrototypeProvider({ children, previewMode = false, noWorkspace =
           startup: {
             ...defaultState.startup
           },
-          prospects: [...allInitialProspects],
+          prospects: [],
           outreach: allInitialOutreach.map(item => ({
             ...item,
             body: personalizeFounderName(

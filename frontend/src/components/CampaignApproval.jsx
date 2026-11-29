@@ -13,9 +13,9 @@ export default function CampaignApproval() {
     finally { setBusy(false); }
   }
   return <details className="panel"><summary>Approve a monthly campaign template</summary>
-    <p>The latest approved template applies to eligible leads this cycle. When sending is enabled, batches run every 15 minutes. Include {"{{evidence}}"} in the body. Use {"{{name}}, {{company}}, {{source}}"} to personalize it.</p>
+    <p>This approval sets the monthly customer limit for future Amazon SES batches. SES batch delivery is coming soon. Approved individual drafts can be sent manually through Gmail. Include {"{{evidence}}"} in the body. Use {"{{name}}, {{company}}, {{source}}"} to personalize it.</p>
     <form onSubmit={approve}><label>Campaign subject<input className="input" name="subject" maxLength={200} required /></label>
     <label>Campaign body<textarea className="input" name="body" maxLength={4000} required /></label>
-    <button className="button button-primary" disabled={busy}>Approve for periodic sending</button></form>
+    <button className="button button-primary" disabled={busy}>Save monthly approval</button></form>
     <p role="status">{message}</p></details>;
 }

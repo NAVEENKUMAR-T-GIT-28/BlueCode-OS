@@ -37,7 +37,7 @@ export function EmptyState({ title, detail, action }) {
   </div>;
 }
 
-export function DemoNotice({ children = "Development workspace · Hunter and AI require configured providers. Live email and calendar integration are not enabled." }) {
+export function DemoNotice({ children = "Development workspace · Hunter and AI require configured providers. Manage email delivery in Settings." }) {
   return <div className="demo-notice"><Info size={16} /><span>{children}</span></div>;
 }
 

@@ -10,6 +10,8 @@ import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { usePrototype } from "../context/PrototypeContext";
 import { PageHeader } from "../components/UI";
+import { useHunterAvailability } from "../lib/useHunterAvailability";
+import HunterSearchDialog from "../components/HunterSearchDialog";
 import { post } from "../api";
 
 const getScore = (prospect) =>
@@ -23,8 +25,9 @@ const getPriority = (score) => {
 };
 
 export default function Prospects() {
-  const { prospects = [], icp, addProspects } = usePrototype();
-  const [lookupDomain, setLookupDomain] = useState("");
+  const { prospects = [], icpApproved, refreshProspects } = usePrototype();
+  const hunter = useHunterAvailability();
+  const [dialogOpen, setDialogOpen] = useState(false);
   const [lookupResult, setLookupResult] = useState(null);
   const [lookupError, setLookupError] = useState("");
   const [lookupBusy, setLookupBusy] = useState(false);
@@ -65,6 +68,28 @@ export default function Prospects() {
       });
   }, [prospects, search, priority, sortOrder]);
 
+  const disabled = !hunter.available || !icpApproved || lookupBusy;
+  async function fetchCompanies(input) {
+    if (disabled) return;
+    setLookupBusy(true);
+    setLookupError("");
+    try {
+      const result = await post("/discover", input);
+
+      setLookupResult(result);
+      setDialogOpen(false);
+      try {
+        await refreshProspects();
+      } catch (error) {
+        setLookupError(`Search completed. Reload the page to refresh saved prospects. ${error.message}`);
+      }
+    } catch (error) {
+      setLookupError(error.message);
+    } finally {
+      setLookupBusy(false);
+    }
+  }
+
   const toggleSort = () => {
     setSortOrder((current) => (current === "desc" ? "asc" : "desc"));
   };
@@ -77,14 +102,13 @@ export default function Prospects() {
       />
 
       <div className="panel" style={{ padding: 18, marginBottom: 18 }}>
-        <strong>Live company domain lookup (Hunter)</strong>
-        <p>Enter a known company domain to retrieve company/contact evidence. Retrieved companies are added to your workspace. You can also discover companies using your approved ICP.</p>
-        <form onSubmit={async e => { e.preventDefault(); setLookupBusy(true); setLookupError(''); setLookupResult(null); try { const result=await post('/discover', { domain: lookupDomain }); setLookupResult(result); addProspects(result.companies); } catch (err) { setLookupError(err.message); } finally { setLookupBusy(false); } }} style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-          <input className="input" aria-label="Company domain" placeholder="example.com" value={lookupDomain} onChange={e => setLookupDomain(e.target.value)} required style={{ flex: 1, minWidth: 170 }} />
-          <button className="button button-primary" disabled={lookupBusy || !icp}>{lookupBusy ? 'Looking up...' : 'Lookup company'}</button>
-        </form>
-        <button type="button" className="button button-primary" style={{marginTop:12}} disabled={lookupBusy || !icp} onClick={async()=>{setLookupBusy(true);setLookupError('');setLookupResult(null);try{const result=await post('/discover',{offset:lookupResult?.nextOffset || 0});addProspects(result.companies);setLookupResult(result);}catch(e){setLookupError(e.message);}finally{setLookupBusy(false);}}}>Generate Prospects</button>
-        {lookupError && <p role="alert">{lookupError}</p>}
+        <strong>Hunter prospect search</strong>
+        <p>{hunter.message || (icpApproved ? "Choose the criteria for this search." : "Approve your ICP before saving search results.")}</p>
+        <button type="button" className="button button-primary" onClick={() => {setLookupError(""); setDialogOpen(true);}}>Search Hunter</button>
+        {dialogOpen && <HunterSearchDialog hunter={hunter} busy={lookupBusy} disabled={disabled} error={lookupError}
+          reason={hunter.message || (!icpApproved && "Approve your ICP before fetching prospects.")}
+          onClose={() => setDialogOpen(false)} onSearch={fetchCompanies} />}
+        {!dialogOpen && lookupError && <p role="alert">{lookupError}</p>}
         {lookupResult && <p>{lookupResult.companies.length} company result(s) retrieved.</p>}
       </div>
       <div className="prospects-toolbar">

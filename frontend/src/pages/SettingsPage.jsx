@@ -21,6 +21,8 @@ import { PageHeader, Pill } from "../components/UI";
 import { SUBSCRIPTION_PLANS } from "../data/plans";
 
 const plans = Object.values(SUBSCRIPTION_PLANS).filter(plan => plan.code !== "trial");
+import MailboxSettings from '../components/MailboxSettings';
+
 export default function SettingsPage() {
   const {
     startup,
@@ -334,6 +336,7 @@ export default function SettingsPage() {
         </aside>
       </div>
 
+      <MailboxSettings />
       <section className="panel settings-panel subscription-section">
         <div className="settings-section-title"><div className="section-icon"><CreditCard size={20}/></div><div><h2>Subscription plans</h2><p>Choose the monthly allowance that fits your sales workflow.</p></div></div>
         <div className="subscription-grid">{plans.map(p => <article className={`subscription-card ${p.name === 'Growth' ? 'subscription-growth' : ''}`} key={p.code}>

@@ -1,5 +1,5 @@
 import demoJson from "./demoData.json";
-import { allInitialProspects, allInitialOutreach, initialActivities } from "../data/mockData";
+import { allInitialOutreach, initialActivities } from "../data/mockData";
 
 const STORAGE_KEY = "bluecode_demo_db";
 const SESSION_KEY = "bluecode_demo_session";
@@ -17,7 +17,7 @@ function getStore() {
     user: demoJson.user,
     workspace: {
       ...demoJson.workspace,
-      prospects: allInitialProspects,
+      prospects: [],
       outreach: allInitialOutreach,
       activities: initialActivities,
     },
@@ -88,9 +88,19 @@ export function handleMockApi(path, options = {}) {
     return Promise.resolve({ ok: true });
   }
 
+  if (cleanPath === "/prospects" && method === "GET") {
+    return Promise.resolve({ data: [], total: 0, page: 1, limit: 100 });
+  }
+
+  if (cleanPath === "/outreach" && method === "GET") return { outreach: [], total: 0 };
+  if (cleanPath === "/outreach/mailbox") return { mode: "GMAIL_API", configured: false, connected: false };
+  if (/^\/outreach\/(mailbox|messages)(\/|$)/.test(cleanPath)) throw new Error("Live Gmail requires the BlueCode backend.");
+
   // 5. Get workspace: /workspace
   if (cleanPath === "/workspace" && method === "GET") {
-    return Promise.resolve({ data: store.workspace });
+    const { prospects, ...workspace } = store.workspace;
+    if (new URLSearchParams(path.split("?")[1]).get("includeProspects") === "true") workspace.prospects = [];
+    return Promise.resolve({ data: workspace });
   }
 
   // 6. Update workspace: /workspace

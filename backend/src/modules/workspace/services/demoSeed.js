@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
-import { allInitialProspects, allInitialOutreach, initialActivities } from "../../../../../frontend/src/data/mockData.js";
+import { allInitialProspects, initialActivities } from "../../../../../frontend/src/data/mockData.js";
 import { db } from "../../../infrastructure/database/supabase.js";
-import { sha, prospectToDb, outreachToDb } from "../shared/workspaceMap.js";
+import { sha, prospectToDb } from "../shared/workspaceMap.js";
 
 const demo = JSON.parse(await readFile(new URL("../../../../../frontend/src/mock-backend/demoData.json", import.meta.url), "utf8"));
 
@@ -83,27 +83,6 @@ export async function seedDemoWorkspace(startupId, userId) {
   if (signalRows.length) resultData(await db.from("prospect_signals").insert(signalRows));
   if (decisionMakerRows.length) resultData(await db.from("decision_makers").insert(decisionMakerRows));
 
-  const outreachRows = allInitialOutreach.map((item, index) => {
-    const mapped = outreachToDb(item);
-    const prospectId = prospectIdByRef.get(String(item.prospectId));
-    return { item, index, prospectId, ...mapped, hash: sha({ row: mapped.row, reply: mapped.reply, prospectId }) };
-  }).filter((item) => item.prospectId);
-  const createdOutreach = resultData(await db.from("outreach").insert(outreachRows.map((item, index) => ({
-    ...item.row,
-    startup_id: startupId,
-    prospect_id: item.prospectId,
-    client_ref: String(item.item.id),
-    sync_hash: item.hash,
-    sort_order: outreachRows.length - index
-  }))).select("id,client_ref"));
-  const outreachIdByRef = new Map(createdOutreach.map((row) => [row.client_ref, row.id]));
-  const replyRows = outreachRows.filter((item) => item.reply).map((item) => ({
-    ...item.reply,
-    startup_id: startupId,
-    outreach_id: outreachIdByRef.get(String(item.item.id))
-  }));
-  if (replyRows.length) resultData(await db.from("outreach_replies").insert(replyRows));
-
   resultData(await db.from("activities").insert(initialActivities.map((item) => ({
     startup_id: startupId,
     user_id: userId,
@@ -113,5 +92,5 @@ export async function seedDemoWorkspace(startupId, userId) {
     client_ref: String(item.id)
   }))));
 
-  return { seeded: true, prospects: createdProspects.length, outreach: createdOutreach.length, activities: initialActivities.length };
+  return { seeded: true, prospects: createdProspects.length, outreach: 0, activities: initialActivities.length };
 }

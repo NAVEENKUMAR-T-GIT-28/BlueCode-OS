@@ -17,11 +17,11 @@ function mountPath(layer) {
   // Express 4 stores a compiled RegExp for router mounts. Decode its common
   // literal path form while leaving parameterized mounts represented safely.
   const source = layer.regexp?.source;
-  if (!source) return '';
-  let path = source.replace(/^\^/, '').replace(/\\\/?\(\?=\\\/\|\$\)$/, '').replace(/\\\//g, '/');
-  path = path.replace(/\\d\+|\[\^/g, (match) => match);
-  if (path.includes('(?=') || path.includes('(?:')) return '';
-  return path.replace(/\/?\$$/, '').replace(/\/$/, '');
+  if (!source || layer.regexp.fast_slash) return '';
+  const suffix = String.raw`\/?(?=\/|$)`;
+  if (!source.startsWith('^') || !source.endsWith(suffix)) return '';
+  const path = source.slice(1, -suffix.length).replaceAll('\\/', '/');
+  return /^\/[\w/-]+$/.test(path) ? path : '';
 }
 
 function collect(router, basePath, seen) {

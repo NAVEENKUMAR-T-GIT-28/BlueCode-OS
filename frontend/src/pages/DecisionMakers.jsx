@@ -3,10 +3,12 @@ import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { usePrototype } from "../context/PrototypeContext";
 import { PageHeader, Pill } from "../components/UI";
+import { useHunterAvailability } from "../lib/useHunterAvailability";
 import { post } from "../api";
 
 export default function DecisionMakers() {
   const { prospects, updateProspectContact } = usePrototype();
+  const hunter = useHunterAvailability();
   const [q, setQ] = useState("");
   const [domain, setDomain] = useState(() => new URLSearchParams(window.location.search).get("domain") || "");
   const [liveContacts, setLiveContacts] = useState([]);
@@ -19,8 +21,9 @@ export default function DecisionMakers() {
       <strong>Find contacts through Hunter</strong>
       <form onSubmit={async e => { e.preventDefault(); setBusy(true); setLiveError(''); try { const result = await post('/contacts/find', { domain }); setLiveContacts(result.contacts); } catch (err) { setLiveError(err.message); } finally { setBusy(false); } }} style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
         <input className="input" placeholder="company.com" aria-label="Company domain" value={domain} onChange={e => setDomain(e.target.value)} required style={{ flex: 1, minWidth: 170 }} />
-        <button className="button button-primary" disabled={busy}>{busy ? 'Searching...' : 'Find contacts'}</button>
+        <button className="button button-primary" disabled={busy || !hunter.available}>{busy ? 'Searching...' : 'Find contacts'}</button>
       </form>
+      {hunter.message && <p>{hunter.message}</p>}
       {liveError && <p role="alert">{liveError}</p>}
       {liveContacts.map(c => <div key={c.email} style={{ padding: 8, borderBottom: '1px solid #ddd' }}><strong>{c.name || 'Contact'}</strong> — {c.position || 'Role not provided'} — {c.email} (Hunter confidence: {c.confidence ?? 'N/A'}) <button type="button" className="button button-secondary" disabled={!prospects.some(p=>p.domain===domain.trim().toLowerCase()) || !c.name || !c.email} onClick={()=>{const p=prospects.find(p=>p.domain===domain.trim().toLowerCase());if(p)updateProspectContact(p.id,c);}}>Use contact</button></div>)}
     </div>

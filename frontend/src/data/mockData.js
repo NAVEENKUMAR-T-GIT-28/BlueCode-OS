@@ -132,82 +132,10 @@ export const generatedProspects = extraCompanies.map((c, i) => {
     source:"Illustrative mock record — not live provider data"
   }
 })
-const demoReplies = {
-  "Northstar Labs": "Hi, thanks for reaching out. Your approach sounds interesting, and we would be happy to schedule a call next week to discuss how it could support our operations team.",
-  "TerraMetric": "Thanks for the note. This is relevant to a project we are exploring. I'd be interested in a short discovery call. Could you share your calendar link so I can choose a suitable time?",
-  "Silverline Ops": "Hello, this looks relevant to our current priorities. Happy to discuss this further. Please send a meeting link and I can book a convenient slot.",
-  "Fieldnote Tech": "Hi, thanks for the thoughtful note. We are interested in reviewing ways to improve our field operations reporting, and your approach sounds relevant. I would be happy to schedule a discovery call. Could you share your Calendly link so I can choose a time?",
-  "VantageLoop": "Thanks for reaching out. We are interested in learning how your solution could support our logistics workflows. A short meeting next week would be useful. Please send your booking link and I will select a suitable slot.",
-  "OrbitScale": "Thanks for the note. This is an area we have been thinking about. A short overview would be helpful before deciding whether to set up a call.",
-  "CloudHarbor": "Thank you for getting in touch. We are not interested in evaluating a solution in this area at the moment, so please close this out for now."
-};
-const demoFollowUpOne = new Set(["BrightPath Systems", "Ironwood Cloud", "BrightForge AI", "VantageLoop", "NovaGrid Systems"]);
-const demoFollowUpTwo = new Set(["PrismCloud", "OrbitLedger", "ClearRoute Mobility"]);
-
-export const allInitialProspects = [...initialProspects, ...generatedProspects].map(prospect => {
-  const reply = demoReplies[prospect.company];
-  if (reply) return { ...prospect, incomingReply: reply, replyReceived: true, replyIntent: prospect.company === "CloudHarbor" ? "Negative" : ["Northstar Labs", "TerraMetric", "Silverline Ops", "Fieldnote Tech", "VantageLoop"].includes(prospect.company) ? "Positive" : "Neutral", status: prospect.company === "CloudHarbor" ? "Not interested" : "Interested" };
-  if (demoFollowUpTwo.has(prospect.company)) return { ...prospect, followUpCount: 1, followUps: [{ number: 1, sentAt: "2026-10-29T10:00:00.000Z", demo: true }], status: "Follow-up 2 due" };
-  if (demoFollowUpOne.has(prospect.company)) return { ...prospect, followUpCount: 0, followUps: [], status: "Follow-up due" };
-  return prospect;
-})
-
-export const initialOutreach = [
-  {
-    id: "o1", prospectId: "p1", company: "Northstar Labs", person: "Maya Iyer",
-    subject: "A thought on scaling operations at Northstar",
-    body: "Hi Maya,\n\nI noticed Northstar is growing its customer operations team. Teams at that stage sometimes start reviewing how repeatable workflows are handled.\n\nWould it be useful to compare notes on where automation could reduce manual work? If this isn't a current priority, no worries.\n\nBest,\n[Founder name]",
-    status: "Needs review", step: "Initial email", intent: "Not received"
-  },
-  {
-    id: "o2", prospectId: "p2", company: "OrbitScale", person: "Arjun Raman",
-    subject: "Question about scaling internal processes",
-    body: "Hi Arjun,\n\nI came across OrbitScale's material on scaling internal processes. It made me curious how your team currently handles repeatable operational work.\n\nIf improving that workflow is on your roadmap, would a short conversation be worthwhile?\n\nBest,\n[Founder name]",
-    status: "Approved (demo)", step: "Initial email", intent: "Not received"
-  },
-  {
-    id: "o3", prospectId: "p3", company: "BrightPath Systems", person: "Neha Kapoor",
-    subject: "Following up on my earlier note",
-    body: "Hi Neha,\n\nI wanted to follow up once on my earlier note about streamlining repeatable delivery workflows. If it is relevant, I can share a short example; if not, I am happy to close the loop.\n\nBest,\n[Founder name]",
-    status: "Scheduled (demo)", step: "Follow-up 1", intent: "Not received"
-  }
-];
-
-export const allInitialOutreach = [
-  ...initialOutreach,
-  ...allInitialProspects.slice(3,15).map((p, i) => ({
-    id:`o${i+4}`, prospectId:p.id, company:p.company, person:p.person,
-    subject:`A question about ${p.industry.toLowerCase()} workflows at ${p.company}`,
-    body:`Hi ${p.person.split(" ")[0]},\n\nI’m reaching out because ${p.company} operates in ${p.industry.toLowerCase()}. We work with teams looking to make repeatable workflows easier to manage.\n\nIf improving this area is relevant to your team, would a short conversation be useful? If it is not a priority right now, no worries.\n\nBest,\n[Founder name]`,
-    status:"Needs review", step:"Initial email", intent:"Not received"
-  })),
-  ...allInitialProspects.filter(p => ["BrightForge AI", "PrismCloud", "OrbitLedger", "ClearRoute Mobility", "TerraMetric", "Silverline Ops", "VantageLoop"].includes(p.company) && !allInitialProspects.slice(3,15).some(existing => existing.id === p.id)).map((p, i) => ({
-    id:`demo-stage-${i+1}`, prospectId:p.id, company:p.company, person:p.person,
-    subject:`A question about ${p.industry.toLowerCase()} workflows at ${p.company}`,
-    body:`Hi ${p.person.split(" ")[0]},\n\nI’m reaching out because ${p.company} operates in ${p.industry.toLowerCase()}. We work with teams looking to make repeatable workflows easier to manage.\n\nIf improving this area is relevant to your team, would a short conversation be useful? If it is not a priority right now, no worries.\n\nBest,\n[Founder name]`,
-    status:"Needs review", step:"Initial email", intent:"Not received"
-  }))
-].map(item => {
-  const prospect = allInitialProspects.find(p => p.id === item.prospectId);
-  if (!prospect) return item;
-  if (prospect.incomingReply) return { ...item, incomingReply: prospect.incomingReply, replyReceived: true, intent: prospect.replyIntent, status: `Reply received - ${String(prospect.replyIntent).toLowerCase()}`, step: "Initial email" };
-  if (demoFollowUpTwo.has(prospect.company)) return {
-    ...item,
-    subject: `Re: ${item.subject}`,
-    body: `Hi ${prospect.person.split(" ")[0]},\n\nI wanted to follow up once more on my earlier note. If improving ${prospect.industry.toLowerCase()} workflows is not a current priority, I completely understand. If it is worth exploring, I would be happy to arrange a short conversation.\n\nWould a brief discussion be useful, or should I close the loop for now?\n\nBest regards,\n[Founder name]`,
-    step: "Follow-up 2", status: "Follow-up 2 due", followUps: [{ number: 1, sentAt: "2026-10-29T10:00:00.000Z", demo: true }]
-  };
-  if (demoFollowUpOne.has(prospect.company) || prospect.company === "BrightPath Systems") return {
-    ...item,
-    subject: `Re: ${item.subject}`,
-    body: `Hi ${prospect.person.split(" ")[0]},\n\nI wanted to follow up on my earlier message about ${prospect.industry.toLowerCase()} workflows. If this is relevant to your team, I can share a concise example of how our approach may help.\n\nWould this be worth a short conversation?\n\nBest regards,\n[Founder name]`,
-    step: "Follow-up 1", status: "Follow-up 1 due", followUps: []
-  };
-  return item;
-})
+export const allInitialProspects = [...initialProspects, ...generatedProspects];
+export const allInitialOutreach = [];
 
 export const initialActivities = [
   { id: 1, title: "ICP approved", detail: "Your example ICP is ready for prospect discovery.", time: "Today", kind: "check" },
-  { id: 2, title: "Northstar Labs prioritized", detail: "High ICP fit; timing hypothesis needs validation.", time: "Today", kind: "sparkles" },
-  { id: 3, title: "Outreach draft created", detail: "Founder review required before any real sending.", time: "Today", kind: "mail" }
+  { id: 2, title: "Northstar Labs prioritized", detail: "High ICP fit; timing hypothesis needs validation.", time: "Today", kind: "sparkles" }
 ];
