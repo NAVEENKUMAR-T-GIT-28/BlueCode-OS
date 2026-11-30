@@ -26,12 +26,13 @@ export function printStartupSummary(app, config = {}) {
   const dev = env === 'development';
   const useColor = dev && process.env.NO_COLOR === undefined;
   const paint = (code, value) => color(useColor, code, value);
-  const line = `├${'─'.repeat(6)}┼${'─'.repeat(15)}┼${'─'.repeat(9)}┼${'─'.repeat(17)}┼${'─'.repeat(53)}┤`;
-  const top = `┌${'─'.repeat(6)}┬${'─'.repeat(15)}┬${'─'.repeat(9)}┬${'─'.repeat(17)}┬${'─'.repeat(53)}┐`;
-  const bottom = `└${'─'.repeat(6)}┴${'─'.repeat(15)}┴${'─'.repeat(9)}┴${'─'.repeat(17)}┴${'─'.repeat(53)}┘`;
-  const row = (number, controller, method, resource, path) => {
-    const cells = [number, controller, method, resource, path];
-    const widths = [4, 13, 7, 15, 51];
+  const widths = [4, 13, 7, 15, 51, 12];
+  const segments = widths.map(width => '─'.repeat(width + 2));
+  const line = '├' + segments.join('┼') + '┤';
+  const top = '┌' + segments.join('┬') + '┐';
+  const bottom = '└' + segments.join('┴') + '┘';
+  const row = (number, controller, method, resource, path, audience) => {
+    const cells = [number, controller, method, resource, path, audience];
     const values = cells.map((cell, index) => trim(String(cell), widths[index]).padEnd(widths[index]));
     values[0] = paint(ansi.gray, values[0]);
     values[1] = paint(ansi.magenta, values[1]);
@@ -58,7 +59,7 @@ export function printStartupSummary(app, config = {}) {
     .sort((a, b) => a.controller.localeCompare(b.controller) || a.path.localeCompare(b.path) || a.method.localeCompare(b.method));
   console.log(`\n${paint(`${ansi.bgGreen}${ansi.black}${ansi.bold}`, ' Registered Routes ')}`);
   console.log(top);
-  row('No.', 'Controller', 'Method', 'Resource', 'Path');
+  row('No.', 'Controller', 'Method', 'Resource', 'Path', 'Frontend API');
   console.log(line);
   let previousController = '';
   routes.forEach((route, index) => {
@@ -66,9 +67,12 @@ export function printStartupSummary(app, config = {}) {
     previousController = route.controller;
     const parts = route.path.split('/').filter(Boolean);
     const resource = parts[1] === 'admin' ? parts[2] || 'admin' : parts[1] || parts[0] || '';
-    row(`${index + 1}.`, route.controller, route.method, resource, route.path);
+    const internal = route.controller === 'Mail tracking' || route.path === '/api/ready' ||
+      ['/api/hunter/*', '/api/email/*', '/api/payments/*'].includes(route.path);
+    row(`${index + 1}.`, route.controller, route.method, resource, route.path, internal ? 'Private' : 'Public');
   });
   console.log(bottom);
+  console.log('  Public = frontend-facing. Private = background, operational or retired route. Authentication is separate.');
   console.log(paint(ansi.gray, `\n  Total: ${routes.length} endpoints`));
   console.log(`${paint(ansi.yellow, `  Visit API docs at http://localhost:${port}/reference`)}\n`);
 }

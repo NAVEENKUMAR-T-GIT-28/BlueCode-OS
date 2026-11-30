@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { api, post } from "../api";
+import MailActivity from "../components/MailActivity";
 import { PageHeader, Pill } from "../components/UI";
 import { disconnectGmail, startGmailConnection } from "../lib/gmailConnection";
 
 const limit = 25;
-const date = value => new Date(value).toLocaleString();
+
 
 function Conversation({ record, mailbox, refresh, onSubmission }) {
   const [subject, setSubject] = useState(record.subject);
@@ -28,16 +29,6 @@ function Conversation({ record, mailbox, refresh, onSubmission }) {
     catch (err) { setError(err.message); }
     finally { setBusy(false); }
   }
-  const events = [
-    { label: "Created", at: record.created_at },
-    { label: "Draft generated", at: record.draft_generated_at },
-    { label: "Approved", at: record.approved_at },
-    { label: "Sent", at: record.sent_at },
-    ...record.mail_messages.flatMap(m => [
-      { label: m.submission, at: m.created_at },
-      ...m.mail_observations.map(o => ({ label: o.kind, at: o.observed_at, detail: o.excerpt }))
-    ])
-  ].filter(e => e.at).sort((a,b) => Date.parse(a.at) - Date.parse(b.at));
   return <section className="panel email-editor">
     <div className="panel-heading"><div><h2>{record.prospects?.company}</h2><p>{contact?.email || "No recipient email"}</p></div><Pill>{record.status}</Pill></div>
     <label>Subject<input className="input" maxLength={200} value={subject} readOnly={!editable} disabled={busy} onChange={e => setSubject(e.target.value)} /></label>
@@ -56,29 +47,55 @@ function Conversation({ record, mailbox, refresh, onSubmission }) {
         if (window.confirm("Send this approved email to " + contact.email + "?")) run(() => post("/outreach/messages/" + record.id + "/sync", {action:"send", subject, body, to:contact.email, confirm:true}));
       }}>Send via Gmail</button>}
     </div>
-    <div className="panel-heading"><h3>Activity</h3><button className="button button-secondary" disabled={busy || dirty} onClick={refresh}>Refresh history</button></div>
-    {events.map((e,i) => <p key={i}><strong>{e.label}</strong> · {date(e.at)} {e.detail}</p>)}
-    {record.outreach_replies.map(r => <p key={r.id}><strong>Reply · {date(r.received_at)}</strong><br/>{r.body}</p>)}
-    {record.mail_messages.filter(m => m.thread_id).map(m => <div key={m.id}>
-      <p>{m.links?.length ? `${m.links.length} tracked link(s) in this email. Use Refresh history after clicking.`
-        : "This email was sent without tracked links. To test clicks, send a new draft with a web link."}</p>
-      <button className="button button-secondary" disabled={busy || !mailbox?.connected} onClick={() => run(() => post("/outreach/messages/" + m.id + "/sync", {}))}>Sync {m.subject}</button>
-      {m.mail_observations.filter(o => o.kind === "REPLIED").map(o => <form key={o.event_key} onSubmit={e => {
-        e.preventDefault();
-        const form = e.currentTarget;
-        const replyBody = form.elements.reply.value.trim();
-        if (!replyBody || !window.confirm("Send reply to " + m.recipient + "?")) return;
-        form.dataset.requestId ||= crypto.randomUUID();
-        run(async () => {
-          const result = await post("/outreach/messages/" + m.id + "/sync", {action:"reply", eventKey:o.event_key, body:replyBody, requestId:form.dataset.requestId, confirm:true});
-          if (result.message.submission === "SUBMITTED") { form.reset(); delete form.dataset.requestId; }
-          return result;
-        });
-      }}><label>Reply to {m.recipient}<textarea className="input" name="reply" required maxLength={10000}/></label>
-        <button className="button button-secondary" disabled={busy || !mailbox?.connected}>Send reply</button></form>)}
-    </div>)}
+    <MailActivity record={record} connected={mailbox?.connected} busy={busy} dirty={dirty} refresh={refresh} run={run}/>
     {error && <p role="alert">{error}</p>}
   </section>;
+}
+
+function NewOutreach({ onCreate, onCancel }) {
+  const [page, setPage] = useState(1);
+  const [result, setResult] = useState(null);
+  const [selected, setSelected] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  useEffect(() => {
+    let active = true;
+    api("/prospects?sort=company&order=asc&limit=25&page=" + page)
+      .then(value => { if (active) setResult(value); })
+      .catch(e => { if (active) setError(e.message); });
+    return () => { active = false; };
+  }, [page]);
+  function changePage(next) {
+    setResult(null);
+    setSelected("");
+    setError("");
+    setPage(next);
+  }
+  async function submit(event) {
+    event.preventDefault();
+    if (!selected || saving) return;
+    setSaving(true);
+    setError("");
+    try {
+      const { outreach } = await post("/outreach/", { prospect_id: selected });
+      onCreate(outreach.id);
+    } catch (e) { setError(e.message); setSaving(false); }
+  }
+  return <form className="panel" onSubmit={submit} aria-label="Create new outreach">
+    <label>Prospect<select className="input" required disabled={saving || !result?.data?.length}
+      value={selected} onChange={e => setSelected(e.target.value)}>
+      <option value="">{result ? "Select a prospect" : "Loading prospects…"}</option>
+      {result?.data?.map(p => <option key={p.id} value={p.id}>{p.company}{p.domain && " · " + p.domain}</option>)}
+    </select></label>
+    {result?.total === 0 && <p>Add a prospect on the Prospects page to create an outreach draft.</p>}
+    {error && <p role="alert">{error}</p>}
+    <div className="email-editor-actions">
+      {page > 1 && <button type="button" disabled={saving} onClick={() => changePage(page - 1)}>Previous prospects</button>}
+      {page * 25 < result?.total && <button type="button" disabled={saving} onClick={() => changePage(page + 1)}>Next prospects</button>}
+      <button className="button button-primary" disabled={!selected || saving}>{saving ? "Creating…" : "Create draft"}</button>
+      <button type="button" className="button button-secondary" disabled={saving} onClick={onCancel}>Cancel</button>
+    </div>
+  </form>;
 }
 
 export default function Outreach() {
@@ -89,6 +106,7 @@ export default function Outreach() {
   const [record, setRecord] = useState(null);
   const [mailbox, setMailbox] = useState(null);
   const [disconnecting, setDisconnecting] = useState(false);
+  const [creating, setCreating] = useState(false);
   const [notice, setNotice] = useState(null);
   const [error, setError] = useState("");
   const id = params.get("id") || page.outreach[0]?.id;
@@ -117,9 +135,16 @@ export default function Outreach() {
     finally { setDisconnecting(false); }
   }
   return <div><PageHeader eyebrow="SALES ENGAGEMENT" title="Outreach" description="Review drafts, send approved emails, and track conversations."
-    action={mailbox?.connected && <button type="button" className="button button-secondary" disabled={disconnecting} onClick={disconnect}>
+    action={<div className="email-editor-actions"><button type="button" className="button button-primary" aria-expanded={creating} disabled={creating} onClick={() => setCreating(true)}>Create new outreach</button>
+    {mailbox?.connected && <button type="button" className="button button-secondary" disabled={disconnecting} onClick={disconnect}>
       {disconnecting ? "Disconnecting…" : "Disconnect Gmail"}
-    </button>}/>
+    </button>}</div>}/>
+    {creating && <NewOutreach onCancel={() => setCreating(false)} onCreate={draftId => {
+      setCreating(false);
+      setOffset(0);
+      setParams({id:draftId});
+      setVersion(v => v + 1);
+    }}/>}
     {error && <p role="alert">{error}</p>}
     <div className="outreach-layout"><section className="panel draft-list-panel">
       <div className="panel-heading"><div><h2>Prospect conversations</h2><p>{page.total} conversations</p></div></div>

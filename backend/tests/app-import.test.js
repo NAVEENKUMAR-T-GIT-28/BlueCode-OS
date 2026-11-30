@@ -15,7 +15,12 @@ test('startup summary lists mounted routes including both tracking URL prefixes'
   printStartupSummary(app, { nodeEnv: 'test' });
   const lines = output.mock.calls.map(call => call.arguments[0]);
   const rows = lines.filter(line => /^│ \d+\./.test(line)).map(line => {
-    const [, , , method, , path] = line.split('│').map(cell => cell.trim());
+    const [, , , method, , path, audience] = line.split('│').map(cell => cell.trim());
+    if (path.startsWith('/api/outreach/track/') || path.startsWith('/api/mail/track/')) {
+      assert.equal(audience, 'Private');
+    } else if (path.startsWith('/api/outreach/') || path.startsWith('/api/mail/auth/')) {
+      assert.equal(audience, 'Public');
+    }
     return `${method} ${path}`;
   });
   for (const expected of [
