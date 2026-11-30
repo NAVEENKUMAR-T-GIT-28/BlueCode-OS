@@ -4,7 +4,7 @@ This workspace has a React/Vite frontend and a modular Express API backed by Sup
 
 ## 1. Configure and prepare the database
 
-Use Node.js 20 or newer. In `backend/`, copy `.env.example` to `.env`, set distinct random `JWT_SECRET` and `ADMIN_JWT_SECRET` values, and configure `SUPABASE_URL` plus the server-only `SUPABASE_SERVICE_ROLE_KEY`. Apply the SQL migrations under `backend/supabase/migrations/` through `0013_remove_demo_email_seed.sql`. Apply only missing migrations on an existing database. Migration 0007 enforces one user per startup and stops safely if existing duplicate users need review. Migration 0008 updates the stored plan catalog to the approved prices and allowances. Migration 0010 stores Gmail credentials encrypted and records email tracking in PostgreSQL. Migration 0013 removes sample outreach and the unused mock mail events table.
+Use Node.js 20 or newer. In `backend/`, copy `.env.example` to `.env`, set distinct random `JWT_SECRET` and `ADMIN_JWT_SECRET` values, and configure `SUPABASE_URL` plus the server-only `SUPABASE_SERVICE_ROLE_KEY`. Follow the [database installation instructions](DATABASE_SCHEMA.md#applying-migrations) for your project.
 
 ## 2. Start the API
 

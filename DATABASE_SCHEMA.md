@@ -4,21 +4,11 @@
 
 The modular API uses **Supabase PostgreSQL**. The canonical, versioned schema is in `backend/supabase/migrations/`:
 
-1. `0001_initial_schema.sql` creates the normalized tenant and workflow schema, plans, indexes, constraints, timestamps, and initial row-level security.
-2. `0002_atomic_registration.sql` creates the atomic startup, owner, and trial registration function.
-3. `0003_legal_consents_and_mock_services.sql` records registration agreements and adds tenant-scoped mailbox state and mock email activity storage.
-4. `0004_workspace_documents.sql` normalizes small company documents uploaded in Startup Setup.
-5. `0005_admin_mock_dataset.sql` stores legacy synthetic preview records (no longer used by the live admin console).
-6. `0006_dedicated_admin_system.sql` creates a separate Super Admin identity table, revocable admin sessions, and admin audit log.
-7. `0007_one_user_per_startup.sql` enforces one founder/workspace user per startup with a unique database index.
-8. `0008_correct_subscription_plans.sql` aligns plan prices and usage allowances with the approved subscription cards.
-9. `0009_hunter_campaigns.sql` adds Hunter data-retention controls and approved campaign records.
-10. `0010_gmail_tracker.sql` stores encrypted Gmail credentials, tracked email records and reply-event links in PostgreSQL.
-11. `0011_service_role_plan_access.sql` grants the backend service role access to the plan catalog.
-12. `0012_service_role_table_access.sql` grants the backend service role access to public tables and sequences, including future objects.
-13. `0013_remove_demo_email_seed.sql` removes seeded sample outreach and drops the unused mock mail events table.
-
-The old root `schema.sql` proposal is no longer authoritative. Do not apply archived MongoDB setup documents or `reference/old-sql` migrations to this backend.
+| Order | Baseline file | Responsibility |
+| --- | --- | --- |
+| 1 | `0014_workspace.sql` | Tenants, founder accounts, plans, prospects, outreach, registration and documents |
+| 2 | `0015_admin_and_campaigns.sql` | Admin accounts, Hunter usage, campaigns and the pg_cron retention job |
+| 3 | `0016_gmail_and_access.sql` | Gmail tracking, backend grants and API readiness |
 
 ## Main tables
 
@@ -34,7 +24,7 @@ The old root `schema.sql` proposal is no longer authoritative. Do not apply arch
 | Email provider | `mailbox_connections`, `mail_messages`, `mail_observations` | Encrypted Gmail connection, submitted messages and open, click, reply and bounce observations |
 | Website administrators | `admin_users`, `admin_sessions`, `admin_audit_events` | Separate control-plane identities; never stored in founder `users` or attached to a startup |
 
-Each startup can have exactly one founder/workspace row in `users`. A unique index on `users.startup_id` enforces this for every database write, including concurrent registrations. Migration `0007` stops with a list of duplicate startup IDs if existing data needs cleanup; it does not delete users automatically.
+Each startup can have exactly one founder/workspace row in `users`. A unique index on `users.startup_id` enforces this for every database write, including concurrent registrations.
 
 Every business record is scoped by `startup_id`. Child records use composite tenant foreign keys where applicable. The API uses the Supabase service key, so every protected query filters by the verified startup ID or proves ownership first. RLS is enabled as defense in depth; the service key bypasses it.
 
@@ -42,7 +32,11 @@ Small presentation-only fields remain in `ui` JSONB columns, while queryable fie
 
 ## Applying migrations
 
-For a new Supabase project, run all migrations in numerical order. For an existing project, back it up, confirm earlier migrations, and apply only missing files. Apply `0003` before current registration, `0004` before document uploads, `0006` before seeding or signing in as a Super Admin, `0007` to enforce one user per startup, and `0008` to align the stored plan catalog.
+- **Empty Supabase project:** run the three files in the table above in order. Each file commits as one transaction. The project needs pgcrypto, pg_cron, and the standard Supabase roles.
+- **Existing project through 0013:** the three files represent the schema you already have. Skip all three. Your next schema change starts at 0017.
+- **Partially migrated project:** use your deployment record to identify the last successful migration. Extract [the original migrations](backend/supabase/history/0001-0013.zip) and apply only the missing originals through 0013, in order. Then follow the existing-project instructions. The original 0013 includes a demo-data cleanup; review its scope before applying.
+- **Supabase CLI migration history:** before pushing future changes to a linked project with the old ledger, back up and compare its schema to a fresh baseline. Reconcile the ledger using `supabase migration repair` on the verified project: mark only recorded, superseded versions 0001–0013 as reverted and 0014–0016 as applied. Check `supabase migration list` and `supabase db push --dry-run` before deploying. SQL Editor installations do not need ledger changes unless adopting CLI deployments.
+- **Future changes:** append a new numbered migration for each deployable change. Keep released migrations immutable and ship any data backfill with the release that needs it.
 
 `/api/ready` checks for schema version 10. Never commit `.env` or expose `SUPABASE_SERVICE_ROLE_KEY` or `ADMIN_JWT_SECRET`.
 

@@ -1,4 +1,4 @@
-import { endpoints } from './routeTracker.js';
+import { registeredEndpoints } from './routeTracker.js';
 
 const ansi = {
   reset: '\x1b[0m', bold: '\x1b[1m', cyan: '\x1b[36m', magenta: '\x1b[35m', blue: '\x1b[34m',
@@ -10,7 +10,7 @@ function controllerFor(path) {
   const routes = [
     ['/api/health', 'Health'], ['/api/ready', 'Health'], ['/api/auth', 'Auth'],
     ['/api/workspace', 'Workspace'], ['/api/startup', 'Startup'], ['/api/icp', 'ICP'],
-    ['/api/prospects', 'Prospects'], ['/api/outreach', 'Outreach'], ['/api/admin', 'Admin'],
+    ['/api/prospects', 'Prospects'], ['/api/outreach/track/', 'Mail tracking'], ['/api/mail/track/', 'Mail tracking'], ['/api/mail/auth/', 'Mail auth'], ['/api/outreach', 'Outreach'], ['/api/admin', 'Admin'],
     ['/api/dashboard', 'Analytics'], ['/api/activities', 'Analytics'], ['/api/follow-ups', 'Analytics'],
     ['/api/', 'Integrations'],
   ];
@@ -20,7 +20,7 @@ function controllerFor(path) {
 const color = (enabled, code, value) => enabled ? `${code}${value}${ansi.reset}` : value;
 const trim = (value, width) => value.length > width ? `${value.slice(0, width - 3)}...` : value;
 
-export function printStartupSummary(_app, config = {}) {
+export function printStartupSummary(app, config = {}) {
   const env = config.nodeEnv || process.env.NODE_ENV || 'development';
   const port = config.port || process.env.PORT || 4000;
   const dev = env === 'development';
@@ -53,7 +53,7 @@ export function printStartupSummary(_app, config = {}) {
     console.log(`${paint(ansi.cyan, 'Database:        ')}${dev ? paint(ansi.gray, masked) : '<configured>'}`);
   }
 
-  const routes = endpoints.filter((route) => route.method !== 'OPTIONS')
+  const routes = registeredEndpoints(app)
     .map((route) => ({ ...route, controller: controllerFor(route.path) }))
     .sort((a, b) => a.controller.localeCompare(b.controller) || a.path.localeCompare(b.path) || a.method.localeCompare(b.method));
   console.log(`\n${paint(`${ansi.bgGreen}${ansi.black}${ansi.bold}`, ' Registered Routes ')}`);

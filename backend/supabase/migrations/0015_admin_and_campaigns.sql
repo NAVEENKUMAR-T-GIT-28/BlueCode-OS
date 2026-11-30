@@ -1,3 +1,65 @@
+-- Administration, Hunter discovery, campaign quotas and retention.
+-- Fresh Supabase installations only. See DATABASE_SCHEMA.md before applying to an existing project.
+begin;
+
+-- Admin dashboard preview data is synthetic and only served in development.
+create table if not exists admin_mock_datasets (
+  dataset_key text primary key,
+  payload jsonb not null,
+  updated_at timestamptz not null default now()
+);
+alter table admin_mock_datasets enable row level security;
+
+create table if not exists public.admin_users (
+  id uuid primary key default gen_random_uuid(),
+  name text not null default 'BlueCode Administrator',
+  email text not null,
+  password_hash text not null,
+  role text not null default 'super_admin' check (role = 'super_admin'),
+  is_active boolean not null default true,
+  token_version integer not null default 1,
+  last_login_at timestamptz,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create unique index if not exists admin_users_email_key on public.admin_users (lower(email));
+
+create table if not exists public.admin_sessions (
+  id uuid primary key,
+  admin_user_id uuid not null references public.admin_users(id) on delete cascade,
+  token_version integer not null,
+  expires_at timestamptz not null,
+  revoked_at timestamptz,
+  ip inet,
+  user_agent text,
+  created_at timestamptz not null default now()
+);
+create index if not exists admin_sessions_user_expiry_idx on public.admin_sessions (admin_user_id, expires_at desc);
+
+create table if not exists public.admin_audit_events (
+  id bigint generated always as identity primary key,
+  admin_user_id uuid references public.admin_users(id) on delete set null,
+  action text not null,
+  resource_type text,
+  resource_id text,
+  details jsonb not null default '{}'::jsonb,
+  ip inet,
+  user_agent text,
+  created_at timestamptz not null default now()
+);
+create index if not exists admin_audit_events_created_idx on public.admin_audit_events (created_at desc);
+create index if not exists admin_audit_events_user_idx on public.admin_audit_events (admin_user_id, created_at desc);
+
+create trigger admin_users_set_updated_at before update on public.admin_users
+for each row execute function public.set_updated_at();
+
+alter table public.admin_users enable row level security;
+alter table public.admin_sessions enable row level security;
+alter table public.admin_audit_events enable row level security;
+revoke all on public.admin_users, public.admin_sessions, public.admin_audit_events from public, anon, authenticated;
+grant all on public.admin_users, public.admin_sessions, public.admin_audit_events to service_role;
+grant usage, select on sequence public.admin_audit_events_id_seq to service_role;
+
 -- Hunter allowances survive prospect deletion and expire on subscription anniversaries.
 create table hunter_allowances (
   startup_id uuid not null references startups on delete cascade,
@@ -152,4 +214,5 @@ revoke all on function claim_campaign_delivery() from public,anon,authenticated;
 grant execute on function claim_campaign_delivery() to service_role;
 create extension if not exists pg_cron;
 select cron.schedule('hunter-retention','* * * * *','select public.purge_expired_provider_data()');
-create or replace function public.bluecode_schema_version() returns integer language sql stable as $$select 9$$;
+
+commit;

@@ -1,6 +1,6 @@
 import { handleMockApi } from "./mock-backend/mockBackend";
 
-const BASE = (import.meta.env.VITE_API_URL || 'http://127.0.0.1:4000/api').replace(/\/$/, '');
+const BASE = (import.meta.env.VITE_API_URL || 'http://localhost:4000/api').replace(/\/$/, '');
 const USE_MOCK = import.meta.env.VITE_USE_MOCK === 'true';
 const TOKEN_KEY = 'bluecode_access_token';
 const ADMIN_TOKEN_KEY = 'bluecode_admin_access_token';

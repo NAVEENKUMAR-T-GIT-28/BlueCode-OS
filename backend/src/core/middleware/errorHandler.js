@@ -23,7 +23,7 @@ export function errorHandler(err, req, res, _next) {
     message = err.code === '23505' ? 'A record with these details already exists' : err.code === '23503' ? 'This operation conflicts with related records' : err.code === 'PGRST116' ? 'Requested resource was not found' : 'Invalid database input';
   }
 
-  if (status >= 500) console.error(JSON.stringify({ level: 'error', requestId: req.id, method: req.method, path: req.originalUrl, code, error: err.name === 'HttpError' ? err.message : (err?.stack || String(err)) }));
+  if (status >= 500) console.error(JSON.stringify({ level: 'error', requestId: req.id, method: req.method, path: req.originalUrl.split('?')[0], code, error: err.name === 'HttpError' ? err.message : (err?.stack || String(err)) }));
   res.status(status).json({
     success: false,
     error: message,

@@ -1,4 +1,4 @@
--- Development only. Apply migrations 0001 through 0007 before running.
+-- Development only. Run after completing database setup in DATABASE_SCHEMA.md.
 -- Creates a separate Super Admin identity. This does not insert into founders/users,
 -- and does not create a startup or subscription.
 insert into public.admin_users (name, email, password_hash, role, is_active)

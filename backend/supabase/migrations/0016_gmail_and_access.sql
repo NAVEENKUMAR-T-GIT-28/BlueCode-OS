@@ -1,3 +1,5 @@
+-- Gmail delivery, tracking, schema readiness and service role privileges.
+-- Fresh Supabase installations only. See DATABASE_SCHEMA.md before applying to an existing project.
 begin;
 
 alter table mailbox_connections add column gmail_refresh_cipher text;
@@ -36,10 +38,10 @@ alter table mail_messages enable row level security;
 alter table mail_observations enable row level security;
 revoke all on mail_messages, mail_observations, mailbox_connections from public, anon, authenticated;
 grant select, insert, update, delete on mail_messages, mail_observations, mailbox_connections to service_role;
--- Lease one due Gmail conversation so parallel API instances share the polling work.
 alter table outreach_replies add column provider_message_id text;
 create unique index outreach_replies_provider_message_key on outreach_replies(startup_id, provider_message_id);
 create index mail_messages_due on mail_messages(next_check_at) where thread_id is not null;
+-- Lease one due Gmail conversation so parallel API instances share the polling work.
 create function claim_gmail_thread() returns jsonb
 language sql volatile set search_path = public, pg_temp as $$
   with due as (
@@ -56,4 +58,19 @@ revoke all on function claim_gmail_thread() from public, anon, authenticated;
 grant execute on function claim_gmail_thread() to service_role;
 create or replace function bluecode_schema_version() returns integer
 language sql stable security definer set search_path = public, pg_temp as $$ select 10 $$;
+
+revoke all on function public.bluecode_schema_version() from public, anon, authenticated;
+grant execute on function public.bluecode_schema_version() to service_role;
+
+-- The backend connects with the Supabase service-role key. RLS bypass does not
+-- replace PostgreSQL object privileges, so grant access to its public schema.
+grant all privileges on all tables in schema public to service_role;
+grant all privileges on all sequences in schema public to service_role;
+
+-- Keep future migration-created tables and sequences accessible to the backend.
+alter default privileges in schema public
+  grant all privileges on tables to service_role;
+alter default privileges in schema public
+  grant all privileges on sequences to service_role;
+
 commit;

@@ -2,13 +2,12 @@ import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { api, post } from "../api";
 import { PageHeader, Pill } from "../components/UI";
-import CampaignApproval from "../components/CampaignApproval";
-import { startGmailConnection } from "../lib/gmailConnection";
+import { disconnectGmail, startGmailConnection } from "../lib/gmailConnection";
 
 const limit = 25;
 const date = value => new Date(value).toLocaleString();
 
-function Conversation({ record, mailbox, refresh }) {
+function Conversation({ record, mailbox, refresh, onSubmission }) {
   const [subject, setSubject] = useState(record.subject);
   const [body, setBody] = useState(record.body);
   const [busy, setBusy] = useState(false);
@@ -16,12 +15,16 @@ function Conversation({ record, mailbox, refresh }) {
   const editable = ["draft", "drafted", "needs review"].includes(record.status.toLowerCase());
   const dirty = subject !== record.subject || body !== record.body;
   const contacts = record.prospects?.decision_makers || [];
-  const contact = contacts.find(c => c.is_primary) || contacts[0];
+  const contact = record.decision_maker_id ? contacts.find(c => c.id === record.decision_maker_id) : contacts.find(c => c.is_primary) || contacts[0];
   const url = "/outreach/" + record.id;
   async function run(action) {
     setBusy(true);
     setError("");
-    try { await action(); await refresh(); }
+    try {
+      const result = await action();
+      if (result?.message) onSubmission(result);
+      await refresh();
+    }
     catch (err) { setError(err.message); }
     finally { setBusy(false); }
   }
@@ -47,10 +50,10 @@ function Conversation({ record, mailbox, refresh }) {
       {editable && <>
         <button className="button button-secondary" disabled={busy} onClick={() => run(() => post("/outreach/ai/generate/" + record.id, {}))}>Generate test draft</button>
         <button className="button button-secondary" disabled={busy || !dirty || !subject.trim() || !body.trim()} onClick={() => run(() => api(url, {method:"PATCH", body:JSON.stringify({subject, body})}))}>Save draft</button>
-        <button className="button button-primary" disabled={busy || dirty || !subject.trim() || !body.trim()} onClick={() => run(() => post(url + "/approve", {}))}>Approve draft</button>
+        <button className="button button-primary" disabled={busy || dirty || !subject.trim() || !body.trim()} onClick={() => run(() => api(url, {method:"PATCH", body:JSON.stringify({status:"approved"})}))}>Approve draft</button>
       </>}
       {record.status === "approved" && <button className="button button-primary" disabled={busy || !mailbox?.connected || !contact?.email} onClick={() => {
-        if (window.confirm("Send this approved email to " + contact.email + "?")) run(() => post("/outreach/messages", {draftId:record.id, subject, body, to:contact.email, confirm:true}));
+        if (window.confirm("Send this approved email to " + contact.email + "?")) run(() => post("/outreach/messages/" + record.id + "/sync", {action:"send", subject, body, to:contact.email, confirm:true}));
       }}>Send via Gmail</button>}
     </div>
     <div className="panel-heading"><h3>Activity</h3><button className="button button-secondary" disabled={busy || dirty} onClick={refresh}>Refresh history</button></div>
@@ -67,8 +70,9 @@ function Conversation({ record, mailbox, refresh }) {
         if (!replyBody || !window.confirm("Send reply to " + m.recipient + "?")) return;
         form.dataset.requestId ||= crypto.randomUUID();
         run(async () => {
-          await post("/outreach/messages", {parentMessageId:m.id, eventKey:o.event_key, body:replyBody, requestId:form.dataset.requestId, confirm:true});
-          form.reset(); delete form.dataset.requestId;
+          const result = await post("/outreach/messages/" + m.id + "/sync", {action:"reply", eventKey:o.event_key, body:replyBody, requestId:form.dataset.requestId, confirm:true});
+          if (result.message.submission === "SUBMITTED") { form.reset(); delete form.dataset.requestId; }
+          return result;
         });
       }}><label>Reply to {m.recipient}<textarea className="input" name="reply" required maxLength={10000}/></label>
         <button className="button button-secondary" disabled={busy || !mailbox?.connected}>Send reply</button></form>)}
@@ -84,9 +88,11 @@ export default function Outreach() {
   const [version, setVersion] = useState(0);
   const [record, setRecord] = useState(null);
   const [mailbox, setMailbox] = useState(null);
+  const [disconnecting, setDisconnecting] = useState(false);
+  const [notice, setNotice] = useState(null);
   const [error, setError] = useState("");
   const id = params.get("id") || page.outreach[0]?.id;
-  useEffect(() => { api("/outreach/mailbox").then(setMailbox).catch(e => setError(e.message)); }, []);
+  useEffect(() => { api("/integrations/status").then(({email}) => setMailbox(email)).catch(e => setError(e.message)); }, []);
   useEffect(() => {
     let active = true;
     api("/outreach?limit=" + limit + "&offset=" + offset).then(value => { if (active) setPage(value); })
@@ -100,8 +106,20 @@ export default function Outreach() {
     return () => { active = false; };
   }, [id, version]);
   function paginate(next) { setRecord(null); setPage({outreach:[],total:page.total}); setParams({}); setOffset(next); }
-  return <div><PageHeader eyebrow="SALES ENGAGEMENT" title="Outreach" description="Review drafts, send approved emails, and track conversations."/>
-    <CampaignApproval/>
+  async function disconnect() {
+    if (!window.confirm("Disconnect Gmail from this workspace?")) return;
+    setDisconnecting(true);
+    setError("");
+    try {
+      await disconnectGmail();
+      setMailbox(current => ({ ...current, connected: false, email: null }));
+    } catch (e) { setError(e.message); }
+    finally { setDisconnecting(false); }
+  }
+  return <div><PageHeader eyebrow="SALES ENGAGEMENT" title="Outreach" description="Review drafts, send approved emails, and track conversations."
+    action={mailbox?.connected && <button type="button" className="button button-secondary" disabled={disconnecting} onClick={disconnect}>
+      {disconnecting ? "Disconnecting…" : "Disconnect Gmail"}
+    </button>}/>
     {error && <p role="alert">{error}</p>}
     <div className="outreach-layout"><section className="panel draft-list-panel">
       <div className="panel-heading"><div><h2>Prospect conversations</h2><p>{page.total} conversations</p></div></div>
@@ -112,6 +130,9 @@ export default function Outreach() {
       {offset+limit < page.total && <button className="button button-secondary" onClick={() => paginate(offset+limit)}>Next</button>}
       {mailbox?.configured && !mailbox.connected && <button className="button button-primary" onClick={() => startGmailConnection().catch(e=>setError(e.message))}>Connect Gmail</button>}
     </section>
-    {id && record?.id === id && <Conversation key={record.id + record.updated_at} record={record} mailbox={mailbox} refresh={() => setVersion(v => v+1)}/>}
-    </div></div>;
+    {id && record?.id === id && <Conversation key={record.id + record.updated_at} record={record} mailbox={mailbox} refresh={() => setVersion(v => v+1)}
+      onSubmission={({synced, message}) => setNotice({id, text: synced ? "" : message.submission === "SUBMITTED"
+        ? "Gmail accepted the email. Select Sync to retry the thread check."
+        : "Submission status: " + message.submission})}/>}
+    </div>{notice?.id === id && notice?.text && <p role="status">{notice.text}</p>}</div>;
 }

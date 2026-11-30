@@ -7,21 +7,23 @@ import tracking from '../modules/outreach/routes/tracking.js';
 import discovery from '../modules/prospects/routes/discovery.js';
 import outreach from '../modules/outreach/routes/index.js';
 import dashboard from '../modules/dashboard/routes/index.js';
+import mailAuth from '../modules/integrations/routes/mailAuth.js';
 import integrations from '../modules/integrations/routes/index.js';
 import admin from '../modules/admin/routes/index.js';
 import adminAuth from '../modules/admin/routes/auth.js';
-import { trackRouter } from './routeTracker.js';
 export const modules = [
   { path: '/auth', router: auth, rateLimit: 'auth' },
   { path: '/workspace', router: workspace },
   { path: '/startup', router: startup },
   { path: '/icp', router: icp },
   { path: '/prospects', router: prospects },
+  { path: '/mail/auth', router: mailAuth, rateLimit: 'auth' },
+  { path: '/mail/track', router: tracking },
+  // Older emails embed this public URL. Mount it before the authenticated outreach router.
+  { path: '/outreach/track', router: tracking },
   { path: '/outreach', router: outreach },
   { path: '/admin/auth', router: adminAuth, rateLimit: 'auth' },
   { path: '/admin', router: admin },
-  // Tracking URLs embedded in previously sent messages are permanent.
-  { path: '/mail/track', router: tracking },
   { path: '/', router: discovery },
   { path: '/', router: dashboard },
   { path: '/', router: integrations },
@@ -30,7 +32,6 @@ export const modules = [
 export function loadModules(app, limiters) {
   for (const module of modules) {
     const basePath = `/api${module.path}`;
-    trackRouter(module.router, basePath);
     app.use(basePath, ...(module.rateLimit ? [limiters[module.rateLimit]] : []), module.router);
   }
 }

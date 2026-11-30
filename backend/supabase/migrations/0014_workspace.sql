@@ -1,8 +1,6 @@
--- BlueCode OS consolidated initial schema. Run once on a new Supabase project.
--- BlueCode OS — normalized schema v2 (Supabase / Postgres)
--- Tenant model: one startup = one tenant. Every business table carries startup_id.
--- Child tables use composite FKs (id, startup_id) so a row can never point at another tenant's parent.
--- The API connects with the service-role key and always filters by startup_id from the JWT.
+-- Workspace, subscriptions, outreach drafts and founder registration.
+-- Fresh Supabase installations only. See DATABASE_SCHEMA.md before applying to an existing project.
+begin;
 
 create extension if not exists pgcrypto;
 
@@ -30,12 +28,12 @@ create table users (
   name           text not null,
   email          text not null,
   password_hash  text not null,
-  role           text not null default 'owner' check (role in ('owner','member','admin')),
+  role           text not null default 'owner' check (role in ('owner','member')),
   last_login_at  timestamptz,
   created_at     timestamptz not null default now()
 );
 create unique index users_email_key on users (lower(email));
-create index users_startup_idx on users (startup_id);
+create unique index users_one_user_per_startup_key on users (startup_id);
 
 -- ───────────── 2. PLANS / TRIAL / USAGE ─────────────
 create table plans (
@@ -192,8 +190,7 @@ create table outreach (
   decision_maker_id  uuid,
   subject            text not null default '',
   body               text not null default '',
-  status             text not null default 'draft'
-                       check (status in ('draft','approved','sent','replied','closed')),
+  status             text not null default 'draft', -- Workspace statuses include free-text labels.
   approved_at        timestamptz,
   sent_at            timestamptz,
   draft_provider     text,
@@ -296,10 +293,21 @@ end;
 $$;
 
 -- RLS on, no policies: the public/anon key can read nothing. Only the API (service role) accesses data.
-do $$ declare t text; begin
-  for t in select tablename from pg_tables where schemaname='public' loop
-    execute format('alter table public.%I enable row level security', t);
-  end loop; end $$;
+alter table startups enable row level security;
+alter table users enable row level security;
+alter table plans enable row level security;
+alter table subscriptions enable row level security;
+alter table usage_events enable row level security;
+alter table icps enable row level security;
+alter table prospects enable row level security;
+alter table prospect_signals enable row level security;
+alter table decision_makers enable row level security;
+alter table outreach enable row level security;
+alter table outreach_replies enable row level security;
+alter table follow_ups enable row level security;
+alter table email_events enable row level security;
+alter table activities enable row level security;
+alter table audit_events enable row level security;
 
 
 -- ───────────── 8. WORKSPACE COMPATIBILITY FIELDS ─────────────
@@ -313,10 +321,127 @@ alter table outreach add column ui jsonb not null default '{}';
 alter table outreach add column sync_hash text;
 alter table outreach add column sort_order bigint not null default 0;
 alter table activities add column client_ref text;
--- Workspace UI statuses are free-text labels (e.g. "Needs review" and "Approved (demo)").
-alter table outreach drop constraint if exists outreach_status_check;
 create unique index prospects_client_ref_key on prospects(startup_id, client_ref) where client_ref is not null;
 create unique index outreach_client_ref_key on outreach(startup_id, client_ref) where client_ref is not null;
 create unique index activities_client_ref_key on activities(startup_id, client_ref) where client_ref is not null;
 create index prospect_signals_tenant_idx on prospect_signals(startup_id, prospect_id);
 create index decision_makers_tenant_idx on decision_makers(startup_id, prospect_id);
+
+-- Store the small company documents supported by Startup Setup as tenant rows.
+create table if not exists documents (
+  id uuid primary key default gen_random_uuid(),
+  startup_id uuid not null references startups(id) on delete cascade,
+  client_ref text not null,
+  name text not null,
+  category text not null,
+  mime_type text not null,
+  size_bytes bigint not null check (size_bytes between 0 and 1048576),
+  content_data text not null,
+  uploaded_at timestamptz not null default now(),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  unique (startup_id, client_ref)
+);
+create index if not exists documents_startup_order_idx on documents (startup_id, uploaded_at, id);
+create trigger trg_documents_upd before update on documents for each row execute function set_updated_at();
+alter table documents enable row level security;
+
+create table if not exists legal_acceptances (
+  id uuid primary key default gen_random_uuid(),
+  startup_id uuid not null references startups(id) on delete cascade,
+  user_id uuid not null references users(id) on delete cascade,
+  document_id text not null check (document_id in ('terms', 'privacy', 'ai', 'email')),
+  document_title text not null,
+  document_version text not null,
+  accepted boolean not null check (accepted),
+  opened_at timestamptz,
+  read_at timestamptz,
+  accepted_at timestamptz not null default now(),
+  ip inet,
+  user_agent text,
+  session_id uuid not null,
+  created_at timestamptz not null default now(),
+  unique (user_id, document_id, document_version, session_id)
+);
+create index if not exists legal_acceptances_startup_idx
+  on legal_acceptances (startup_id, accepted_at desc);
+alter table legal_acceptances enable row level security;
+
+create table if not exists mailbox_connections (
+  startup_id uuid not null references startups(id) on delete cascade,
+  provider text not null check (provider in ('google', 'microsoft')),
+  connected boolean not null default false,
+  email text,
+  updated_at timestamptz not null default now(),
+  primary key (startup_id, provider)
+);
+alter table mailbox_connections enable row level security;
+
+create or replace function register_startup_user(
+  p_name text,
+  p_email text,
+  p_password_hash text,
+  p_trial_ends_at timestamptz,
+  p_legal_consents jsonb default '[]'::jsonb,
+  p_ip text default null,
+  p_user_agent text default null
+) returns setof users
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  v_startup_id uuid;
+  v_user users%rowtype;
+  v_session_id uuid := gen_random_uuid();
+  v_count integer;
+begin
+  if jsonb_typeof(coalesce(p_legal_consents, '[]'::jsonb)) <> 'array' then
+    raise exception 'Legal consents must be an array' using errcode = '22023';
+  end if;
+
+  select count(distinct consent->>'documentId') into v_count
+  from jsonb_array_elements(coalesce(p_legal_consents, '[]'::jsonb)) as items(consent)
+  where consent->>'accepted' = 'true'
+    and consent->>'version' = 'demo-2026-11-06'
+    and consent->>'documentId' in ('terms', 'privacy', 'ai', 'email');
+  if jsonb_array_length(coalesce(p_legal_consents, '[]'::jsonb)) not in (0, 4)
+     or (jsonb_array_length(coalesce(p_legal_consents, '[]'::jsonb)) = 4 and v_count <> 4) then
+    raise exception 'All current legal agreements must be accepted' using errcode = '22023';
+  end if;
+
+  insert into startups default values returning id into v_startup_id;
+
+  insert into users (startup_id, name, email, password_hash, role)
+  values (v_startup_id, trim(p_name), lower(trim(p_email)), p_password_hash, 'owner')
+  returning * into v_user;
+
+  insert into subscriptions (startup_id, plan_code, status, ends_at)
+  values (v_startup_id, 'trial', 'trialing', p_trial_ends_at);
+
+  insert into mailbox_connections (startup_id, provider)
+  values (v_startup_id, 'google'), (v_startup_id, 'microsoft');
+
+  if jsonb_array_length(coalesce(p_legal_consents, '[]'::jsonb)) = 4 then
+    insert into legal_acceptances (
+      startup_id, user_id, document_id, document_title, document_version,
+      accepted, opened_at, read_at, accepted_at, ip, user_agent, session_id
+    )
+    select v_startup_id, v_user.id, consent->>'documentId',
+      left(coalesce(consent->>'documentTitle', consent->>'documentId'), 200),
+      consent->>'version', true,
+      nullif(consent->>'openedAt', '')::timestamptz,
+      nullif(consent->>'readAt', '')::timestamptz,
+      now(), nullif(p_ip, '')::inet, left(p_user_agent, 1000), v_session_id
+    from jsonb_array_elements(p_legal_consents) as items(consent);
+  end if;
+
+  return next v_user;
+  return;
+end;
+$$;
+
+revoke all on function register_startup_user(text, text, text, timestamptz, jsonb, text, text) from public, anon, authenticated;
+grant execute on function register_startup_user(text, text, text, timestamptz, jsonb, text, text) to service_role;
+
+commit;

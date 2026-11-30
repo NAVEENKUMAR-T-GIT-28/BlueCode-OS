@@ -1,7 +1,7 @@
 import { gmailStateKey } from '../lib/gmailConnection';
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { post } from "../api";
+import { api } from "../api";
 
 export default function GmailCallback() {
   const navigate = useNavigate();
@@ -22,7 +22,7 @@ export default function GmailCallback() {
       if (query.has("error")) throw new Error("Google authorization was declined.");
       const code = query.get("code");
       if (!code) throw new Error("Google did not return an authorization code.");
-      await post("/outreach/mailbox/oauth/complete", { code, state: expected });
+      await api("/mail/auth/callback?" + new URLSearchParams({ code, state: expected }));
       navigate("/outreach", { replace: true });
     }
     complete().catch(e => setError(e.message));

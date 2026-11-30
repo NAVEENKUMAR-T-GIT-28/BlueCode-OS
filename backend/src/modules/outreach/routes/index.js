@@ -5,23 +5,14 @@ import { requireAuth } from "../../../core/middleware/auth.js";
 import { wrap, parse, ok, HttpError, findOwned, uuidParams, uuid, logActivity, recordUsage } from "../../../shared/helpers.js";
 
 import delivery from "./delivery.js";
-import tracking from "./tracking.js";
 
 const r = Router();
-r.use("/track", tracking);
 r.use(requireAuth);
 r.use(delivery);
 r.param("id", (req, res, next) => uuidParams("id")(req, res, next));
 
 const str = (n) => z.string().trim().max(n).nullable().optional();
 
-r.post("/campaign-templates", wrap(async (req,res) => {
-  const {subject,body} = parse(z.object({subject:z.string().trim().min(1).max(200),
-    body:z.string().trim().max(4000).refine(value=>value.includes("{{evidence}}"),"Include {{evidence}} in the body.")}),req.body);
-  const result = await db.rpc("approve_campaign_template",{sid:req.user.startupId,founder:req.user.id,title:subject,content:body});
-  if (result.error?.message === "allowance exhausted") throw new HttpError(429,"Monthly campaign approval allowance reached or not configured.");
-  res.json({id:ok(result)});
-}));
 const draftStatuses = ["draft", "drafted", "DRAFTED", "needs review"];
 const details = "*, prospects(company,decision_makers(id,name,email,is_primary)), outreach_replies(*), follow_ups(*), mail_messages(id,recipient,subject,links,submission,created_at,thread_id,mail_observations(event_key,kind,excerpt,observed_at))";
 
@@ -78,6 +69,10 @@ async function updateDraft(req, changes) {
 }
 
 r.patch("/:id", wrap(async (req, res) => {
+  if (req.body?.status === "approved") {
+    parse(z.object({ status: z.literal("approved") }).strict(), req.body);
+    return res.json({ outreach: await updateDraft(req, { status: "approved", approved_at: new Date().toISOString() }) });
+  }
   const changes = parse(z.object({ subject: z.string().trim().min(1).max(200),
     body: z.string().trim().min(1).max(10000) }).partial().strict()
     .refine(value => Object.keys(value).length > 0, "Provide a subject or body."), req.body);
@@ -90,11 +85,6 @@ r.post("/ai/generate/:id", wrap(async (req, res) => {
     body: "Hello,\n\nThis is a test message from BlueCode OS. Please open http://google.com/ to check link tracking, or reply to confirm receipt.\n\nThank you!",
     draft_provider: "mock", draft_generated_at: new Date().toISOString()
   }) });
-}));
-
-r.post("/:id/approve", wrap(async (req, res) => {
-  const row = await updateDraft(req, { status: "approved", approved_at: new Date().toISOString() });
-  res.json({ outreach: row });
 }));
 
 export default r;

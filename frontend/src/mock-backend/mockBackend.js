@@ -93,8 +93,8 @@ export function handleMockApi(path, options = {}) {
   }
 
   if (cleanPath === "/outreach" && method === "GET") return { outreach: [], total: 0 };
-  if (cleanPath === "/outreach/mailbox") return { mode: "GMAIL_API", configured: false, connected: false };
-  if (/^\/outreach\/(mailbox|messages)(\/|$)/.test(cleanPath)) throw new Error("Live Gmail requires the BlueCode backend.");
+  if (cleanPath === "/integrations/status") return { email: { mode: "GMAIL_API", configured: false, connected: false }, hunter: { configured: false }, connections: [] };
+  if (/^\/(mail\/auth|outreach\/messages)(\/|$)/.test(cleanPath)) throw new Error("Live Gmail requires the BlueCode backend.");
 
   // 5. Get workspace: /workspace
   if (cleanPath === "/workspace" && method === "GET") {

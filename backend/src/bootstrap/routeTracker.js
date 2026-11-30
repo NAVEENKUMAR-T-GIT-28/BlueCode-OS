@@ -1,9 +1,3 @@
-/** Capture Express route metadata for the startup summary. */
-export const endpoints = [];
-
-const tracked = new WeakMap();
-const methods = ['get', 'post', 'put', 'patch', 'delete', 'all'];
-
 function joinPath(basePath, routePath) {
   const bases = Array.isArray(basePath) ? basePath : [basePath];
   const paths = Array.isArray(routePath) ? routePath : [routePath];
@@ -24,45 +18,24 @@ function mountPath(layer) {
   return /^\/[\w/-]+$/.test(path) ? path : '';
 }
 
-function collect(router, basePath, seen) {
-  if (!router?.stack) return;
-  const key = `${basePath}`;
-  const knownBases = seen.get(router) || new Set();
-  if (knownBases.has(key)) return;
-  knownBases.add(key);
-  seen.set(router, knownBases);
-
+function collect(router, basePath, endpoints) {
   for (const layer of router.stack) {
     if (layer.route) {
       const paths = joinPath(basePath, layer.route.path);
-      const handler = layer.route.stack?.at(-1)?.handle;
       for (const method of Object.keys(layer.route.methods || {}).filter((name) => layer.route.methods[name])) {
         for (const path of paths) {
-          if (!endpoints.some((item) => item.method === method.toUpperCase() && item.path === path)) {
-            endpoints.push({ method: method.toUpperCase(), path, action: handler?.name || 'anonymous' });
-          }
+          const verb = method === '_all' ? 'ALL' : method.toUpperCase();
+          endpoints.set(`${verb} ${path}`, { method: verb, path });
         }
       }
     } else if (layer.name === 'router' && layer.handle?.stack) {
-      collect(layer.handle, joinPath(basePath, mountPath(layer)), seen);
+      collect(layer.handle, joinPath(basePath, mountPath(layer)), endpoints);
     }
   }
 }
 
-export function trackRouter(router, basePath = '') {
-  collect(router, basePath, new WeakMap());
-  for (const method of methods) {
-    const original = router?.[method];
-    if (typeof original !== 'function' || original.__routeTrackerWrapped) continue;
-    const wrapped = function (path, ...handlers) {
-      const handler = handlers.at(-1);
-      for (const fullPath of joinPath(basePath, path)) {
-        endpoints.push({ method: method.toUpperCase(), path: fullPath, action: handler?.name || 'anonymous' });
-      }
-      return original.call(this, path, ...handlers);
-    };
-    wrapped.__routeTrackerWrapped = true;
-    router[method] = wrapped;
-  }
-  return router;
+export function registeredEndpoints(app) {
+  const endpoints = new Map();
+  if (app._router) collect(app._router, '', endpoints);
+  return [...endpoints.values()];
 }

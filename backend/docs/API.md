@@ -35,7 +35,7 @@ The workspace contract is an adapter over normalized Postgres tables, not a sing
 | `GET /outreach/:id` | - | Content, company, contacts, replies, follow-ups, messages and timestamped observations |
 | `PATCH /outreach/:id` | subject and/or body | Save editable content; returns 409 after approval |
 | `POST /outreach/ai/generate/:id` | - | Save timestamped mock content to a draft |
-| `POST /outreach/:id/approve` | — | `{outreach}`; approval does not send |
+| `PATCH /outreach/:id` | `{status:"approved"}` | `{outreach}`; approval does not send |
 | `GET /dashboard`, `/activities`, `/follow-ups`, `/usage` | optional filters | resource-specific counters and records |
 
 ## Provider and administration routes
@@ -44,17 +44,16 @@ Hunter routes require an approved ICP, schema 9 and a configured backend key.
 
 | Method and path | Body | Response |
 | --- | --- | --- |
-| `POST /outreach/campaign-templates` | `{subject,body}` | Approve a reusable template for the current subscription cycle |
 | `POST /discover` | `{domain?,offset?}` | `{companies,nextOffset,source:"Hunter"}` from Hunter discovery or domain lookup |
 | `POST /contacts/find` | `{domain}` | `{contacts,source:"Hunter"}` with up to one role-matched contact |
-| `GET /integrations/status` | — | mock/configuration flags and stored mailbox states |
-| `GET /outreach/mailbox` | - | Active provider, configuration and workspace connection |
-| `GET /outreach/mailbox/oauth/start` | - | Google consent URL and founder-bound state |
-| `POST /outreach/mailbox/oauth/complete` | `{code,state}` | Exchange the Google redirect in the authenticated founder session |
-| `DELETE /outreach/mailbox` | - | Erase the workspace credential |
-| `POST /outreach/messages` | `{to,subject,body,confirm:true,requestId}` | Submit once per request UUID. For a saved approved outreach draft, pass draftId. For a reply, pass parentMessageId, eventKey, body, confirm and requestId. A sent draft updates its outreach status and links tracking/replies back to that record. |
-| `GET /outreach/messages?page=1` | - | Workspace tracker, 25 messages per page |
-| `POST /outreach/messages/:id/sync` | - | Manually check Gmail and return the message with its stored opens, clicks, replies and bounce observations |
+| `GET /integrations/status` | — | provider configuration, Gmail connection and tracking status |
+| `POST /mail/auth/connect` | — | Returns a consent URL and signed state, and sets the callback cookie. |
+| `GET /mail/auth/callback` | Query parameters from Google | Validates the browser and founder, exchanges the code and stores the encrypted refresh token. |
+| `POST /mail/auth/disconnect` | — | Clears this workspace's Gmail credential. |
+| `POST /outreach/messages/:id/sync` | `{}` or `{action:"sync"}` | Use a stored message ID to check Gmail and load recorded events. |
+| Same endpoint, send | `{action:"send",confirm:true,to,subject,body}` | Use the outreach ID. Submits the approved draft once and checks its thread. |
+| Same endpoint, reply | `{action:"reply",confirm:true,eventKey,requestId,body}` | Use the parent message ID and a stable request UUID for retries. Returns `{synced,message}`. A submitted message with `synced:false` can be checked later using its message ID. |
+| `GET /mail/track/open/:token.gif`, `GET /mail/track/click/:token/:link` | Public email callbacks | Record opens and clicks. Previously sent `/outreach/track` URLs use the same handlers. |
 | `POST /admin/auth/login` | Public credentials | Dedicated Super Admin sign-in; creates an eight-hour revocable admin session |
 | `GET /admin/auth/me` | Super Admin Bearer JWT | Validates admin identity and current database-backed session |
 | `POST /admin/auth/logout` | Super Admin Bearer JWT | Revokes the current admin session |

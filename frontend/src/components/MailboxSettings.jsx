@@ -1,14 +1,14 @@
-import { startGmailConnection } from '../lib/gmailConnection';
+import { disconnectGmail, startGmailConnection } from '../lib/gmailConnection';
 import { useEffect, useState } from 'react';
 import { api } from '../api';
-import MailTracker from './MailTracker';
+import { Link } from 'react-router-dom';
 
 
 export default function MailboxSettings() {
   const [status, setStatus] = useState(null);
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
-  const refresh = () => api('/outreach/mailbox').then(setStatus);
+  const refresh = () => api('/integrations/status').then(({email}) => setStatus(email));
   useEffect(() => {
     refresh().catch(e => setNotice(e.message));
   }, []);
@@ -21,7 +21,7 @@ export default function MailboxSettings() {
   async function disconnect() {
     if (!window.confirm('Disconnect Gmail from this workspace?')) return;
     setBusy(true);
-    try { await api('/outreach/mailbox', { method:'DELETE' }); await refresh(); }
+    try { await disconnectGmail(); await refresh(); }
     catch (e) { setNotice(e.message); }
     finally { setBusy(false); }
   }
@@ -32,7 +32,7 @@ export default function MailboxSettings() {
         : <p>{status.configured ? 'Connect Gmail to send approved outreach and check replies. BlueCode requests send and read-only mailbox access. Matched replies and bounce details are saved to this workspace.' : 'Gmail OAuth credentials are needed in the backend environment.'}
           <button disabled={busy || !status.configured} onClick={connect}>Connect Gmail</button></p>}
       {status.configured && <>{!status.trackingEnabled && <p>Set the HTTPS public tracking URL in the backend environment to capture link and image requests.</p>}
-        <MailTracker trackingLocal={status.trackingLocal} connected={status.connected} /></>}
+        <Link to="/outreach">View outreach conversations</Link></>}
     </>}
     <p role="status">{notice}</p></section>;
 }

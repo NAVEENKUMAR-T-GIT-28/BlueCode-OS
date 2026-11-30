@@ -13,8 +13,8 @@ This checklist is for a configured development database. Use only a test Supabas
 9. Confirm missing/invalid tokens receive 401, invalid payloads receive 400 with a request ID, and another tenant's UUID cannot be fetched or edited.
 10. Run `npm run seed:demo`, then sign in at `/admin/login` with `ADMIN_USER_EMAIL` and `ADMIN_USER_PASSWORD`. Confirm the Super Admin is not present in the founder `users` table, loads global dashboard records, and can suspend/reactivate a test startup. Sign out and confirm the admin session is revoked.
 
-For a live Gmail check, connect a test mailbox and send to a controlled recipient. Check the tracker for submission, image and link observations, then reply and select Check Gmail thread.
+For a live Gmail check, connect a test mailbox and send to a controlled recipient. Check the tracker for submission, image and link observations, then reply and select Sync in the outreach conversation.
 
-11. Set EMAIL_PROVIDER=GMAIL_API and configure the Google OAuth Web client, matching frontend redirect URI and token encryption key. Apply migration 0010 before using Gmail. Connect only a controlled test mailbox and recipient.
+11. Set EMAIL_PROVIDER=GMAIL_API and configure the Google OAuth Web client, matching frontend redirect URI and token encryption key. Confirm the database baseline is installed before using Gmail. Connect only a controlled test mailbox and recipient.
 12. Approve a saved test outreach draft, send through Gmail, confirm its tracker shows SUBMITTED and its outreach status becomes sent. Click a tracked test link and check the recorded event.
 13. Reply from the controlled recipient, then check the Gmail thread. Confirm the reply appears in the tracker and the linked outreach record, with pending follow-ups cancelled. Try EMAIL_PROVIDER=AMAZON_SES and verify Settings shows coming soon while Gmail sending returns 501.

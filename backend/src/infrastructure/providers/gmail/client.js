@@ -1,4 +1,4 @@
-import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';
+import { createHash, createHmac, createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';
 import jwt from 'jsonwebtoken';
 import { HttpError } from '../../../core/errors/HttpError.js';
 
@@ -14,17 +14,22 @@ export function requireGmail() {
   if (mode === 'AMAZON_SES') throw new HttpError(501, 'Amazon SES is coming soon.');
   if (!configured) throw new HttpError(503, 'Configure Gmail OAuth in the backend environment.');
 }
-export function authorization(user) {
-  const state = jwt.sign({ sid: user.startupId, nonce: randomBytes(24).toString('hex') }, process.env.JWT_SECRET,
+export const codeVerifier = state => createHmac('sha256', process.env.JWT_SECRET)
+  .update('gmail-pkce:' + state).digest('base64url');
+
+export function authorization(user, origin) {
+  const state = jwt.sign({ sid: user.startupId, origin, nonce: randomBytes(24).toString('hex') }, process.env.JWT_SECRET,
     { algorithm: 'HS256', audience: 'gmail-connect', subject: String(user.id), expiresIn: '10m' });
   const query = new URLSearchParams({ client_id: process.env.GOOGLE_CLIENT_ID, redirect_uri: process.env.GOOGLE_REDIRECT_URI,
+    code_challenge_method: 'S256', code_challenge: createHash('sha256').update(codeVerifier(state)).digest('base64url'),
     response_type: 'code', access_type: 'offline', prompt: 'consent', scope: scopes.join(' '), state });
   return { url: 'https://accounts.google.com/o/oauth2/v2/auth?' + query, state };
 }
 export function verifyState(state, user) {
   try {
-    const payload = jwt.verify(state, process.env.JWT_SECRET, { algorithms: ['HS256'], audience: 'gmail-connect', subject: String(user.id) });
-    if (payload.sid !== user.startupId) throw new Error();
+    const payload = jwt.verify(state, process.env.JWT_SECRET, { algorithms: ['HS256'], audience: 'gmail-connect' });
+    if (!payload.sid || !payload.sub || (user && (payload.sub !== user.id || payload.sid !== user.startupId))) throw new Error();
+    return payload;
   } catch { throw new HttpError(400, 'Gmail connection expired. Start again in Settings.'); }
 }
 function key() { return Buffer.from(process.env.TOKEN_ENCRYPTION_KEY, 'hex'); }
