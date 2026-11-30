@@ -11,7 +11,7 @@ function controllerFor(path) {
     ['/api/health', 'Health'], ['/api/ready', 'Health'], ['/api/auth', 'Auth'],
     ['/api/workspace', 'Workspace'], ['/api/startup', 'Startup'], ['/api/icp', 'ICP'],
     ['/api/prospects', 'Prospects'], ['/api/outreach/track/', 'Mail tracking'], ['/api/mail/track/', 'Mail tracking'], ['/api/mail/auth/', 'Mail auth'], ['/api/outreach', 'Outreach'], ['/api/admin', 'Admin'],
-    ['/api/dashboard', 'Analytics'], ['/api/activities', 'Analytics'], ['/api/follow-ups', 'Analytics'],
+    ['/api/dashboard', 'Analytics'], ['/api/activities', 'Analytics'], ['/api/follow-ups', 'Follow-ups'],
     ['/api/', 'Integrations'],
   ];
   return routes.find(([prefix]) => path.startsWith(prefix))?.[1] || 'App';

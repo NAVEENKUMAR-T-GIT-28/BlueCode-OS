@@ -14,7 +14,7 @@ r.param("id", (req, res, next) => uuidParams("id")(req, res, next));
 const str = (n) => z.string().trim().max(n).nullable().optional();
 
 const draftStatuses = ["draft", "drafted", "DRAFTED", "needs review"];
-const details = "*, prospects(company,decision_makers(id,name,email,is_primary)), outreach_replies(*), follow_ups(*), mail_messages(id,recipient,subject,links,submission,created_at,thread_id,mail_observations(event_key,kind,excerpt,observed_at))";
+const details = "*, followup_sequences(status), prospects(company,decision_makers(id,name,email,is_primary)), outreach_replies(*), follow_ups(*), mail_messages(id,recipient,subject,links,submission,created_at,thread_id,mail_observations(event_key,kind,excerpt,observed_at))";
 
 r.get("/", wrap(async (req, res) => {
   const { limit, offset, prospect_id, status } = parse(z.object({
@@ -22,7 +22,7 @@ r.get("/", wrap(async (req, res) => {
     offset: z.coerce.number().int().min(0).max(1000000).default(0),
     prospect_id: uuid.optional(), status: z.string().max(80).optional()
   }), req.query);
-  let q = db.from("outreach").select("id,subject,status,prospects(company)", { count: "exact" })
+  let q = db.from("outreach").select("id,subject,status,followup_sequences(status),prospects(company)", { count: "exact" })
     .eq("startup_id", req.user.startupId);
   if (prospect_id) q = q.eq("prospect_id", prospect_id);
   if (status) q = q.eq("status", status);

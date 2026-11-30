@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { openApiSpec } from '../src/docs-openapi.js';
 import assert from 'node:assert/strict';
 
 // Set environment before importing the application graph (including the Supabase client).
@@ -37,6 +38,15 @@ test('startup summary lists mounted routes including both tracking URL prefixes'
     'POST /api/outreach/ai/generate/:id',
     'POST /api/outreach/messages/:id/sync',
   ].sort());
+  const documented = new Set(Object.entries(openApiSpec.paths).flatMap(([path, item]) =>
+    Object.keys(item).filter(key => ['get','post','patch','delete','put','options','head','trace'].includes(key))
+      .map(method => method.toUpperCase() + ' ' + path)));
+  const mounted = rows.flatMap(row => {
+    const normalized = row.replace(/:([a-zA-Z0-9_]+)/g, '{$1}').replace(/\/$/, '').replace('*', '{remainingPath}');
+    return normalized.startsWith('ALL ') ? ['GET','POST','PATCH','DELETE','PUT','OPTIONS','HEAD','TRACE']
+      .map(method => normalized.replace(/^ALL/, method)) : [normalized];
+  });
+  assert.deepEqual(new Set(mounted), documented);
   assert.equal(new Set(rows).size, rows.length);
   assert.ok(lines.some(line => line.trim() === `Total: ${rows.length} endpoints`));
 });

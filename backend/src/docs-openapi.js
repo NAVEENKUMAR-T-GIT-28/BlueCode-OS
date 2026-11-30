@@ -30,6 +30,18 @@ export const openApiSpec = {
     },
   },
   paths: {
+    '/reference': { get: publicOp('Browse the API reference', ['Documentation']) },
+    '/openapi.json': { get: publicOp('Download the OpenAPI description', ['Documentation']) },
+    '/favicon.ico': { get: { summary:'Browser icon', responses:{204:{description:'No content'}} } },
+    ...Object.fromEntries(['hunter','email','payments'].map(prefix => [
+      '/api/' + prefix + '/{remainingPath}', {
+        parameters:[{name:'remainingPath',in:'path',required:true,schema:{type:'string'},description:'Remaining legacy provider path'}],
+        ...Object.fromEntries(['get','post','put','patch','delete','head','options','trace'].map(method => [method,{
+          summary:'Disabled legacy ' + prefix + ' integration', tags:['Integrations'],security:[{bearerAuth:[]}],
+          responses:{401:{description:'Authentication required'},501:{description:'Integration disabled'}},
+        }]))
+      }
+    ])),
     '/api/health': { get: publicOp('Liveness check', ['Health']) },
     '/api/ready': { get: publicOp('Readiness check including Supabase connectivity', ['Health'], { '503': { description: 'Dependency unavailable' } }) },
     '/api/auth/register': { post: { ...publicOp('Register user, startup workspace, trial and accepted demo agreements', ['Authentication'], { '201': { description: 'Account created' }, '409': { description: 'Email already registered' } }), requestBody: jsonBody({ type: 'object', required: ['name','email','password','legalConsents'], properties: { name: { type: 'string', maxLength: 100 }, email: { type: 'string', format: 'email' }, password: { type: 'string', minLength: 8, maxLength: 128 }, legalConsents: { type: 'array', minItems: 4, maxItems: 4, items: { type: 'object', required: ['documentId','documentTitle','version','accepted','acceptedAt'], properties: { documentId: { type: 'string', enum: ['terms','privacy','ai','email'] }, documentTitle: { type: 'string' }, version: { type: 'string', example: 'demo-2026-11-06' }, accepted: { type: 'boolean', enum: [true] }, acceptedAt: { type: 'string', format: 'date-time' }, openedAt: { type: 'string', format: 'date-time', nullable: true }, readAt: { type: 'string', format: 'date-time', nullable: true } } } } } }) } },
@@ -48,8 +60,14 @@ export const openApiSpec = {
     '/api/outreach': { get: { ...protectedOp('Page through outreach summaries (id, company, subject, status)', ['Outreach']), parameters: [{name:'limit',in:'query',schema:{type:'integer',minimum:1,maximum:100,default:25}},{name:'offset',in:'query',schema:{type:'integer',minimum:0,default:0}}] }, post: { ...protectedOp('Create outreach draft', ['Outreach']), requestBody: jsonBody() } },
     '/api/outreach/{id}': { get: protectedOp('Read conversation, messages, replies and tracking history', ['Outreach']), patch: { ...protectedOp('Edit draft content or approve with status=approved', ['Outreach']), requestBody: jsonBody() } },
     '/api/outreach/ai/generate/{id}': { post: protectedOp('Generate and save a mock email for a draft', ['Outreach']) },
-    '/api/follow-ups': { get: protectedOp('List follow-ups', ['Follow-ups']) },
-    '/api/follow-ups/{id}': { patch: { ...protectedOp('Update follow-up', ['Follow-ups']), requestBody: jsonBody() }, delete: protectedOp('Delete follow-up', ['Follow-ups']) },
+    '/api/follow-ups': { get: { ...protectedOp('List stage history or drafts due for review', ['Follow-ups']), parameters: [
+      { in:'query', name:'stage', schema:{type:'integer',enum:[1,2]} },
+      { in:'query', name:'view', schema:{type:'string',enum:['due','all']}, description:'Use all for stage history, including earlier sends.' },
+      { in:'query', name:'limit', schema:{type:'integer', minimum:1, maximum:100} },
+      { in:'query', name:'offset', schema:{type:'integer',minimum:0} }
+    ] } },
+    '/api/follow-ups/automation/status': { get: protectedOp('Read reply-check deadlines and sequence counts', ['Follow-ups']) },
+    '/api/follow-ups/{id}': { get: protectedOp('Read follow-up sequence, messages, replies and transition history', ['Follow-ups']), patch: { ...protectedOp('Update follow-up', ['Follow-ups']), requestBody: jsonBody() }, delete: protectedOp('Delete follow-up', ['Follow-ups']) },
     '/api/dashboard': { get: protectedOp('Get dashboard counters and recent activity', ['Dashboard']) },
     '/api/activities': { get: protectedOp('Get activity feed', ['Dashboard']) },
     '/api/usage': { get: protectedOp('Get usage and subscription summary', ['Usage']) },

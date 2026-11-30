@@ -7,6 +7,12 @@ import { disconnectGmail, startGmailConnection } from "../lib/gmailConnection";
 
 const limit = 25;
 
+function displayStatus(outreach) {
+  const sequence = outreach.followup_sequences;
+  if (outreach.status === "sent" && sequence?.status === "completed_no_reply") return "Completed without reply";
+  return outreach.status;
+}
+
 
 function Conversation({ record, mailbox, refresh, onSubmission }) {
   const [subject, setSubject] = useState(record.subject);
@@ -30,7 +36,7 @@ function Conversation({ record, mailbox, refresh, onSubmission }) {
     finally { setBusy(false); }
   }
   return <section className="panel email-editor">
-    <div className="panel-heading"><div><h2>{record.prospects?.company}</h2><p>{contact?.email || "No recipient email"}</p></div><Pill>{record.status}</Pill></div>
+    <div className="panel-heading"><div><h2>{record.prospects?.company}</h2><p>{contact?.email || "No recipient email"}</p></div><Pill>{displayStatus(record)}</Pill></div>
     <label>Subject<input className="input" maxLength={200} value={subject} readOnly={!editable} disabled={busy} onChange={e => setSubject(e.target.value)} /></label>
     <label>Message<textarea className="input email-body" rows={8} maxLength={10000} value={body} readOnly={!editable} disabled={busy} onChange={e => setBody(e.target.value)} /></label>
     {(editable || record.status === "approved") && mailbox && (
@@ -149,7 +155,7 @@ export default function Outreach() {
     <div className="outreach-layout"><section className="panel draft-list-panel">
       <div className="panel-heading"><div><h2>Prospect conversations</h2><p>{page.total} conversations</p></div></div>
       {page.outreach.map(o => <button key={o.id} className={"draft-list-item " + (o.id === id ? "draft-selected" : "")} onClick={() => setParams({id:o.id})}>
-        <div className="draft-list-copy"><strong>{o.company}</strong><span>{o.subject || "Untitled draft"}</span></div><Pill>{o.status}</Pill></button>)}
+        <div className="draft-list-copy"><strong>{o.company}</strong><span>{o.subject || "Untitled draft"}</span></div><Pill>{displayStatus(o)}</Pill></button>)}
       {!page.total && <p>Create a draft from a prospect to start a conversation.</p>}
       {offset > 0 && <button className="button button-secondary" onClick={() => paginate(offset-limit)}>Previous</button>}
       {offset+limit < page.total && <button className="button button-secondary" onClick={() => paginate(offset+limit)}>Next</button>}
@@ -157,7 +163,7 @@ export default function Outreach() {
     </section>
     {id && record?.id === id && <Conversation key={record.id + record.updated_at} record={record} mailbox={mailbox} refresh={() => setVersion(v => v+1)}
       onSubmission={({synced, message}) => setNotice({id, text: synced ? "" : message.submission === "SUBMITTED"
-        ? "Gmail accepted the email. Select Sync to retry the thread check."
+        ? "Gmail accepted the email."
         : "Submission status: " + message.submission})}/>}
     </div>{notice?.id === id && notice?.text && <p role="status">{notice.text}</p>}</div>;
 }

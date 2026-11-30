@@ -82,7 +82,7 @@ export function createApp(config) {
   });
 
   app.get('/openapi.json', (_req, res) => res.json(openApiSpec));
-  app.use('/reference', apiReference({ content: openApiSpec }));
+  app.get('/reference', apiReference({ content: openApiSpec }));
 
   app.use('/api', globalLimiter);
   loadModules(app, { auth: authLimiter });

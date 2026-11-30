@@ -6,6 +6,7 @@ import prospects from '../modules/prospects/routes/index.js';
 import tracking from '../modules/outreach/routes/tracking.js';
 import discovery from '../modules/prospects/routes/discovery.js';
 import outreach from '../modules/outreach/routes/index.js';
+import followups from '../modules/followups/routes.js';
 import dashboard from '../modules/dashboard/routes/index.js';
 import mailAuth from '../modules/integrations/routes/mailAuth.js';
 import integrations from '../modules/integrations/routes/index.js';
@@ -25,6 +26,7 @@ export const modules = [
   { path: '/admin/auth', router: adminAuth, rateLimit: 'auth' },
   { path: '/admin', router: admin },
   { path: '/', router: discovery },
+  { path: '/follow-ups', router: followups },
   { path: '/', router: dashboard },
   { path: '/', router: integrations },
 ];

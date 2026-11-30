@@ -67,7 +67,7 @@ test('Outreach owns Gmail submission, manual tracking, and previously mailed lin
         } else if (params.has('client_ref')) {
           return Response.json([]);
         } else if (!params.has('id')) {
-          assert.equal(params.get('select'),'id,subject,status,prospects(company)');
+          assert.equal(params.get('select'),'id,subject,status,followup_sequences(status),prospects(company)');
           assert.equal(params.get('limit'),'2');
           assert.equal(params.get('offset'),'1');
           return Response.json([{id:draft.id, subject:draft.subject, status:draft.status, prospects:{company:'Mail Test Labs'}}],
@@ -156,10 +156,10 @@ test('Outreach owns Gmail submission, manual tracking, and previously mailed lin
   }
   const detail = await (await request(draftUrl)).json();
   assert.deepEqual(detail.outreach.mail_messages[0].mail_observations.map(o => o.kind), ['CLICKED','OPENED']);
-  assert.equal(threadReads,2);
+  assert.equal(threadReads,0);
   syncFails = false;
   assert.equal((await request('outreach/messages/' + message.id + '/sync','POST',{})).status,200);
-  assert.equal(threadReads,3);
+  assert.equal(threadReads,1);
   assert.equal(observations.get('incoming').kind,'REPLIED');
   const reply = await request('outreach/messages/' + message.id + '/sync','POST',{action:'reply',
     eventKey:'incoming', body:'Thanks for replying.', confirm:true, requestId:randomUUID()

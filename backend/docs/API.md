@@ -38,6 +38,19 @@ The workspace contract is an adapter over normalized Postgres tables, not a sing
 | `PATCH /outreach/:id` | `{status:"approved"}` | `{outreach}`; approval does not send |
 | `GET /dashboard`, `/activities`, `/follow-ups`, `/usage` | optional filters | resource-specific counters and records |
 
+## Follow-up automation
+
+Apply migrations through 0018. The backend schedules a one-time reply check after original submission. An unanswered message creates one suggested follow-up. Approval enables delivery after a fresh reply check. At the final deadline an unanswered sequence becomes `completed_no_reply`, including sequences that never received approval. Development uses two configurable 60-second waits. The scheduler recovers persisted deadlines on startup and sleeps when there is no work.
+
+| Endpoint | Purpose |
+| --- | --- |
+| `GET /follow-ups?stage=1&limit=20&offset=0` | Use view=due for the review queue or view=all for the full sequence history. |
+| `GET /follow-ups/:id` | Tenant-owned sequence, original outreach, Gmail messages, replies and transition history |
+| `PATCH /follow-ups/:id` | Supply action approve, edit, pause, resume or cancel. Approve and edit accept first_body for the unsent follow-up. |
+| `GET /follow-ups/automation/status` | Worker configuration, counts and next scheduled check for the workspace |
+
+The worker rechecks the Gmail thread before delivery. An uncertain submission is reconciled against the sent message's RFC Message-ID. An unresolved reservation defers further delivery. Legacy record-only clients can still list follow_ups without a stage and update their records without an action.
+
 ## Provider and administration routes
 
 Hunter routes require an approved ICP, schema 9 and a configured backend key.
