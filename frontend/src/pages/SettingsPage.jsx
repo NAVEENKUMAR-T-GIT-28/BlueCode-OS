@@ -342,7 +342,7 @@ export default function SettingsPage() {
         <div className="subscription-grid">{plans.map(p => <article className={`subscription-card ${p.name === 'Growth' ? 'subscription-growth' : ''}`} key={p.code}>
           <div className="subscription-heading"><h3>{p.name}</h3>{p.name === 'Growth' && <span className="subscription-trial">15-day free trial</span>}</div>
           <div className="subscription-price">₹{p.priceInr.toLocaleString('en-IN')}</div><p className="subscription-period">per month + GST</p>
-          <ul>{[[p.prospects,'prospects'],[p.qualifiedLeads,'qualified leads'],[p.decisionMakers,'decision-makers'],[p.initialEmails,'initial emails'],[p.firstFollowUps,'first follow-ups'],[p.secondFollowUps,'second follow-ups']].map(([count,label]) => <li key={label}><CheckCircle2 size={16}/><span>{count} {label}</span></li>)}</ul>
+          <ul>{[[p.prospects,'prospects'],[p.qualifiedLeads,'qualified leads'],[p.decisionMakers,'decision-makers'],[p.initialEmails,'initial emails'],[p.requiredApprovals,'founder sample approvals'],[p.firstFollowUps,'first follow-ups'],[p.secondFollowUps,'second follow-ups']].map(([count,label]) => <li key={label}><CheckCircle2 size={16}/><span>{count} {label}</span></li>)}</ul>
           <div className="subscription-total">{p.initialEmails + p.firstFollowUps + p.secondFollowUps} total campaign emails</div>
           <button type="button" className="button button-secondary" disabled>Checkout pending</button>
         </article>)}</div>

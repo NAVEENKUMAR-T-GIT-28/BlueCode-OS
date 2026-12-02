@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { api, post } from "../api";
+import CampaignApproval from "../components/CampaignApproval";
+import { usePrototype } from "../context/PrototypeContext";
 import MailActivity from "../components/MailActivity";
 import { PageHeader, Pill } from "../components/UI";
 import { disconnectGmail, startGmailConnection } from "../lib/gmailConnection";
@@ -105,6 +107,7 @@ function NewOutreach({ onCreate, onCancel }) {
 }
 
 export default function Outreach() {
+  const { selectedPlan } = usePrototype();
   const [params, setParams] = useSearchParams();
   const [offset, setOffset] = useState(0);
   const [page, setPage] = useState({outreach:[], total:0});
@@ -145,6 +148,8 @@ export default function Outreach() {
     {mailbox?.connected && <button type="button" className="button button-secondary" disabled={disconnecting} onClick={disconnect}>
       {disconnecting ? "Disconnecting…" : "Disconnect Gmail"}
     </button>}</div>}/>
+    <CampaignApproval plan={selectedPlan} />
+    <p>Existing Gmail conversation tools below are for the current manual workflow; automated SES campaigns require backend activation and server-side approval enforcement.</p>
     {creating && <NewOutreach onCancel={() => setCreating(false)} onCreate={draftId => {
       setCreating(false);
       setOffset(0);

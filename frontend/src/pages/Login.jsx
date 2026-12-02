@@ -1,10 +1,11 @@
+import { PublicFooter, LegalContent } from "../components/PublicInformation";
 import { ArrowRight, Compass, ShieldCheck, Target, Eye, CheckCircle2 } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { usePrototype } from "../context/PrototypeContext";
 import founderLogo from "../assets/founder-logo.png";
 import { post } from "../api";
 
-import { LEGAL_VERSION, LEGAL_DOCUMENTS } from "../legalDocuments";
+import { LEGAL_DOCUMENTS } from "../legalDocuments";
 
 export default function Login() {
   const { updateAccount, markAccountCreated, startOnboarding } = usePrototype();
@@ -22,6 +23,13 @@ export default function Login() {
   const allAccepted = LEGAL_DOCUMENTS.every((doc) => consents[doc.id]?.acceptedAt);
   const activeDocument = useMemo(() => LEGAL_DOCUMENTS.find((doc) => doc.id === legalDocument), [legalDocument]);
 
+  useEffect(() => {
+    if (!legalDocument) return;
+    const close = (event) => { if (event.key === "Escape") setLegalDocument(null); };
+    window.addEventListener("keydown", close);
+    return () => window.removeEventListener("keydown", close);
+  }, [legalDocument]);
+
   const submit = async (event) => {
     event.preventDefault(); setError(""); setNotice("");
     const normalizedEmail = email.trim().toLowerCase();
@@ -32,7 +40,7 @@ export default function Login() {
       if (mode === "create") {
         if (!name.trim()) { setError("Enter your name."); return; }
         if (!allAccepted) { setError("Read and accept all four agreements."); return; }
-        const legalConsents = LEGAL_DOCUMENTS.map(doc => ({ documentId: doc.id, documentTitle: doc.title, version: LEGAL_VERSION, openedAt: openedAt[doc.id] || null, readAt: readDocs[doc.id] || null, accepted: true, acceptedAt: consents[doc.id].acceptedAt }));
+        const legalConsents = LEGAL_DOCUMENTS.map(doc => ({ documentId: doc.id, documentTitle: doc.title, version: doc.version, openedAt: openedAt[doc.id] || null, readAt: readDocs[doc.id] || null, accepted: true, acceptedAt: consents[doc.id].acceptedAt }));
         const result = await post('/auth/register', { name: name.trim(), email: normalizedEmail, password, legalConsents });
         updateAccount(result.user); startOnboarding();
         window.location.assign('/startup-setup'); return;
@@ -64,6 +72,7 @@ export default function Login() {
           <div className="brand-mark"><img src={founderLogo} alt="BlueCode-OS logo" /></div>
           <div><strong>BlueCode-OS</strong><span>Sales intelligence for founders</span></div>
         </a>
+
       </header>
 
       <div className={`auth-layout ${mode === "create" ? "auth-layout-create" : "auth-layout-signin"}`}>
@@ -100,8 +109,8 @@ export default function Login() {
                   const accepted = Boolean(consents[doc.id]?.acceptedAt);
                   return <div className={`agreement-row ${accepted ? "is-accepted" : ""}`} key={doc.id}>
                     <input id={`agreement-${doc.id}`} type="checkbox" checked={accepted} disabled={!hasRead} onChange={() => toggleConsent(doc)} aria-label={`Agree to ${doc.title}`} />
-                    <label htmlFor={`agreement-${doc.id}`}>I agree to the <button type="button" className="agreement-document-link" onClick={() => openDocument(doc.id)}>{doc.title}</button></label>
-                    <span className={`agreement-status ${hasRead ? "read" : "unread"}`}>{accepted ? <><CheckCircle2 size={15} /> Accepted</> : hasRead ? "Read" : "Read first"}</span>
+                    <label htmlFor={`agreement-${doc.id}`}>I agree to the <button type="button" className="agreement-document-link" onClick={() => openDocument(doc.id)}>{doc.short}</button></label>
+                    <span className={`agreement-status ${hasRead ? "read" : "unread"}`}>{accepted ? <><CheckCircle2 size={15} /> Accepted</> : hasRead ? "Reviewed" : "Review first"}</span>
                   </div>;
                 })}
                 <p className="agreement-help">Open each document and scroll to the end. Its checkbox will then become available.</p>
@@ -115,30 +124,30 @@ export default function Login() {
             {mode === "signin" && <button type="button" className="auth-reset-link" onClick={() => switchMode("forgot")}>Forgot password?</button>}
             {mode === "forgot" && <button type="button" className="auth-reset-link" onClick={() => switchMode("signin")}>Back to sign in</button>}
             {mode !== "forgot" && <p className="auth-switch">{mode === "create" ? "Already have an account?" : "New to BlueCode-OS?"} <button type="button" className="text-button" onClick={() => switchMode(mode === "create" ? "signin" : "create")}>{mode === "create" ? "Sign in" : "Create account"}</button></p>}
-            {mode === "create" && <p className="agreement-storage-note">Agreement acceptance is recorded on the server. These documents are placeholders pending approval.</p>}
+            {mode === "create" && <p className="agreement-storage-note">Your agreement choices are submitted with account registration.</p>}
             {mode === "forgot" && <p className="agreement-storage-note">Password recovery is disabled until a verified recovery channel is configured.</p>}
           </div>
         </section>
       </div>
 
+      <PublicFooter />
       {activeDocument && <div className="legal-modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setLegalDocument(null); }}>
         <section className="legal-modal legal-reading-modal" role="dialog" aria-modal="true" aria-labelledby="legal-modal-title">
           <button className="legal-modal-close" type="button" onClick={() => setLegalDocument(null)} aria-label="Close document">×</button>
-          <div className="eyebrow">BLUECODE-OS · DEMO DOCUMENT</div>
+          <div className="eyebrow">BLUECODE-OS · OFFICIAL DOCUMENT</div>
           <h2 id="legal-modal-title">{activeDocument.title}</h2>
-          <p className="legal-placeholder-copy">{activeDocument.intro}</p>
-          <div className="legal-demo-warning">DEMO CONTENT — replace with the approved document before public/customer launch.</div>
+
           <div className="legal-reading-content" onScroll={(event) => {
             const el = event.currentTarget;
             if (el.scrollTop + el.clientHeight >= el.scrollHeight - 12) {
               setReadDocs((current) => ({ ...current, [activeDocument.id]: current[activeDocument.id] || new Date().toISOString() }));
             }
           }}>
-            {activeDocument.sections.map(([heading, copy]) => <section key={heading}><h3>{heading}</h3><p>{copy}</p></section>)}
-            <p className="legal-end-marker">End of demo document</p>
+            <LegalContent doc={activeDocument} />
+            <p className="legal-end-marker">End of document</p>
           </div>
           <div className="legal-modal-actions">
-            <span>{readDocs[activeDocument.id] ? "Document read — agreement checkbox is now enabled." : "Scroll through the entire document to enable its agreement checkbox."}</span>
+            <span>{readDocs[activeDocument.id] ? "End reached — agreement checkbox is now enabled." : "Scroll through the entire document to enable its agreement checkbox."}</span>
             <button className="button button-primary" type="button" disabled={!readDocs[activeDocument.id]} onClick={() => setLegalDocument(null)}>{readDocs[activeDocument.id] ? "Continue" : "Read to the end"}</button>
           </div>
         </section>

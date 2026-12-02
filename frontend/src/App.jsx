@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { api } from "./api";
 import AppLayout from "./components/AppLayout";
 import Login from "./pages/Login";
+import { PublicPage } from "./components/PublicInformation";
 import StartupSetup from "./pages/StartupSetup";
 import ICPBuilder from "./pages/ICPBuilder";
 import ICPReview from "./pages/ICPReview";
@@ -106,6 +107,12 @@ export default function App() {
       <Route path="/admin/*" element={<StandaloneAdminApp />} />
       <Route path="/oauth/gmail/callback" element={<RequireAuth><GmailCallback /></RequireAuth>} />
       <Route path="/login" element={<Login />} />
+      <Route path="/about" element={<PublicPage page="about" />} />
+      <Route path="/contact" element={<PublicPage page="contact" />} />
+      <Route path="/platform-terms" element={<PublicPage page="platform-terms" />} />
+      <Route path="/privacy-policy" element={<PublicPage page="privacy-policy" />} />
+      <Route path="/email-outreach-authorisation" element={<PublicPage page="email-outreach-authorisation" />} />
+      <Route path="/subscription-policy" element={<PublicPage page="subscription-policy" />} />
 
       <Route
         path="/startup-setup"
