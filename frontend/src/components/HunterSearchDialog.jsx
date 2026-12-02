@@ -74,7 +74,7 @@ function criteria(data) {
 // remove these inputs and keep the founder's button as the explicit search trigger.
 export default function HunterSearchDialog({hunter,busy,disabled,error,reason,onSearch,onClose}) {
   const dialog = useRef(null);
-  const [mode,setMode] = useState("filters");
+  const [mode,setMode] = useState("icp");
   const [invalid,setInvalid] = useState("");
   useEffect(() => {const el=dialog.current; el.showModal(); return ()=>el.close();},[]);
   function submit(event) {
@@ -83,7 +83,7 @@ export default function HunterSearchDialog({hunter,busy,disabled,error,reason,on
     const data = new FormData(event.currentTarget);
     try {
       const input = mode === "domain" ? {domain:data.get("domain").trim()} : {
-        filters:mode === "query" ? {query:data.get("query").trim()} : criteria(data),
+        ...(mode !== "icp" && {filters:mode === "query" ? {query:data.get("query").trim()} : criteria(data)}),
         limit:Number(data.get("limit")),offset:Number(data.get("offset") || 0)
       };
       setInvalid(""); onSearch(input);
@@ -94,7 +94,7 @@ export default function HunterSearchDialog({hunter,busy,disabled,error,reason,on
       <header><h2 id="hunter-search-title">Search Hunter</h2><button type="button" aria-label="Close search" disabled={busy} onClick={onClose}>×</button></header>
       <main>
         <label>Search by<select className="input" value={mode} onChange={e=>{setMode(e.target.value);setInvalid("");}}>
-          <option value="filters">Company filters</option><option value="query">Search description</option><option value="domain">One company domain</option>
+          <option value="icp">Approved ICP</option><option value="filters">Company filters</option><option value="query">Search description</option><option value="domain">One company domain</option>
         </select></label>
         {mode === "domain" && <label>Company domain<input className="input" name="domain" required placeholder="example.com" /></label>}
         {mode === "query" && <label>Describe your target companies<textarea className="input" name="query" required maxLength={2000} placeholder="Software companies in Chennai with 11–50 employees" /></label>}

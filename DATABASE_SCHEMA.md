@@ -12,6 +12,8 @@ The modular API uses **Supabase PostgreSQL**. The canonical, versioned schema is
 
 Migration `0017_followup_sequences.sql` follows the baseline. It links each sequence to an original Gmail message and outreach, stores stage timing and approval, and records transition history. Apply `0018_followup_deadlines.sql` next to enable the final reply check and draft expiration. The sequence stores `completed_no_reply` when its deadline passes without a reply.
 
+Apply `0019_hunter_contact_refresh.sql` after 0018 to preserve contact IDs when refreshing Hunter decision makers.
+
 ## Main tables
 
 | Area | Tables | Purpose |
@@ -34,8 +36,8 @@ Small presentation-only fields remain in `ui` JSONB columns, while queryable fie
 
 ## Applying migrations
 
-- **Empty Supabase project:** run the three baseline files in the table above, then apply 0017 and 0018 in order. Each file commits as one transaction. The project needs pgcrypto, pg_cron, and the standard Supabase roles.
-- **Existing project through 0013:** the three files represent the schema you already have. Skip all three. Apply 0017 and 0018 in order to enable follow-up scheduling.
+- **Empty Supabase project:** run the three baseline files in the table above, then apply 0017 through 0019 in order. Each file commits as one transaction. The project needs pgcrypto, pg_cron, and the standard Supabase roles.
+- **Existing project through 0013:** the three files represent the schema you already have. Skip all three. Apply 0017 through 0019 in order to enable follow-up scheduling.
 - **Partially migrated project:** use your deployment record to identify the last successful migration. Extract [the original migrations](backend/supabase/history/0001-0013.zip) and apply only the missing originals through 0013, in order. Then follow the existing-project instructions. The original 0013 includes a demo-data cleanup; review its scope before applying.
 - **Supabase CLI migration history:** before pushing future changes to a linked project with the old ledger, back up and compare its schema to a fresh baseline. Reconcile the ledger using `supabase migration repair` on the verified project: mark only recorded, superseded versions 0001–0013 as reverted and 0014–0016 as applied. Check `supabase migration list` and `supabase db push --dry-run` before deploying. SQL Editor installations do not need ledger changes unless adopting CLI deployments.
 - **Future changes:** append a new numbered migration for each deployable change. Keep released migrations immutable and ship any data backfill with the release that needs it.

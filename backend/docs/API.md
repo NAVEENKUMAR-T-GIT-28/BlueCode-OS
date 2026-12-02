@@ -57,8 +57,8 @@ Hunter routes require an approved ICP, schema 9 and a configured backend key.
 
 | Method and path | Body | Response |
 | --- | --- | --- |
-| `POST /discover` | `{domain?,offset?}` | `{companies,nextOffset,source:"Hunter"}` from Hunter discovery or domain lookup |
-| `POST /contacts/find` | `{domain}` | `{contacts,source:"Hunter"}` with up to one role-matched contact |
+| `POST /discover` | `{domain?,filters?,limit?,offset?}` | `{companies,nextOffset,source:"Hunter"}` from Hunter discovery or domain lookup |
+| `POST /contacts/find` | `{domain}` | `{contacts,source:"Hunter",reason?}` with up to one role-matched contact |
 | `GET /integrations/status` | — | provider configuration, Gmail connection and tracking status |
 | `POST /mail/auth/connect` | — | Returns a consent URL and signed state, and sets the callback cookie. |
 | `GET /mail/auth/callback` | Query parameters from Google | Validates the browser and founder, exchanges the code and stores the encrypted refresh token. |

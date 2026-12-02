@@ -76,7 +76,7 @@ export default function Prospects() {
     try {
       const result = await post("/discover", input);
 
-      setLookupResult(result);
+      setLookupResult({ ...result, input });
       setDialogOpen(false);
       try {
         await refreshProspects();
@@ -110,6 +110,8 @@ export default function Prospects() {
           onClose={() => setDialogOpen(false)} onSearch={fetchCompanies} />}
         {!dialogOpen && lookupError && <p role="alert">{lookupError}</p>}
         {lookupResult && <p>{lookupResult.companies.length} company result(s) retrieved.</p>}
+        {lookupResult?.nextOffset != null && <button type="button" className="button button-secondary" disabled={disabled}
+          onClick={() => fetchCompanies({...lookupResult.input, offset:lookupResult.nextOffset})}>Fetch next companies</button>}
       </div>
       <div className="prospects-toolbar">
         <div className="prospects-search">

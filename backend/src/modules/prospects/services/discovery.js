@@ -15,11 +15,12 @@ async function context(sid) {
   if (!icp) throw new HttpError(409,"Approve an ICP before searching.");
   return icp;
 }
-async function lookup(sid, domain, limit = 1) {
+async function lookup(sid, domain, limit = 1, filters = {}) {
   const blocked = ok(await db.from("hunter_suppressions").select("domain").eq("domain",domain).maybeSingle());
   if (blocked) throw new HttpError(451,"This domain is suppressed.");
   try {
-    const data = await requestHunter(sid,"domain-search",{domain,limit:String(limit)});
+    const data = await requestHunter(sid,"domain-search",{domain,limit:String(limit),...filters});
+    if (data.domain === null && Array.isArray(data.emails) && !data.emails.length) return null;
     if (data.domain?.toLowerCase() !== domain || !Array.isArray(data.emails)) throw new HttpError(502,"Unexpected domain response.");
     return data;
   } catch (error) {
@@ -41,9 +42,6 @@ export async function discoverCompanies(sid, { domain, offset, filters, limit = 
   if (!domain && offset && !limits.paginate) throw new HttpError(400,"Additional search pages are disabled for the free Hunter profile.");
   if (limit > limits.candidates) throw new HttpError(400, "Result limit exceeds your search profile.");
   if (!limits.paginate && filters && ["technology","similar_to","year_founded","funding"].some(key => key in filters)) throw new HttpError(400,"These filters require a paid Hunter profile.");
-  // Manual filters support frontend testing. Once the ICP mapping is finalized,
-  // build Discover parameters here from the startup's approved ICP in Supabase
-  // and remove the manual filter override from the request schema.
   const rows = domain ? [await lookup(sid,domain)] : await requestHunter(sid,"discover",{}, {...(filters || {query}),limit,...(offset ? {offset} : {})});
   if (!Array.isArray(rows)) throw new HttpError(502,"Unexpected Hunter discovery response.");
   const unique = new Map();
@@ -65,13 +63,20 @@ export async function discoverCompanies(sid, { domain, offset, filters, limit = 
 
 export async function findContacts(sid, domain) {
   const icp = await context(sid);
-  const lead = ok(await db.from("prospects").select("id").eq("startup_id",sid).eq("domain",domain).maybeSingle());
+  const lead = ok(await db.from("prospects").select("id,source").eq("startup_id",sid).eq("domain",domain).maybeSingle());
   if (!lead) throw new HttpError(404,"Discover this company first.");
-  const raw = await lookup(sid,domain,limits.contacts), company = evaluate(raw,icp);
-  const contact = company && company.score >= 70 && selectContact(raw.emails,icp.roles);
-  if (!contact) return {contacts:[],source:"Hunter"};
+  if (lead.source?.toLowerCase() !== "hunter") throw new HttpError(409,"Choose a Hunter-discovered prospect.");
+  const roles = icp.roles.filter(role => role.trim());
+  if (!roles.length) throw new HttpError(409,"Add decision-maker roles to your approved ICP.");
+  const empty = reason => ({contacts:[],source:"Hunter",reason});
+  const raw = await lookup(sid,domain,limits.contacts,{type:"personal",job_titles:roles.join(",")});
+  if (!raw) return empty("Hunter has no data for this domain.");
+  const company = evaluate(raw,icp);
+  if (!company || company.score < 70) return empty("This company does not meet the 70-point ICP fit threshold.");
+  const contact = selectContact(raw.emails);
+  if (!contact) return empty("Hunter found no named personal contact matching the target roles.");
   const item = {name:[contact.first_name,contact.last_name].filter(Boolean).join(" "),email:contact.value,position:contact.position,
     confidence:contact.confidence ?? null,verification:contact.verification?.status || "unknown",source:"Hunter"};
   const saved = await persist(sid,icp,company,item);
-  return {contacts:saved ? [item] : [],source:"Hunter"};
+  return saved ? {contacts:[item],source:"Hunter"} : empty("This contact could not be added to the saved prospect.");
 }
