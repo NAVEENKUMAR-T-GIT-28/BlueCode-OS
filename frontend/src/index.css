@@ -4063,3 +4063,34 @@ body .auth-page header.auth-top a.brand.auth-brand > div > span {
 .followup-controls button { padding: 7px 14px; border-radius: 8px; color: #425475; background: transparent; }
 .followup-controls button[aria-pressed="true"] { background: #eaf0ff; color: #234ca8; font-weight: 700; }
 .followup-controls [role="group"]:first-child { padding-bottom: 12px; border-bottom: 1px solid #e3e8f2; }
+
+/* PayU checkout review: uses the existing founder workspace palette. */
+.payu-review{margin-top:24px;padding:24px;border:1px solid var(--line);border-radius:14px;background:#f6f8fc;color:var(--ink);max-width:620px}.payu-review-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}.payu-review h3{font-size:18px;margin:0 0 6px}.payu-review p{font-size:13px;color:#51617c;line-height:1.6}.payu-review dl{background:white;border:1px solid var(--line);border-radius:10px;padding:16px;margin:16px 0}.payu-review dl div{display:flex;justify-content:space-between;gap:12px;padding:8px 0;font-size:14px}.payu-review dd{margin:0;font-weight:700}.payu-review .payu-total{border-top:1px solid var(--line);margin-top:8px;color:var(--blue-dark);font-weight:800}.payu-review button:disabled{opacity:.6;cursor:not-allowed}
+
+/* Compact sender authentication panel */
+.ses-setup-panel .ses-intro strong,.ses-setup-panel .ses-guidance h3 {font-size:1rem;font-weight:650;}
+.ses-setup-panel .ses-intro p,.ses-setup-panel .ses-guidance li,.ses-setup-panel .ses-status-item strong,.ses-setup-panel .ses-status-item small,.ses-setup-panel .ses-integration-note,.ses-feedback {font-size:.9375rem;line-height:1.55;}
+.ses-setup-panel .ses-steps {list-style:decimal;padding-left:1.5rem;margin-bottom:1rem;}
+.ses-dns-records {margin-top:16px;border:1px solid #dce5f4;border-radius:10px;padding:12px;background:#f9fbff;}
+.ses-dns-heading {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:8px;}
+.ses-dns-heading span {font-size:.875rem;color:#52647d;}
+.ses-dns-row {display:grid;grid-template-columns:90px minmax(0,1fr) minmax(0,1fr);gap:12px;align-items:start;border-top:1px solid #dce5f4;padding:12px 0;}
+.ses-dns-type {font-size:.9375rem;color:#24334d;}
+.ses-dns-value {min-width:0;}
+.ses-dns-value small {display:block;font-size:.875rem;color:#52647d;margin-bottom:5px;}
+.ses-dns-value>div {display:flex;align-items:center;gap:6px;}
+.ses-dns-value code {flex:1;min-width:0;overflow-wrap:anywhere;font-size:.875rem;line-height:1.5;color:#24334d;}
+.ses-copy {display:grid;place-items:center;flex:0 0 34px;height:34px;border:1px solid #dce5f4;border-radius:7px;background:white;color:#2459a8;cursor:pointer;}
+.ses-copy:hover {background:#eaf1ff;}.ses-copy:focus-visible {outline:2px solid #2563eb;outline-offset:2px;}
+.ses-simulate {margin-top:8px;}.ses-feedback {margin-top:8px;color:#2459a8;}
+@media(max-width:760px){.ses-dns-row {grid-template-columns:minmax(0,1fr);gap:8px;}.ses-dns-records .ses-actions {align-items:stretch;}.ses-dns-records .ses-actions button {width:100%;}}
+
+/* Compact follow-up guidance and fixed-header-aware conversation navigation. */
+.bc-follow-note{margin:0 0 18px;color:#526078;line-height:1.6;font-size:inherit}.bc-follow-note p{margin:4px 0}.bc-follow-note strong{color:#24344e}.bc-file .bc-file-description{flex:1;min-width:0;text-align:left;overflow-wrap:anywhere}.bc-file{justify-content:flex-start}.bc-file .button{margin-left:auto;flex-shrink:0}#prospect-conversation{scroll-margin-top:110px;}
+
+.subscription-grid.pricing-two-column{grid-template-columns:repeat(2,minmax(0,1fr))}.pricing-two-column .button:disabled{opacity:.6!important;cursor:not-allowed!important}@media(max-width:640px){.subscription-grid.pricing-two-column{grid-template-columns:1fr}}
+.profile-display{display:grid;gap:6px;overflow-wrap:anywhere}.profile-display small{color:#64748b}.profile-display strong{font-weight:600}.preference-row{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:16px 0;border-bottom:1px solid #e8edf5}.preference-row:last-child{border:0}.preference-switch{appearance:none;width:44px;height:26px;border-radius:20px;background:#94a3b8;position:relative;flex-shrink:0;cursor:pointer}.preference-switch:checked{background:#2563eb}.preference-switch:before{content:"";position:absolute;width:20px;height:20px;border-radius:50%;background:white;top:3px;left:3px}.preference-switch:checked:before{left:21px}.preference-switch:focus-visible{outline:2px solid #2563eb;outline-offset:3px}
+
+/* Profile controls only */
+.account-settings-page .input,.account-settings-page .input:focus,.account-settings-page .input[readonly]{color:#111827;-webkit-text-fill-color:#111827;opacity:1}
+.profile-select-wrap{position:relative;min-width:0}.profile-select-wrap .profile-select{appearance:none;background-image:none;padding-right:40px;width:100%}.profile-select-wrap>svg{position:absolute;right:14px;top:50%;transform:translateY(-50%);pointer-events:none;color:#475569}

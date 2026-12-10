@@ -91,10 +91,10 @@ export default function HunterSearchDialog({hunter,busy,disabled,error,reason,on
   }
   return <dialog ref={dialog} className="hunter-dialog" aria-labelledby="hunter-search-title" onCancel={event=>{event.preventDefault();if(!busy)onClose();}}>
     <form onSubmit={submit}>
-      <header><h2 id="hunter-search-title">Search Hunter</h2><button type="button" aria-label="Close search" disabled={busy} onClick={onClose}>×</button></header>
+      <header><h2 id="hunter-search-title">Search sample companies</h2><button type="button" aria-label="Close search" disabled={busy} onClick={onClose}>×</button></header>
       <main>
         <label>Search by<select className="input" value={mode} onChange={e=>{setMode(e.target.value);setInvalid("");}}>
-          <option value="icp">Approved ICP</option><option value="filters">Company filters</option><option value="query">Search description</option><option value="domain">One company domain</option>
+          <option value="icp">Approved ICP</option><option value="domain">One company domain</option>
         </select></label>
         {mode === "domain" && <label>Company domain<input className="input" name="domain" required placeholder="example.com" /></label>}
         {mode === "query" && <label>Describe your target companies<textarea className="input" name="query" required maxLength={2000} placeholder="Software companies in Chennai with 11–50 employees" /></label>}

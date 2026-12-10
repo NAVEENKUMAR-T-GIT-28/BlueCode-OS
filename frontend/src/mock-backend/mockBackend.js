@@ -1,127 +1,83 @@
-import demoJson from "./demoData.json";
-import { allInitialOutreach, initialActivities } from "../data/mockData";
-
-const STORAGE_KEY = "bluecode_demo_db";
-const SESSION_KEY = "bluecode_demo_session";
-
-function getStore() {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (raw) return JSON.parse(raw);
-  } catch (err) {
-    console.warn("Failed to load demo store from localStorage:", err);
-  }
-
-  // Initial fresh state
-  const initial = {
-    user: demoJson.user,
-    workspace: {
-      ...demoJson.workspace,
-      prospects: [],
-      outreach: allInitialOutreach,
-      activities: initialActivities,
-    },
-    subscription: demoJson.subscription,
-  };
-  saveStore(initial);
-  return initial;
+import demoJson from './demoData.json';
+import { allInitialProspects, initialActivities } from '../data/mockData';
+import { SUBSCRIPTION_PLANS } from '../data/plans';
+const KEY='bluecode_demo_db_v4', SESSION='bluecode_demo_session';
+const ACCOUNTS=KEY+'_accounts';
+const accounts=()=>JSON.parse(localStorage.getItem(ACCOUNTS)||'{}');
+async function verifier(email,password){const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(email+'\n'+password));return Array.from(new Uint8Array(bytes),x=>x.toString(16).padStart(2,'0')).join('');}
+const at=(days=0)=>new Date(Date.now()+days*86400000).toISOString();
+function nextBusinessDay(value,n){const d=new Date(value);while(n>0){d.setDate(d.getDate()+1);if(d.getDay()!==0&&d.getDay()!==6)n--;}return d.toISOString();}
+const prospects=allInitialProspects;
+const scenarios={0:['Positive','Thanks for reaching out. We are reviewing our operations workflow and would like a short demo.','Interested'],1:['Positive','This sounds relevant. Could you share your calendar so we can arrange a call?','Interested'],2:['','', 'Follow-up due'],3:['','', 'Follow-up due'],4:['Negative','Thanks, but we are not looking for a solution at present. Please remove us from your outreach list.','Not interested'],5:['Positive','I would like to see how this works for our team. Can we schedule a discovery call?','Interested'],6:['Positive','Please send your booking link. I can make time next week.','Interested'],7:['Neutral','Could you send a short overview before we decide on a call?','Needs review'],8:['Positive','We would be interested in a discovery call next week.','Interested']};
+function draft(p,i){const scenario=scenarios[i],sent=!!scenario;return {id:'demo-mail-'+i,prospect_id:p.id,company:p.company,subject:`A short conversation about ${p.company}'s workflow`,body:`Hi ${p.person},\n\nGiven your role as ${p.role} at ${p.company}, I thought it might be useful to discuss how our product could support your team's workflow. Would you be open to a short discovery call to see whether there is a fit?\n\nBest regards,\n[Founder name]`,status:sent?'sent':'draft',approvalStatus:sent?'approved':'pending',version:1,evidence:'Fictional prospect context',created_at:at(-8),updated_at:at(-8),sent_at:sent?at(-7):null,replyIntent:scenario?.[0]||'',prospects:{...p,decision_makers:[{id:'contact-'+p.id,name:p.person,email:p.email,is_primary:true}]},outreach_replies:scenario?.[1]?[{id:'reply-'+i,body:scenario[1],received_at:at(-2)}]:[],mail_messages:[]};}
+function fresh(){const {password,...user}=demoJson.user;const records=prospects.map(draft);const rows=prospects.map((p,i)=>({...p,intent:scenarios[i]?.[0]||'No reply recorded',status:scenarios[i]?.[2]||'Ready to contact'}));return {user,workspace:{...demoJson.workspace,bookingUrl:'https://example.com/demo-booking',prospects:rows,activities:initialActivities,outreach:[]},subscription:demoJson.subscription,records,sequences:[2,3,0,1].map((n,i)=>{const r=records[n];return {id:'demo-follow-'+i,outreach_id:r.id,outreach:r,original:{recipient:r.prospects.decision_makers[0].email,subject:r.subject},original_sent_at:at(-7),next_at:at(2),first_body:`Hi ${r.prospects.person},\n\nI wanted to follow up on my earlier introduction to our company and how we might support ${r.company}. Would a brief conversation about your team's priorities be useful?\n\nBest,\n[Founder name]`,second_body:`Hi ${r.prospects.person},\n\nJust closing the loop on my earlier message. If this is not a priority right now, I completely understand. Happy to reconnect when the timing is right.\n\nBest,\n[Founder name]`,first_sent_at:i?at(-4):null,second_sent_at:null,stage:i?2:1,status:i>=2?'replied':'waiting',approved:i>0};})};}
+function personalize(s){const name=s.workspace.account.name||s.user.name;for(const r of s.records)r.body=r.body.replaceAll('[Founder name]',name);for(const r of s.sequences){r.first_body=r.first_body.replaceAll('[Founder name]',name);r.second_body=r.second_body.replaceAll('[Founder name]',name);}return s;}
+function reminderText(s,row,stage){
+ const startup=s.workspace.startup||{}, icp=s.workspace.icp||{}, prospect=row.outreach.prospects||{};
+ const name=s.workspace.account.name||s.user.name, company=startup.companyName||'our company';
+ const person=(prospect.person||'there').split(' ')[0];
+ const offer=String(startup.product||icp.companyDescription||'').trim();
+ const problem=String(startup.problemSolved||icp.painPoints||'').trim();
+ const context=[offer?`A little more about ${company}: ${offer}`:'',problem?`Our focus is on addressing this challenge: ${problem}`:''].filter(Boolean).join('\n\n');
+ const intro=stage===1?`I wanted to follow up on my earlier introduction to ${company}. I thought it might be worth exploring whether our offering is relevant to ${prospect.company||row.outreach.company}.`:`I wanted to close the loop on my earlier emails about ${company}. I appreciate that your team may have other priorities right now.`;
+ const ask=stage===1?'Would you be open to a brief discovery call to discuss your priorities and see whether there is a fit?':'If this is relevant, I would be happy to arrange a short discovery call. Otherwise, I will leave it here and thank you for your time.';
+ return [`Hi ${person},`,intro,context,ask,`Best regards,\n${name}\n${company}`].filter(Boolean).join('\n\n');
 }
+function load(){try{return JSON.parse(localStorage.getItem(KEY))||fresh();}catch{return fresh();}}
+function save(s){localStorage.setItem(KEY,JSON.stringify(s));const registry=accounts();if(registry[s.user.email]){registry[s.user.email].state=s;localStorage.setItem(ACCOUNTS,JSON.stringify(registry));}}
+export async function handleMockApi(path,options={}){
+ const [raw,q='']=path.split('?'), p=raw.replace(/\/$/,'');const query=new URLSearchParams(q), method=(options.method||'GET').toUpperCase(), b=typeof options.body==='string'?JSON.parse(options.body):options.body||{}, s=load();
+ for(const seq of s.sequences){const current=s.records.find(r=>r.id===seq.outreach_id);if(current)seq.outreach=current;const prospect=s.workspace.prospects.find(p=>p.id===seq.outreach.prospect_id);if(prospect&&(prospect.meetingBooked||prospect.meetingBookedAt||/meeting booked|unsubscribed|hard bounce|not interested/i.test(prospect.status||""))){if(["waiting","due","new","paused"].includes(seq.status))seq.status="cancelled";}else if((seq.outreach.replyIntent||seq.outreach.outreach_replies?.length||/^(positive|negative|neutral)$/i.test(prospect?.intent||""))&&["waiting","due","new","paused"].includes(seq.status))seq.status="replied";}
 
-function saveStore(data) {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
-  } catch (err) {
-    console.warn("Failed to save demo store to localStorage:", err);
-  }
-}
-
-export function handleMockApi(path, options = {}) {
-  const method = (options.method || "GET").toUpperCase();
-  const body = options.body ? (typeof options.body === "string" ? JSON.parse(options.body) : options.body) : {};
-  const cleanPath = path.split("?")[0];
-  const store = getStore();
-
-  // 1. Auth check: /auth/me
-  if (cleanPath === "/auth/me") {
-    const session = localStorage.getItem(SESSION_KEY);
-    if (!session && !store.user) {
-      const err = new Error("Sign in required");
-      err.status = 401;
-      return Promise.reject(err);
-    }
-    const currentUser = session ? JSON.parse(session) : store.user;
-    return Promise.resolve({ user: currentUser });
-  }
-
-  // 2. Auth register: /auth/register
-  if (cleanPath === "/auth/register" && method === "POST") {
-    const newUser = {
-      id: "user-" + Date.now(),
-      name: body.name || "Founder",
-      email: body.email || "founder@example.com",
-    };
-    store.user = newUser;
-    store.workspace.account = { name: newUser.name, email: newUser.email };
-    store.workspace.accountCreated = true;
-    store.workspace.setupComplete = false;
-    saveStore(store);
-    localStorage.setItem(SESSION_KEY, JSON.stringify(newUser));
-    return Promise.resolve({ user: newUser });
-  }
-
-  // 3. Auth login: /auth/login
-  if (cleanPath === "/auth/login" && method === "POST") {
-    const user = {
-      id: store.user?.id || "demo-founder-1",
-      name: store.user?.name || (body.email ? body.email.split("@")[0] : "Founder"),
-      email: body.email || store.user?.email || "founder@example.com",
-    };
-    store.user = user;
-    saveStore(store);
-    localStorage.setItem(SESSION_KEY, JSON.stringify(user));
-    return Promise.resolve({ user });
-  }
-
-  // 4. Auth logout: /auth/logout
-  if (cleanPath === "/auth/logout") {
-    localStorage.removeItem(SESSION_KEY);
-    return Promise.resolve({ ok: true });
-  }
-
-  if (cleanPath === "/prospects" && method === "GET") {
-    return Promise.resolve({ data: [], total: 0, page: 1, limit: 100 });
-  }
-
-  if (cleanPath === "/outreach" && method === "GET") return { outreach: [], total: 0 };
-  if (cleanPath === "/integrations/status") return { email: { mode: "GMAIL_API", configured: false, connected: false }, hunter: { configured: false }, connections: [] };
-  if (/^\/(mail\/auth|outreach\/messages)(\/|$)/.test(cleanPath)) throw new Error("Live Gmail requires the BlueCode backend.");
-
-  // 5. Get workspace: /workspace
-  if (cleanPath === "/workspace" && method === "GET") {
-    const { prospects, ...workspace } = store.workspace;
-    if (new URLSearchParams(path.split("?")[1]).get("includeProspects") === "true") workspace.prospects = [];
-    return Promise.resolve({ data: workspace });
-  }
-
-  // 6. Update workspace: /workspace
-  if (cleanPath === "/workspace" && method === "PUT") {
-    if (body.data) {
-      store.workspace = { ...store.workspace, ...body.data };
-      saveStore(store);
-    }
-    return Promise.resolve({ ok: true });
-  }
-
-  // 7. Subscription: /subscription
-  if (cleanPath === "/subscription") {
-    return Promise.resolve(store.subscription);
-  }
-
-  // 8. Health check: /health
-  if (cleanPath === "/health") {
-    return Promise.resolve({ ok: true, demo: true });
-  }
-
-  // Default fallback for any other requests in demo mode
-  return Promise.resolve({ ok: true });
+ // Upgrade older saved previews once, without reopening cancelled or replied sequences.
+ if(!s.followupPreviewV3){
+   for(const stage of [1,2]){
+   for(let i=0;i<8;i++){
+     const id=`preview-reminder-v3-${stage}-${i}`;
+     const companies=[['Cedarstone Digital','Harborleaf Systems','Oakline Analytics','Silvercrest Labs','Juniper Works','Bluefern Technologies','Everwell Solutions','Pinebridge Software'],['Maplecrest Systems','Riverstone Digital','Clearbrook Analytics','Sunfield Labs','Asterworks','Westhaven Technologies','Elmcrest Solutions','Meadowbridge Software']];
+     const company=companies[stage-1][i];
+     const prospect={...prospects[stage+1],id,company,person:['Anika Rao','Rohan Mehta','Maya Iyer','Karan Shah','Neha Kapoor','Dev Patel','Sara Das','Arjun Nair'][i],email:`contact@${id}.example`,website:`${id}.example`,status:'Follow-up due',intent:'No reply recorded',meetingBooked:false,meetingBookedAt:null};
+     const r={...draft(prospect,2),id:`preview-mail-v3-${stage}-${i}`,prospect_id:id,subject:`Introduction from ${s.workspace.startup.companyName||'our company'}`,replyIntent:'',outreach_replies:[],sent_at:at(-7)};
+     r.body=r.body.replaceAll('[Founder name]',s.workspace.account.name||s.user.name);
+     if(!s.records.some(x=>x.id===r.id)){s.records.push(r);s.workspace.prospects.push(prospect);const name=s.workspace.account.name||s.user.name;const companyName=s.workspace.startup.companyName||'our company';s.sequences.push({id:`preview-follow-v3-${stage}-${i}`,outreach_id:r.id,outreach:r,original:{recipient:prospect.email,subject:r.subject},original_sent_at:r.sent_at,next_at:nextBusinessDay(stage===1?r.sent_at:at(-4),stage===1?3:5),first_body:`Hi ${prospect.person},\n\nFollowing up on my earlier introduction to ${companyName}. Would a short discovery call be useful?\n\nBest,\n${name}`,second_body:`Hi ${prospect.person},\n\nJust checking once more whether ${companyName} could be relevant to your team. If now is not the right time, I understand.\n\nBest,\n${name}`,first_sent_at:stage===2?at(-4):null,second_sent_at:null,stage,status:'waiting',approved:true});}
+   }
+   }
+   s.followupPreviewV3=true;save(s);
+ }
+ const done=(value)=>{save(s);return value;}; const fail=(message)=>{throw Error(message);};
+ if(p==='/auth/me'){const session=localStorage.getItem(SESSION);if(!session){const e=Error('Sign in required');e.status=401;throw e;}return {user:s.user};}
+ if(p==='/auth/login'||p==='/auth/register') {
+ const email=String(b.email||'').trim().toLowerCase();if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||String(b.password||'').length<8)return fail('Enter a valid email and a demo password of at least 8 characters.');
+ const registry=accounts(), hash=await verifier(email,b.password), existing=registry[email];
+ if(p.endsWith('register')&&existing)return fail('Demo account already exists. Sign in instead.');
+ if(p.endsWith('login')&&email!=='founder@example.com'&&(!existing||existing.hash!==hash))return fail('Demo account not found or password incorrect. Create an account first.');
+ if(p.endsWith('login')&&existing&&existing.hash!==hash)return fail('Incorrect demo password.');
+ if(p.endsWith('register')||!existing){const name=p.endsWith('register')?String(b.name||'Founder').trim():'Alex Demo';const next=fresh();next.user={id:'demo-'+crypto.randomUUID(),name,email};next.workspace.account={name,email};if(p.endsWith('register')){next.workspace.selectedPlan="Trial";next.workspace.notificationPreferences={campaignCompletion:true,subscriptionReminders:true};next.workspace.setupComplete=false;next.workspace.icp=null;next.workspace.icpApproved=false;next.workspace.bookingUrl='';next.workspace.startup={...next.workspace.startup,companyName:'',website:'',product:'',problemSolved:'',documents:[],trialCompleted:false,completedBillingMonths:0};}registry[email]={hash,state:next};localStorage.setItem(ACCOUNTS,JSON.stringify(registry));}
+ const next=registry[email].state;localStorage.setItem(SESSION,JSON.stringify(next.user));save(personalize(next));return {user:next.user};}
+ if(p==='/auth/logout'){localStorage.removeItem(SESSION);return {ok:true};}
+ if(p==='/workspace'&&method==='GET'){const {prospects,...data}=s.workspace; if(s.subscription?.status==='trialing')data.selectedPlan="Trial";return {data:{...data,notificationPreferences:{campaignCompletion:true,subscriptionReminders:true,...data.notificationPreferences},outreach:s.records.map(r=>({...r,prospectId:r.prospect_id}))}};}
+ if(p==='/workspace'&&method==='PUT'){const {prospects,outreach,...rest}=b.data||{};s.workspace={...s.workspace,...rest,account:{...s.workspace.account,...rest.account},startup:{...s.workspace.startup,...rest.startup},notificationPreferences:{...s.workspace.notificationPreferences,...rest.notificationPreferences}};if(Array.isArray(prospects)){const map=new Map(s.workspace.prospects.map(p=>[p.id,p]));prospects.forEach(p=>map.set(p.id,p));s.workspace.prospects=[...map.values()];}return done({ok:true});}
+ if(p==='/prospects'&&method==='GET'){const limit=Number(query.get('limit'))||100,page=Number(query.get('page'))||1;const rows=[...s.workspace.prospects];if(query.get('sort')==='company')rows.sort((a,b)=>a.company.localeCompare(b.company));return {data:rows.slice((page-1)*limit,page*limit),total:rows.length,page,limit};}
+ if(p==='/integrations/status')return {email:{mode:'GMAIL_API',configured:false,connected:false},hunter:{configured:true,locked:false,paid:false,maxCandidates:20,demo:true},connections:[]};
+ if(p==='/discover'&&method==='POST'){let rows=[...prospects];const domain=String(b.domain||'').toLowerCase().replace(/^https?:\/\//,'').replace(/\/$/,'');if(domain)rows=rows.filter(x=>x.website===domain);const term=String(b.filters?.query||'').toLowerCase();if(term)rows=rows.filter(x=>[x.company,x.industry,x.location].some(v=>String(v).toLowerCase().includes(term)));const names=b.filters?.organization?.name;if(names?.length)rows=rows.filter(x=>names.some(n=>x.company.toLowerCase().includes(n.toLowerCase())));const offset=Number(b.offset)||0,limit=Math.min(20,Number(b.limit)||3);return {companies:rows.slice(offset,offset+limit),nextOffset:offset+limit<rows.length?offset+limit:null,demo:true};}
+ if(p==='/contacts/find'&&method==='POST'){const domain=String(b.domain||'').toLowerCase().replace(/^https?:\/\//,'').replace(/\/$/,'');const rows=s.workspace.prospects.filter(x=>x.website===domain);return {contacts:rows.map(x=>({name:x.person,position:x.role,email:x.email})),reason:rows.length?'Fictional sample contact found.':'No sample match. Try northstarlabs.example.'};}
+ const plan=Object.values(SUBSCRIPTION_PLANS).find(x=>x.code===String(s.workspace.selectedPlan).toLowerCase())||SUBSCRIPTION_PLANS.Growth;
+ const samples=()=>s.records.filter(r=>r.id.startsWith("demo-mail-") && Number(r.id.slice(10)) < plan.requiredApprovals);
+ const ready=()=>samples().length===plan.requiredApprovals && samples().every(r=>r.approvalStatus==="approved");
+ const queue=()=>{if(!ready()){s.campaignLaunched=false;for(const r of s.records)if(r.status==="queued")r.status="approved";}else if(!s.campaignPaused){s.campaignLaunched=true;for(const r of s.records)if(r.status==="approved")r.status="queued";}};
+ if(p==='/outreach/campaign-status'&&method==='PATCH'){if(!['pause','resume'].includes(b.action))return fail('Invalid action');s.campaignPaused=b.action==='pause';if(s.campaignPaused){for(const r of s.records)if(r.status==='queued')r.status='approved';}else queue();return done({ok:true});}
+ queue();
+ if(p==='/outreach/approval-status')return {approvalsAvailable:true,requiredApprovals:plan.requiredApprovals,approvedDrafts:samples().filter(r=>r.approvalStatus==='approved').length,initialEmailsSent:s.records.filter(r=>r.status==='sent').length,initialEmailLimit:plan.initialEmails,campaignStatus:ready()?(s.campaignPaused?'paused':'preview_queued'):'awaiting_approval',automationEnabled:false,nextBatchAt:s.records.some(r=>r.status==='queued')?at(1):null};
+ if(p==='/outreach/sample-drafts')return {drafts:samples()};
+ if(p==='/outreach/batches'){const count=s.records.filter(r=>r.status==='queued').length;const daily=plan.initialEmails/20;return {batches:Array.from({length:Math.ceil(count/daily)},(_,i)=>({id:'preview-batch-'+i,emailCount:Math.min(daily,count-i*daily),scheduledAt:at(i+1),status:'Queued · simulation only'}))};}
+ if(p==='/outreach'&&method==='GET'){const offset=Number(query.get('offset'))||0,limit=Number(query.get('limit'))||25;const rows=query.get('prospect_id')?s.records.filter(r=>String(r.prospect_id)===query.get('prospect_id')):s.records;return {outreach:rows.slice(offset,offset+limit),total:rows.length};}
+ if(p==='/outreach'&&method==='POST'){const prospect=prospects.find(x=>String(x.id)===String(b.prospect_id));if(!prospect)return fail('Select a demo prospect.');const existing=s.records.find(r=>String(r.prospect_id)===String(prospect.id));if(existing)return {outreach:existing};const r=draft(prospect,Date.now());r.body=r.body.replaceAll('[Founder name]',s.workspace.account.name);s.records.unshift(r);return done({outreach:r});}
+ if(p.endsWith('/demo-booking')&&method==='POST'){const r=s.records.find(x=>x.id===p.split('/')[2]);if(!r||r.replyIntent!=='Positive')return fail('Only positive replies are eligible.');if(!s.workspace.bookingUrl)return fail('Configure a booking link first.');if(!r.bookingLinkSent){r.bookingLinkSent=true;r.mail_messages.push({id:'booking-'+r.id,submission:'SENT',created_at:at(),subject:'Schedule a discovery call',body:`Hi ${r.prospects.person},\n\nThank you for your interest. Please choose a convenient time: ${s.workspace.bookingUrl}\n\nBest regards,\n${s.workspace.account.name}`,mail_observations:[]});const prospect=s.workspace.prospects.find(x=>x.id===r.prospect_id);if(prospect){prospect.status='Booking link sent';prospect.bookingLinkSent=true;}}return done({ok:true});}
+ if(p.startsWith('/outreach/messages')||p.startsWith('/mail/')||p.startsWith('/integrations/payments'))return fail('Live actions are disabled in this demo.');
+ if(p.startsWith('/outreach/ai/generate/')){const r=s.records.find(x=>x.id===p.split('/').pop());if(!r)return fail('Draft not found.');r.subject='Demo: introduction to '+r.company;r.body='Hello '+r.prospects.person+',\n\nThis is a simulated introduction from '+s.workspace.startup.companyName+'. Would a short discovery conversation be useful?\n\n'+s.workspace.account.name;r.draft_generated_at=at();r.updated_at=at();return done({outreach:r});}
+ const match=p.match(/^\/outreach\/([^/]+)(\/approve)?$/);if(match){const r=s.records.find(x=>x.id===decodeURIComponent(match[1]));if(!r)return fail('Demo draft not found.');if(method==='GET')return {outreach:{...r,isSample:samples().some(x=>x.id===r.id)}};if(method==='PATCH'||match[2]){if(r.status==='sent')return fail('Sent emails cannot be changed.');if(['draft','rejected'].includes(b.status)){r.status=b.status;r.approvalStatus=b.status==='rejected'?'rejected':'pending';queue();}if(Array.isArray(b.attachments))r.attachments=b.attachments;if(typeof b.subject==='string')r.subject=b.subject;if(typeof b.body==='string')r.body=b.body;if(match[2]||b.status==='approved'){r.approvalStatus='approved';if(r.status!=='sent')r.status='approved';r.approved_at=at();queue();}r.version++;r.updated_at=at();return done({outreach:r});}}
+ if(p==='/follow-ups/automation/status')return {enabled:false,delays:[259200,432000],first:s.sequences.filter(r=>r.stage===1).length,second:s.sequences.filter(r=>r.stage===2&&r.status==='waiting').length,completed:s.sequences.filter(r=>r.status==='completed_no_reply').length,paused:s.sequences.filter(r=>r.status==='paused').length,next:null,mode:'Demo only'};
+ if(p==='/follow-ups'&&method==='GET'){const rows=s.sequences.filter(r=>query.get('stage')!=='2'||r.stage===2);const offset=Number(query.get('offset'))||0;return {followUps:rows.slice(offset,offset+(Number(query.get('limit'))||100)).map(row=>{const editable=['waiting','due','new','paused'].includes(row.status);const seeded=row.id.startsWith('preview-follow-');const first=seeded&&editable&&!row.first_sent_at&&!row.firstEdited?reminderText(s,row,1):row.first_body;const second=seeded&&editable&&!row.second_sent_at&&!row.secondEdited?reminderText(s,row,2):row.second_body;return {...row,first_body:first,second_body:second};}),total:rows.length};}
+ if(p.startsWith('/follow-ups/')&&method==='PATCH'){const r=s.sequences.find(x=>x.id===p.split('/').pop());if(!r)return fail('Demo sequence not found.');if(['replied','cancelled','completed_no_reply'].includes(r.status))return fail('Sequence is closed.');if(typeof b.first_body==='string'){r.first_body=b.first_body;r.firstEdited=true;}if(typeof b.second_body==='string'){r.second_body=b.second_body;r.secondEdited=true;}if(b.action==='approve')r.approved=true;if(b.action==='pause')r.status='paused';if(b.action==='resume')r.status='waiting';if(b.action==='cancel')r.status='cancelled';return done({ok:true});}
+ if(p==='/subscription')return s.subscription;if(p==='/health')return {ok:true,demo:true};return fail('This feature requires the live backend and is disabled in demo mode.');
 }

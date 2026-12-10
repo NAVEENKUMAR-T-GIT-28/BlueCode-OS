@@ -9,7 +9,7 @@ const moduleByPath = {
   '/admin': 'dashboard', '/admin/': 'dashboard', '/admin/startups': 'startups',
   '/admin/activity': 'activity', '/admin/ai-usage': 'ai-usage', '/admin/prospects': 'prospects',
   '/admin/email': 'email', '/admin/subscriptions': 'subscriptions', '/admin/apis': 'apis',
-  '/admin/analytics': 'analytics', '/admin/support': 'support',
+  '/admin/legal': 'legal', '/admin/analytics': 'analytics', '/admin/support': 'support',
 };
 
 export function StandaloneAdminApp() {

@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { api } from "./api";
 import AppLayout from "./components/AppLayout";
 import Login from "./pages/Login";
+import { PublicPage } from "./components/PublicInformation";
 import StartupSetup from "./pages/StartupSetup";
 import ICPBuilder from "./pages/ICPBuilder";
 import ICPReview from "./pages/ICPReview";
@@ -19,7 +20,9 @@ import NextBestAction from "./pages/NextBestAction";
 import Pipeline from "./pages/Pipeline";
 import GmailCallback from "./pages/GmailCallback";
 import SettingsPage from "./pages/SettingsPage";
+import PlansPricing from "./pages/PlansPricing";
 import Reports from "./pages/Reports";
+import { FounderForm, RequestState, live } from "./context/FounderContext";
 import { usePrototype } from "./context/PrototypeContext";
 import { StandaloneAdminApp } from "./admin/StandaloneAdminApp.jsx";
 import AdminLoginPage from "./admin/AdminLoginPage.jsx";
@@ -33,22 +36,29 @@ const onboardingPaths = [
 
 
 function ScrollToTop() {
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
   useEffect(() => {
+    if (pathname === "/outreach" && /(?:[?&])(?:id|prospectId|prospect)=/.test(search)) return;
     window.scrollTo({ top: 0, left: 0, behavior: "auto" });
-  }, [pathname]);
+  }, [pathname, search]);
   return null;
 }
 
 function RequireAuth({ children }) {
   const location = useLocation();
-  const { hydrated, loadError, saveStatus } = usePrototype();
+  const { hydrated, loadError, saveStatus, session } = usePrototype();
   const [status, setStatus] = useState('loading');
   useEffect(() => {
+    if(live) return;
     let alive = true;
     api('/auth/me').then(() => { if (alive) setStatus('authenticated'); }).catch(() => { if (alive) setStatus('unauthenticated'); });
     return () => { alive = false; };
   }, []);
+  if(live) {
+    if(session.error?.status===401) return <Navigate to="/login" replace state={{from:location.pathname}}/>;
+    if(session.loading || session.error) return <RequestState request={session}/>;
+    return children;
+  }
   if (status === 'loading') return <div style={{ padding: 40 }}>Loading your workspace...</div>;
   if (status !== 'authenticated') return <Navigate to="/login" replace state={{ from: location.pathname }} />;
   if (!hydrated) return <div style={{padding:40}}>{loadError || 'Loading workspace…'} <button onClick={()=>window.location.reload()}>Retry</button></div>;
@@ -94,7 +104,7 @@ function FlowGate({ children }) {
     return <Navigate to={requiredPath} replace />;
   }
 
-  return children;
+  return live ? <FounderForm key={location.pathname}>{children}</FounderForm> : children;
 }
 
 export default function App() {
@@ -102,10 +112,16 @@ export default function App() {
     <>
     <ScrollToTop />
     <Routes>
-      <Route path="/admin/login" element={<AdminLoginPage />} />
-      <Route path="/admin/*" element={<StandaloneAdminApp />} />
+      <Route path="/admin/login" element={<Navigate to="/login" replace />} />
+      <Route path="/admin/*" element={<Navigate to="/login" replace />} />
       <Route path="/oauth/gmail/callback" element={<RequireAuth><GmailCallback /></RequireAuth>} />
       <Route path="/login" element={<Login />} />
+      <Route path="/about" element={<PublicPage page="about" />} />
+      <Route path="/contact" element={<PublicPage page="contact" />} />
+      <Route path="/platform-terms" element={<PublicPage page="platform-terms" />} />
+      <Route path="/privacy-policy" element={<PublicPage page="privacy-policy" />} />
+      <Route path="/email-outreach-authorisation" element={<PublicPage page="email-outreach-authorisation" />} />
+      <Route path="/subscription-policy" element={<PublicPage page="subscription-policy" />} />
 
       <Route
         path="/startup-setup"
@@ -125,6 +141,7 @@ export default function App() {
       />
       <Route element={<RequireAuth><FlowGate><AppLayout /></FlowGate></RequireAuth>}>
         <Route path="/dashboard" element={<Dashboard />} />
+        <Route path="/plans-pricing" element={<PlansPricing />} />
         <Route path="/prospects" element={<Prospects />} />
         <Route path="/prospects/:id" element={<ProspectIntelligence />} />
         <Route path="/leads" element={<Leads />} />

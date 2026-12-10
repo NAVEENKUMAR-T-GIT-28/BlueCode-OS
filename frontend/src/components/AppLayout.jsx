@@ -16,6 +16,7 @@ import {
   Menu,
   Search,
   Settings,
+  CreditCard,
   Target,
   Users,
   X,
@@ -30,6 +31,7 @@ const navItems = [
     label: "Dashboard",
     icon: LayoutDashboard,
   },
+  { to: "/plans-pricing", label: "Plans and Pricing", icon: CreditCard },
   {
     to: "/startup-setup",
     label: "ICP Builder",
@@ -82,8 +84,8 @@ const navItems = [
   },
   {
     to: "/settings",
-    label: "Settings",
-    sub: "Company, users, billing",
+    label: "Account settings",
+    sub: "Profile & preferences",
     icon: Settings,
   },
 ];
@@ -204,7 +206,7 @@ export default function AppLayout() {
           <div className="topbar-right">
             <span className="prototype-label">
               <span />
-              Development mode
+              Interactive demo
             </span>
 
             <button
@@ -240,14 +242,14 @@ export default function AppLayout() {
 
         {/* Main page content */}
         <div className="content-area">
-          <DemoNotice />
+          <DemoNotice>{import.meta.env.VITE_USE_MOCK === "true" ? "Demo mode - fictional sample data only. No live search, email delivery or payments." : undefined}</DemoNotice>
 
           <Outlet />
 
           <footer className="app-footer">
             <span>BlueCode-OS</span>
             <span>
-              Founder-guided sales intelligence · Development mode
+              Founder-guided sales intelligence · Interactive demo
             </span>
           </footer>
         </div>

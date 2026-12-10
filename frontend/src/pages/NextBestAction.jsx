@@ -1,3 +1,4 @@
+import {live,useFounderRead,RequestState} from "../context/FounderContext";
 
 import {
   ArrowRight,
@@ -15,7 +16,8 @@ import {
   XCircle,
 } from "lucide-react";
 import { Link } from "react-router-dom";
-import { useState } from "react";
+import { useState, useEffect } from "react";
+import { api } from "../api";
 import { usePrototype } from "../context/PrototypeContext";
 import { PageHeader, Pill } from "../components/UI";
 
@@ -32,7 +34,11 @@ const getPriority = (score) => {
 export default function NextBestAction() {
   const { prospects = [], bookingUrl } = usePrototype();
 
-  const [draftStatus, setDraftStatus] = useState("Pending Approval");
+  const [approval,setApproval]=useState(null);
+  useEffect(()=>{if(live)return;let active=true;api("/outreach/approval-status").then(v=>{if(active)setApproval(v)}).catch(()=>{});return()=>{active=false}},[]);
+  const request=useFounderRead("/next-best-action");
+  if(request.loading||request.error)return <RequestState request={request}/>;
+  const pending=approval?.approvalsAvailable===true?Math.max(0,approval.requiredApprovals-approval.approvedDrafts):null;
 
   // Exclude low-fit prospects from the eligible targeting count.
   const eligibleProspects = prospects
@@ -43,7 +49,7 @@ export default function NextBestAction() {
     (prospect) => getScore(prospect) >= 70
   );
 
-  const featuredProspect = eligibleProspects[0];
+  const featuredProspect = request.data?.featured ?? eligibleProspects[0];
 
   const companyName = featuredProspect
     ? featuredProspect.company || featuredProspect.name || "your selected company"
@@ -54,64 +60,23 @@ export default function NextBestAction() {
 
   const companyId = featuredProspect?.id || "p1";
 
+  const positive = live ? (request.data?.positiveProspectId?[{id:request.data.positiveProspectId}]:[]) : prospects.filter(p=>p.intent === "Positive" && !p.bookingLinkSent);
   const picks = [
-    {
-      icon: Search,
-      title: "Research before reaching out",
-      detail:
-        "For accounts with missing timing evidence, verify the company context before referencing a buying signal.",
-      to: featuredProspect ? `/prospects/${companyId}` : "/prospects",
-      label: "Review research",
-    },
-    {
-      icon: Mail,
-      title: "Review a founder-approved email draft",
-      detail:
-        "Check personalization and ensure every claim is grounded in the visible record.",
-      to: "/outreach",
-      label: "Review drafts",
-    },
-    {
-      icon: CalendarDays,
-      title: "Offer a meeting when the prospect is interested",
-      detail: bookingUrl
-        ? `Your demo booking link is configured: ${bookingUrl}`
-        : "Add your own booking URL in Settings before using it in a meeting invitation.",
-      to: "/settings",
-      label: bookingUrl ? "Review booking settings" : "Add booking link",
-    },
-    {
-      icon: Users,
-      title: "Confirm the decision-maker",
-      detail:
-        "Validate the person's role and business contact details before sending.",
-      to: "/decision-makers",
-      label: "Review contacts",
-    },
-    {
-      icon: CircleStop,
-      title: "Stop when the fit or consent is not right",
-      detail:
-        "Respect opt-outs and do not continue outreach when a prospect is not a fit.",
-      to: "/follow-ups",
-      label: "Review queue",
-    },
+    {icon:Search,title:"Review high-priority prospects",detail:"Check company fit and evidence before targeting.",to:"/prospects",label:"View prospects"},
+    {icon:Target,title:"Review qualified leads",detail:"Prioritize accounts aligned with your ICP.",to:"/leads",label:"View leads"},
+    {icon:Users,title:"Confirm decision makers",detail:"Validate business contacts before outreach.",to:"/decision-makers",label:"Review contacts"},
+    {icon:Mail,title:"Review campaign approvals",detail:live?"Campaign approval is unavailable.":pending===null?"Check campaign status.":`${pending} required approvals remaining.`,to:"/outreach",label:"Review emails"},
+    {icon:CalendarDays,title:"Review interested prospects",detail:"Check positive replies and booking status.",to:positive[0]?"/outreach?prospect="+encodeURIComponent(positive[0].id)+"&review=1":"/pipeline",label:"Review interest"},
+    {icon:Clock,title:"Monitor follow-ups",detail:"Review reminders and stopped sequences.",to:"/follow-ups",label:"View follow-ups"},
+    {icon:CheckCircle2,title:"Prepare for booked meetings",detail:"Review confirmed meetings and prospect context.",to:"/pipeline?filter=booked",label:"View pipeline"},
   ];
-
-  const handleApproval = () => {
-    setDraftStatus("Approved in prototype");
-  };
-
-  const handleRejection = () => {
-    setDraftStatus("Rejected in prototype");
-  };
 
   return (
     <div className="next-best-action-page">
       <PageHeader
         eyebrow="RECOMMENDED NEXT STEP"
         title="Next Best Action"
-        description="Your AI sales copilot recommends what to do next, prepares outreach drafts, and keeps you in control of every email."
+        description="Review priority accounts, follow-ups and outreach based on your workspace records."
       />
 
       {/* Daily recommendation */}
@@ -137,7 +102,7 @@ export default function NextBestAction() {
               <Target size={20} />
             </div>
             <div>
-              <strong>{eligibleProspects.length}</strong>
+              <strong>{request.data?.eligible??eligibleProspects.length}</strong>
               <span>Companies eligible for targeting</span>
             </div>
           </div>
@@ -147,7 +112,7 @@ export default function NextBestAction() {
               <CheckCircle2 size={20} />
             </div>
             <div>
-              <strong>{priorityProspects.length}</strong>
+              <strong>{request.data?.priority??priorityProspects.length}</strong>
               <span>High-priority prospects</span>
             </div>
           </div>
@@ -157,8 +122,8 @@ export default function NextBestAction() {
               <Clock size={20} />
             </div>
             <div>
-              <strong>{draftStatus === "Pending Approval" ? "1" : "0"}</strong>
-              <span>Sample draft awaiting review</span>
+              <strong>{pending ?? "—"}</strong>
+              <span>Sample approvals remaining</span>
             </div>
           </div>
         </div>
@@ -168,7 +133,7 @@ export default function NextBestAction() {
             <Pill tone="blue">Today's recommendation</Pill>
 
             <h3>
-              {eligibleProspects.length} companies can be targeted today
+              {request.data?.eligible??eligibleProspects.length} companies can be targeted today
             </h3>
 
             <p>
@@ -184,125 +149,7 @@ export default function NextBestAction() {
         </div>
       </section>
 
-      {/* Outreach approval */}
-      <section className="panel nba-approval-panel">
-        <div className="nba-approval-heading">
-          <div className="nba-feature-icon">
-            <Mail size={23} />
-          </div>
-
-          <div className="nba-approval-heading-copy">
-            <div className="eyebrow">FOUNDER APPROVAL REQUIRED</div>
-            <h2>Review your suggested outreach</h2>
-            <p>
-              Review the example email below. Approve or reject the draft
-              before proceeding to the outreach workflow.
-            </p>
-          </div>
-
-          <Pill
-            tone={
-              draftStatus === "Pending Approval"
-                ? "blue"
-                : draftStatus === "Approved in prototype"
-                  ? "green"
-                  : undefined
-            }
-          >
-            {draftStatus}
-          </Pill>
-        </div>
-
-        <div className="nba-email-preview">
-          <div className="nba-email-meta">
-            <span>Company</span>
-            <strong>{companyName}</strong>
-          </div>
-
-          <div className="nba-email-meta">
-            <span>Industry</span>
-            <strong>{companyIndustry}</strong>
-          </div>
-
-          <div className="nba-email-meta">
-            <span>Subject</span>
-            <strong>
-              Exploring how we could support {companyName}
-            </strong>
-          </div>
-
-          <div className="nba-email-body">
-            <span className="eyebrow">SUGGESTED EMAIL DRAFT</span>
-
-            <p>Hello,</p>
-
-            <p>
-              I’m reaching out because our solution may be relevant to
-              {` ${companyName}`} and your team's goals in {companyIndustry}.
-              I would love to learn more about your current challenges and
-              explore whether we could help.
-            </p>
-
-            <p>
-              Would you be open to a brief conversation?
-            </p>
-
-            <p>Best regards,</p>
-            <p>[Your name and company]</p>
-          </div>
-
-          <div className="nba-approval-notice">
-            <ShieldCheck size={21} />
-            <div>
-              <strong>Please approve to do the outreach</strong>
-              <p>
-                Review the message and verify company details before
-                proceeding. Approval in this prototype does not send an email.
-              </p>
-            </div>
-          </div>
-
-          <div className="nba-approval-actions">
-            <Link className="button button-secondary" to="/outreach">
-              <Mail size={16} />
-              Review outreach
-            </Link>
-
-            <div className="nba-approval-buttons">
-              <button
-                type="button"
-                className="button button-secondary"
-                onClick={handleRejection}
-                disabled={draftStatus === "Rejected in prototype"}
-              >
-                <XCircle size={16} />
-                Reject
-              </button>
-
-              <button
-                type="button"
-                className="button button-primary"
-                onClick={handleApproval}
-                disabled={draftStatus === "Approved in prototype"}
-              >
-                <CheckCircle2 size={16} />
-                Approve draft
-              </button>
-            </div>
-          </div>
-
-          {draftStatus !== "Pending Approval" && (
-            <p className="nba-prototype-status" role="status">
-              {draftStatus === "Approved in prototype"
-                ? "Draft marked as approved locally. No email has been sent."
-                : "Draft marked as rejected locally. No email has been sent."}
-              {" "}
-              Refreshing the page resets this prototype status.
-            </p>
-          )}
-        </div>
-      </section>
-
+      <section className="panel nba-approval-panel"><div className="nba-approval-heading"><div className="nba-feature-icon"><Mail size={23}/></div><div className="nba-approval-heading-copy"><div className="eyebrow">CAMPAIGN APPROVAL</div><h2>{pending===null?"Review campaign status":pending===0?"Required approvals complete":`${pending} sample approvals remaining`}</h2><p>Review emails centrally in Outreach. {live ? "Founder campaign scheduling is unavailable." : "Eligible campaigns are scheduled automatically after the required approvals."}</p></div><Link className="button button-primary" to="/outreach">Review outreach <ArrowRight size={16}/></Link></div></section>
       {/* Existing action playbook */}
       <div className="section-title-row">
         <div>
@@ -337,7 +184,7 @@ export default function NextBestAction() {
       <div className="caution-note large-caution">
         <Sparkles size={17} />
         <span>
-          This page currently uses prototype data and a sample email template.
+          This page currently uses prototype data.
           Live recommendations, AI-generated personalized drafts, persistent
           approvals, and email sending require backend and service integration.
         </span>

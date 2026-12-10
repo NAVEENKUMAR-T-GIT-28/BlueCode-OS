@@ -1,3 +1,4 @@
+import {useFounderRead,RequestState,live} from "../context/FounderContext";
 
 import { useMemo, useState, useRef } from "react";
 import {
@@ -14,6 +15,7 @@ import {
 import founderLogo from "../assets/founder-logo.png";
 import { usePrototype } from "../context/PrototypeContext";
 import { PageHeader, Pill } from "../components/UI";
+
 import { SUBSCRIPTION_PLANS } from "../data/plans";
 
 const contactedStages = [
@@ -36,13 +38,18 @@ export default function Reports() {
     icp,
     prospects = [],
     outreach = [],
-    selectedPlan,
+    selectedPlan:mockPlan,
   } = usePrototype();
 
   const [reportType, setReportType] = useState("pilot");
   const [period, setPeriod] = useState("30");
+  const request=useFounderRead("/reports?type="+reportType+"&period="+period);
+  const selectedPlan=request.data?.selectedPlan??mockPlan;
   const [isExporting, setIsExporting] = useState(false);
   const reportRef = useRef(null);
+  const exportLock = useRef(false);
+  const [exportError, setExportError] = useState("");
+  const demo = import.meta.env.VITE_USE_MOCK === "true";
 
   /*
    * PROTOTYPE ELIGIBILITY
@@ -50,20 +57,20 @@ export default function Reports() {
    * These flags must eventually come from the backend.
    * Do not use frontend flags as the final billing security check.
    */
-  const pilotReportReady = startup?.trialCompleted === true;
+  const pilotReportReady = live ? request.data?.eligibility.pilotReportReady : demo || startup?.trialCompleted === true;
 
   const completedBillingMonths = Number(
     startup?.completedBillingMonths || 0
   );
 
-  const monthlyReportReady = completedBillingMonths > 0;
+  const monthlyReportReady = live ? request.data?.eligibility.monthlyReportReady : demo || completedBillingMonths > 0;
 
   const reportReady =
     reportType === "pilot"
       ? pilotReportReady
       : monthlyReportReady;
 
-  const stats = useMemo(() => {
+  const mockStats = useMemo(() => {
     const contacted = prospects.filter((p) =>
       contactedStages.includes(
         String(p.status || "").toLowerCase()
@@ -130,19 +137,20 @@ export default function Reports() {
     };
   }, [prospects, outreach]);
 
-  const quota = SUBSCRIPTION_PLANS[selectedPlan] || SUBSCRIPTION_PLANS.Starter;
+  const stats=request.data?.summary??mockStats;
+  const quota = live ? request.data?.quota : (reportType === "pilot" ? SUBSCRIPTION_PLANS.Trial : (SUBSCRIPTION_PLANS[selectedPlan] || SUBSCRIPTION_PLANS.Starter));
 
   const typeTitle =
     reportType === "pilot"
       ? "15-Day Founder Pilot Report"
       : "Monthly Client Report";
 
-  const reportPeriod =
+  const reportPeriod = live && request.data?.period.from ? new Date(request.data.period.from).toLocaleDateString()+" – "+new Date(request.data.period.to).toLocaleDateString() :
     reportType === "pilot"
       ? "Pilot period · First 15 days"
       : `Monthly reporting period · ${period} days`;
 
-  const availabilityMessage =
+  const availabilityMessage = live && reportType==="monthly" ? request.data?.eligibility.monthlyReason :
     reportType === "pilot"
       ? pilotReportReady
         ? "15-day pilot report is available."
@@ -151,73 +159,103 @@ export default function Reports() {
         ? "Monthly report is available."
         : "Available after your first paid billing month.";
 
+// html2canvas 1.4 cannot parse modern CSS colors. Normalize only its cloned document.
+function normalizeCaptureColors(doc) {
+  const ctx = doc.createElement("canvas").getContext("2d", { willReadFrequently: true });
+  if (!ctx) throw new Error("Canvas color conversion unavailable");
+  ctx.canvas.width = ctx.canvas.height = 1;
+  const cache = new Map();
+  const modern = /(?:oklch|oklab|lch|lab|color|color-mix)\(/gi;
+  function convert(value) {
+    let result = "", cursor = 0;
+    const matcher = new RegExp(modern.source, "gi");
+    let match;
+    while ((match = matcher.exec(value))) {
+      let end = matcher.lastIndex, depth = 1;
+      while (end < value.length && depth) {
+        const c = value[end++];
+        if (c === "(") depth++;
+        if (c === ")") depth--;
+      }
+      if (depth) break;
+      const token = value.slice(match.index, end);
+      if (!cache.has(token)) {
+        ctx.clearRect(0, 0, 1, 1);
+        ctx.fillStyle = "#000";
+        ctx.fillStyle = token;
+        ctx.fillRect(0, 0, 1, 1);
+        const [r,g,b,a] = ctx.getImageData(0,0,1,1).data;
+        cache.set(token, `rgba(${r}, ${g}, ${b}, ${a / 255})`);
+      }
+      result += value.slice(cursor, match.index) + cache.get(token);
+      cursor = end;
+      matcher.lastIndex = end;
+    }
+    return result + value.slice(cursor);
+  }
+  const win = doc.defaultView;
+  const pseudoRules = [];
+  const elements = [doc.documentElement, ...doc.querySelectorAll("body, body *")];
+  for (const [index, el] of elements.entries()) {
+    if (!el.style) continue;
+    for (const pseudo of [null, "::before", "::after"]) {
+      const style = win.getComputedStyle(el, pseudo);
+      if (pseudo && (style.content === "none" || style.content === "normal")) continue;
+      const changes = [];
+      for (const prop of style) {
+        if (prop.startsWith("--")) continue;
+        const value = style.getPropertyValue(prop);
+        if (/(?:oklch|oklab|lch|lab|color|color-mix)\(/i.test(value)) changes.push([prop, convert(value)]);
+      }
+      if (!pseudo) for (const [prop, value] of changes) el.style.setProperty(prop, value, "important");
+      else if (changes.length) {
+        el.setAttribute("data-pdf-color-id", String(index));
+        pseudoRules.push(`[data-pdf-color-id="${index}"]${pseudo}{${changes.map(([p,v])=>`${p}:${v} !important`).join(";")}}`);
+      }
+    }
+  }
+  const sheet = doc.createElement("style");
+  sheet.textContent = pseudoRules.join("\n");
+  doc.head.appendChild(sheet);
+}
+
   const exportReport = async () => {
-    if (!reportReady || isExporting || !reportRef.current) return;
+    if (!reportReady || exportLock.current || !reportRef.current) return;
+    exportLock.current = true;
     setIsExporting(true);
+    setExportError("");
     let exportContainer;
     try {
-      // Export a separate A4-width copy so the PDF does not depend on the
-      // viewer's laptop resolution, zoom, or the dashboard's sidebar width.
-      const { default: html2pdf } = await import("html2pdf.js");
-      await document.fonts?.ready;
+      const { jsPDF } = await import("jspdf");
+      const pdf = new jsPDF({unit:"mm",format:"a4",orientation:"portrait"});
+      const { default: html2canvas } = await import("html2canvas");
       exportContainer = document.createElement("div");
       exportContainer.className = "report-pdf-export";
       exportContainer.setAttribute("aria-hidden", "true");
       exportContainer.appendChild(reportRef.current.cloneNode(true));
+      // Correct the rasterized PDF header only; leave the live report untouched.
+      const exportLogo = exportContainer.querySelector(".report-brand-logo");
+      if (exportLogo) exportLogo.style.transform = "translateY(7px)";
       document.body.appendChild(exportContainer);
-      const images = [...exportContainer.querySelectorAll("img")];
-      await Promise.all(images.map((img) => img.complete ? Promise.resolve() : new Promise((resolve) => {
-        img.onload = resolve;
-        img.onerror = resolve;
-      })));
-      // Keep the original continuous report appearance, but pack complete
-      // sections onto each A4 page so headings and metric cards never split.
-      // Unlike the previous version, a section does NOT force a new page.
-      const report = exportContainer.firstElementChild;
-      const blocks = [...report.children];
-      const pdfOptions = {
-        margin: 0,
-        image: { type: "jpeg", quality: 0.98 },
-        html2canvas: { scale: 2, useCORS: true, backgroundColor: "#ffffff", scrollX: 0, scrollY: 0, windowWidth: 1100 },
-        jsPDF: { unit: "mm", format: "a4", orientation: "portrait" },
-      };
-      const pdf = await html2pdf().set(pdfOptions).from(blocks[0]).toPdf().get("pdf");
-      // The bootstrap renderer may have made extra pages; start from one blank page.
-      while (pdf.internal.getNumberOfPages() > 1) pdf.deletePage(pdf.internal.getNumberOfPages());
-      pdf.setPage(1);
-      const margin = 8;
-      const usableWidth = 210 - 2 * margin;
-      const bottom = 297 - margin;
-      const reportWidth = report.getBoundingClientRect().width;
-      const mmPerCssPixel = usableWidth / reportWidth;
-      let cursorY = margin;
-      pdf.setFillColor(255, 255, 255);
-      pdf.rect(0, 0, 210, 297, "F");
+      await Promise.race([document.fonts?.ready || Promise.resolve(), new Promise(r=>setTimeout(r,2000))]);
+      const blocks = [...exportContainer.firstElementChild.children];
+      let y=8;
       for (const block of blocks) {
-        const canvas = await html2pdf().set(pdfOptions).from(block).toCanvas().get("canvas");
-        if (!canvas.width || !canvas.height) continue;
-        // All sections use the same width/scale, as in the on-screen report.
-        let width = usableWidth;
-        let height = (canvas.height / canvas.width) * width;
-        if (cursorY + height > bottom && cursorY > margin) {
-          pdf.addPage();
-          cursorY = margin;
-        }
-        // Safety for an unusually long section; normal sections are never shrunk.
-        if (height > bottom - margin) {
-          const factor = (bottom - margin) / height;
-          width *= factor;
-          height *= factor;
-        }
-        pdf.addImage(canvas.toDataURL("image/jpeg", 0.98), "JPEG", margin, cursorY, width, height);
-        cursorY += height;
+        const canvas=await html2canvas(block,{scale:2,useCORS:true,backgroundColor:"#ffffff",windowWidth:1100,logging:false,removeContainer:true,imageTimeout:5000,onclone:normalizeCaptureColors});
+        if(!canvas.width||!canvas.height) throw Error("Empty report section");
+        let w=194,h=canvas.height/canvas.width*w;
+        if(h>281){w*=281/h;h=281;}
+        if(y+h>289 && y>8){pdf.addPage();y=8;}
+        pdf.addImage(canvas.toDataURL("image/jpeg",0.96),"JPEG",8,y,w,h);
+        y+=h;
       }
       pdf.save(`BlueCode-OS-${reportType}-${reportType === "monthly" ? `${period}-days-` : ""}report.pdf`);
     } catch (error) {
       console.error("Report PDF export failed:", error);
-      window.alert("The report could not be downloaded. Please try again.");
+      setExportError("The report could not be downloaded. Please try again.");
     } finally {
       exportContainer?.remove();
+      exportLock.current = false;
       setIsExporting(false);
     }
   };
@@ -246,15 +284,14 @@ export default function Reports() {
         }
       />
 
+      {exportError && <p role="alert" className="file-error">{exportError}</p>}
       <div className="reports-notice no-print">
         <FileBarChart2 size={18} />
 
         <div>
           <strong>Prototype report preview</strong>
           <p>
-            Figures are derived from illustrative demo records, not
-            live client activity. Trial and billing eligibility also
-            use prototype flags until the backend is connected.
+            Figures are derived from illustrative demo records, not live client activity. Both report types are available for review in this demo. Production eligibility will be checked by the backend.
           </p>
         </div>
 
@@ -345,7 +382,7 @@ export default function Reports() {
         </div>
       </div>
 
-      <article className="report-document" ref={reportRef}>
+      <RequestState request={request}/>{(!live || (reportReady && request.data?.summary)) && <article className="report-document" ref={reportRef}>
         <header className="report-document-head">
           <div className="report-brand">
             <img
@@ -353,9 +390,11 @@ export default function Reports() {
               alt="BlueCode-OS logo"
               className="report-brand-logo"
               style={{
-                width: "45px",
+                width: "54px",
                 height: "45px",
                 objectFit: "contain",
+                flexShrink: 0,
+                alignSelf: "center",
               }}
             />
 
@@ -386,7 +425,7 @@ export default function Reports() {
               Plan:{" "}
               <strong>
                 {reportType === "pilot"
-                  ? "Starter trial"
+                  ? "Growth Trial"
                   : selectedPlan || "Not specified"}
               </strong>
             </span>
@@ -704,44 +743,44 @@ export default function Reports() {
               <span>Plan</span>
               <strong>
                 {reportType === "pilot"
-                  ? "Starter trial"
+                  ? "Growth Trial"
                   : selectedPlan || "Not specified"}
               </strong>
             </div>
 
             <div>
               <span>Team members allowed</span>
-              <strong>{quota.users}</strong>
+              <strong>{quota?.users ?? "—"}</strong>
             </div>
 
             <div>
               <span>Prospect research allowance</span>
-              <strong>{quota.prospects.toLocaleString()}</strong>
+              <strong>{quota?.prospects?.toLocaleString() ?? "—"}</strong>
             </div>
 
             <div>
               <span>Qualified lead allowance</span>
-              <strong>{quota.qualifiedLeads.toLocaleString()}</strong>
+              <strong>{quota?.qualifiedLeads?.toLocaleString() ?? "—"}</strong>
             </div>
 
             <div>
               <span>Decision-maker search allowance</span>
-              <strong>{quota.decisionMakers.toLocaleString()}</strong>
+              <strong>{quota?.decisionMakers?.toLocaleString() ?? "—"}</strong>
             </div>
 
             <div>
               <span>Initial email allowance</span>
-              <strong>{quota.initialEmails.toLocaleString()}</strong>
+              <strong>{quota?.initialEmails?.toLocaleString() ?? "—"}</strong>
             </div>
 
             <div>
               <span>First follow-up allowance</span>
-              <strong>{quota.firstFollowUps.toLocaleString()}</strong>
+              <strong>{quota?.firstFollowUps?.toLocaleString() ?? "—"}</strong>
             </div>
 
             <div>
               <span>Second follow-up allowance</span>
-              <strong>{quota.secondFollowUps.toLocaleString()}</strong>
+              <strong>{quota?.secondFollowUps?.toLocaleString() ?? "—"}</strong>
             </div>
           </div>
 
@@ -751,7 +790,7 @@ export default function Reports() {
             actual usage from server-side records.
           </p>
         </section>
-      </article>
+      </article>}
     </div>
   );
 }

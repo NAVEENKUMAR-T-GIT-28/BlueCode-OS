@@ -1,2 +1,0 @@
--- Installation and upgrades: see DATABASE_SCHEMA.md (Applying migrations).
--- Fresh Supabase installations use backend/supabase/migrations/ in numerical order.

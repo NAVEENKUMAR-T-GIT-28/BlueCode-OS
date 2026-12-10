@@ -1,3 +1,5 @@
+import {useFounderList,ListControls} from "../components/FounderList";
+import {live} from "../context/FounderContext";
 
 import { useMemo, useState } from "react";
 import {
@@ -143,11 +145,12 @@ function getFollowUpCount(prospect) {
 }
 
 function isFollowUpDue(prospect) {
+  if(typeof prospect.followUpDue==="boolean")return prospect.followUpDue;
   if (
     isBooked(prospect) ||
     isNotInterested(prospect) ||
     isPositive(prospect) ||
-    isBookingLinkSent(prospect)
+    isBookingLinkSent(prospect) || hasNeutralIntent(prospect)
   ) {
     return false;
   }
@@ -224,6 +227,7 @@ function getNextAction(prospect) {
     };
   }
 
+  if (hasNeutralIntent(prospect)) return {label:"Review reply",type:"reply",to:"/outreach"};
   if (isFollowUpDue(prospect)) {
     return {
       label: `Review follow-up ${getFollowUpCount(prospect) + 1}`,
@@ -285,25 +289,27 @@ function MetricCard({ icon: Icon, label, value, description, tone }) {
 export default function Pipeline() {
   const prototype = usePrototype();
 
-  const prospects = Array.isArray(prototype.prospects)
+  const mockProspects = Array.isArray(prototype.prospects)
     ? prototype.prospects
     : [];
 
   const [search, setSearch] = useState("");
-  const [filter, setFilter] = useState("all");
+  const [filter, setFilter] = useState(() => new URLSearchParams(window.location.search).get("filter") === "booked" ? "booked" : "all");
 
+  const list=useFounderList("/pipeline",{q:search,filter},10);
+  const prospects=live?list.rows:mockProspects;
   const enrichedProspects = useMemo(
     () =>
       prospects.map((prospect, index) => ({
         ...prospect,
         id: prospect.id ?? prospect._id ?? index,
-        pipelineStage: getPipelineStage(prospect),
+        pipelineStage: prospect.stage ?? getPipelineStage(prospect),
         nextAction: getNextAction(prospect),
       })),
     [prospects]
   );
 
-  const metrics = useMemo(
+  const mockMetrics = useMemo(
     () => ({
       positiveReplies: enrichedProspects.filter(
         (prospect) => isPositive(prospect)
@@ -324,18 +330,20 @@ export default function Pipeline() {
     [enrichedProspects]
   );
 
+  const metrics=list.data?.summary??mockMetrics;
   const stageCounts = useMemo(
     () =>
       pipelineStages.map((stage) => ({
         ...stage,
-        count: enrichedProspects.filter(
+        count: metrics.stages?.[stage.label] ?? enrichedProspects.filter(
           (prospect) => prospect.pipelineStage === stage.label
         ).length,
       })),
-    [enrichedProspects]
+    [enrichedProspects,metrics]
   );
 
   const visibleProspects = useMemo(() => {
+    if(live)return enrichedProspects;
     const query = normalize(search);
 
     return enrichedProspects
@@ -386,9 +394,10 @@ export default function Pipeline() {
       });
   }, [enrichedProspects, search, filter]);
 
+  const total=metrics.stages?Object.values(metrics.stages).reduce((a,b)=>a+b,0):enrichedProspects.length;
   return (
     <main className="meeting-page">
-      <header className="meeting-page-header">
+      <ListControls list={list}/><header className="meeting-page-header">
         <div className="meeting-header-copy">
           <div className="meeting-eyebrow">
             <CalendarCheck size={15} />
@@ -422,7 +431,7 @@ export default function Pipeline() {
         </div>
       </header>
 
-      <div className="meeting-demo-notice">
+      {!live && <div className="meeting-demo-notice">
         <Activity size={18} />
 
         <div>
@@ -432,7 +441,7 @@ export default function Pipeline() {
             not live. Metrics reflect the current demo data.
           </span>
         </div>
-      </div>
+      </div>}
 
       <section className="meeting-section">
         <div className="meeting-section-heading">
@@ -511,8 +520,8 @@ export default function Pipeline() {
                   className={`meeting-pipeline-fill stage-${index}`}
                   style={{
                     width: `${
-                      enrichedProspects.length
-                        ? (stage.count / enrichedProspects.length) * 100
+                      total
+                        ? (stage.count / total) * 100
                         : 0
                     }%`,
                   }}
@@ -577,7 +586,7 @@ export default function Pipeline() {
         </div>
 
         <div className="meeting-results-label">
-          Showing {visibleProspects.length} matching prospect
+          Showing {live?list.total:visibleProspects.length} matching prospect
           {visibleProspects.length === 1 ? "" : "s"}
         </div>
 
@@ -656,7 +665,7 @@ export default function Pipeline() {
                       </span>
                     ) : (
                       <Link
-                        to={action.to || "/pipeline"}
+                        to={["/outreach","/follow-ups"].includes(action.to) ? `/outreach?prospectId=${encodeURIComponent(prospect.id)}&review=1` : (action.to || "/pipeline")}
                         className="meeting-row-action"
                       >
                         {action.label}

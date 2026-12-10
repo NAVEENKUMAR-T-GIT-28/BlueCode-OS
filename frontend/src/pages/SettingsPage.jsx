@@ -5,7 +5,6 @@ import {
   Building2,
   CalendarDays,
   CheckCircle2,
-  CreditCard,
   Link2,
   Save,
   ShieldCheck,
@@ -18,10 +17,11 @@ import {
 
 import { usePrototype } from "../context/PrototypeContext";
 import { PageHeader, Pill } from "../components/UI";
-import { SUBSCRIPTION_PLANS } from "../data/plans";
 
-const plans = Object.values(SUBSCRIPTION_PLANS).filter(plan => plan.code !== "trial");
-import MailboxSettings from '../components/MailboxSettings';
+
+
+import {PhoneField,CompanyFields} from "../components/ProfileFields";
+import {validPhone,splitPhone} from "../lib/profileFields";
 
 export default function SettingsPage() {
   const {
@@ -31,19 +31,20 @@ export default function SettingsPage() {
     updateBookingUrl,
     account,
     updateAccount,
-    selectedPlan,
-    selectPlan,
+    notificationPreferences,
+    updateNotificationPreferences,
+    saveForm, saveStatus,
   } = usePrototype();
 
   const [company, setCompany] = useState({ ...startup });
-  const [user, setUser] = useState({ ...account });
+  const [management,setManagement]=useState(null);
+  const [managementResult,setManagementResult]=useState("");
+  const [user, setUser] = useState({ ...account, designation:account.designation||startup.designation||"", mobileNumber:account.mobileNumber||startup.mobileNumber||"", contactEmail:account.contactEmail||startup.contactEmail||account.email||"" });
   const [link, setLink] = useState(bookingUrl);
   const [saved, setSaved] = useState(false);
   const [linkError, setLinkError] = useState("");
-  const [checkoutPlan, setCheckoutPlan] = useState(null);
-  const [paymentMethod, setPaymentMethod] = useState("card");
-  const [checkoutNotice, setCheckoutNotice] = useState("");
-
+  const [preferences, setPreferences] = useState({campaignCompletion:true,subscriptionReminders:true,...notificationPreferences});
+  const demo = import.meta.env.VITE_USE_MOCK === "true";
   const validLink = (value) => {
     try {
       const url = new URL(value);
@@ -53,7 +54,10 @@ export default function SettingsPage() {
     }
   };
 
-  const save = () => {
+  const save = async () => {
+    if (!user.name?.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(user.contactEmail || user.email || "")) { setLinkError("Enter a founder name and valid contact email."); return; }
+    if (company.industry === "Other" && !company.customIndustry?.trim()) {setLinkError("Specify your industry.");return;}
+    if (!validPhone(user.mobileNumber,company.country)) {setLinkError("Enter a valid mobile number.");return;}
     if (!validLink(link)) {
       setLinkError(
         "Enter a complete HTTPS booking URL before saving."
@@ -62,26 +66,27 @@ export default function SettingsPage() {
     }
 
     setLinkError("");
-    updateStartup(company);
+    if((company.portfolioUrl || company.portfolioLinkName) && (!(company.portfolioLinkName ?? (company.portfolioUrl ? "Portfolio" : "")).trim() || !/^https?:\/\/[^\s]+$/i.test(company.portfolioUrl || ""))){setLinkError("Enter a link name and a valid HTTP or HTTPS URL.");return;}
+    if(!demo){
+      try {await saveForm({company,user,bookingUrl:link,preferences});}
+      catch(error){setLinkError(error.message);return;}
+    } else {
+    updateStartup({...company,industry:company.industry === "Other" ? company.customIndustry.trim() : company.industry});
     updateAccount(user);
     updateBookingUrl(link);
+    updateNotificationPreferences(preferences);
+    }
+
     setSaved(true);
     setTimeout(() => setSaved(false), 2200);
   };
 
-  const choosePlan = (plan) => {
-    selectPlan(plan.name);
-    setCheckoutPlan(plan);
-    setCheckoutNotice("");
-    setPaymentMethod("card");
-  };
-
   return (
-    <div>
+    <div className="account-settings-page">
       <PageHeader
         eyebrow="WORKSPACE CONFIGURATION"
-        title="Settings"
-        description="Manage your startup, founder profile, meeting link, integrations and subscription allowances."
+        title="Account settings"
+        description="Manage your personal profile, company information, notifications and integrations."
         action={
           <button
             className="button button-primary"
@@ -93,15 +98,35 @@ export default function SettingsPage() {
         }
       />
 
+      {linkError && <p className="auth-error" role="alert">{linkError}</p>}
       {saved && (
         <div className="save-success">
           <CheckCircle2 size={17} />
-          Settings saved in this browser for the demo.
+          {saveStatus === "Saved" ? "Settings saved." : saveStatus || "Saving settings…"}
         </div>
       )}
 
       <div className="settings-layout">
         <div className="settings-main">
+          {/* Founder Profile */}
+          <section className="panel settings-panel">
+            <div className="settings-section-title">
+              <div className="section-icon">
+                <Users size={19} />
+              </div>
+
+              <div>
+                <h2>Personal profile</h2>
+                <p>
+                  Basic details shown in your workspace.
+                </p>
+              </div>
+            </div>
+
+            <div className="form-grid" style={{marginTop:16}}>{[['name','Founder name','text'],['designation','Designation','text'],['contactEmail','Contact email','email']].map(([key,label,type])=><div className="form-field" key={key}><label>{label}</label><input className="input" type={type} value={user[key]||''} onChange={e=>setUser(v=>({...v,[key]:e.target.value}))}/></div>)}<PhoneField value={user.mobileNumber} country={company.country} onChange={v=>setUser(u=>({...u,mobileNumber:v}))}/></div>
+
+          </section>
+
           {/* Company Profile */}
           <section className="panel settings-panel">
             <div className="settings-section-title">
@@ -110,7 +135,7 @@ export default function SettingsPage() {
               </div>
 
               <div>
-                <h2>Company profile</h2>
+                <h2>Company information</h2>
                 <p>
                   Startup context for prospect research and
                   personalization.
@@ -118,21 +143,8 @@ export default function SettingsPage() {
               </div>
             </div>
 
-            <div className="form-grid">
-              <div className="form-field">
-                <label>Company name</label>
-                <input
-                  className="input"
-                  value={company.companyName || ""}
-                  onChange={(e) =>
-                    setCompany((s) => ({
-                      ...s,
-                      companyName: e.target.value,
-                    }))
-                  }
-                />
-              </div>
-
+            <div className="form-grid" style={{marginTop:16}}>{[['companyName','Company name','text'],['website','Company website','url']].map(([key,label,type])=><div className="form-field" key={key}><label>{label}</label><input className="input" type={type} value={company[key]||''} onChange={e=>setCompany(v=>({...v,[key]:e.target.value}))}/></div>)}<CompanyFields data={company} update={(key,value)=>setCompany(v=>({...v,[key]:value}))}/></div>
+            <div className="form-grid" style={{marginTop:20}}>
               <div className="form-field">
                 <label>Target geography</label>
                 <select
@@ -168,6 +180,7 @@ export default function SettingsPage() {
                 />
               </div>
 
+              <div className="form-field full-field"><label>Link name</label><input className="input" value={company.portfolioLinkName??(company.portfolioUrl?"Portfolio":"")} onChange={e=>setCompany(s=>({...s,portfolioLinkName:e.target.value}))}/></div><div className="form-field full-field"><label>Any Applicable Link — URL</label><input className="input" type="url" value={company.portfolioUrl||""} onChange={e=>setCompany(s=>({...s,portfolioUrl:e.target.value}))}/></div>
               <div className="form-field full-field">
                 <label>Sales objective</label>
                 <input
@@ -247,52 +260,6 @@ export default function SettingsPage() {
             )}
           </section>
 
-          {/* Founder Profile */}
-          <section className="panel settings-panel">
-            <div className="settings-section-title">
-              <div className="section-icon">
-                <Users size={19} />
-              </div>
-
-              <div>
-                <h2>Founder profile</h2>
-                <p>
-                  Basic details shown in your workspace.
-                </p>
-              </div>
-            </div>
-
-            <div className="form-grid">
-              <div className="form-field">
-                <label>Display name</label>
-                <input
-                  className="input"
-                  value={user.name || ""}
-                  onChange={(e) =>
-                    setUser((s) => ({
-                      ...s,
-                      name: e.target.value,
-                    }))
-                  }
-                />
-              </div>
-
-              <div className="form-field">
-                <label>Work email</label>
-                <input
-                  className="input"
-                  type="email"
-                  value={user.email || ""}
-                  onChange={(e) =>
-                    setUser((s) => ({
-                      ...s,
-                      email: e.target.value,
-                    }))
-                  }
-                />
-              </div>
-            </div>
-          </section>
 
           </div>
 
@@ -336,18 +303,11 @@ export default function SettingsPage() {
         </aside>
       </div>
 
-      <MailboxSettings />
-      <section className="panel settings-panel subscription-section">
-        <div className="settings-section-title"><div className="section-icon"><CreditCard size={20}/></div><div><h2>Subscription plans</h2><p>Choose the monthly allowance that fits your sales workflow.</p></div></div>
-        <div className="subscription-grid">{plans.map(p => <article className={`subscription-card ${p.name === 'Growth' ? 'subscription-growth' : ''}`} key={p.code}>
-          <div className="subscription-heading"><h3>{p.name}</h3>{p.name === 'Growth' && <span className="subscription-trial">15-day free trial</span>}</div>
-          <div className="subscription-price">₹{p.priceInr.toLocaleString('en-IN')}</div><p className="subscription-period">per month + GST</p>
-          <ul>{[[p.prospects,'prospects'],[p.qualifiedLeads,'qualified leads'],[p.decisionMakers,'decision-makers'],[p.initialEmails,'initial emails'],[p.firstFollowUps,'first follow-ups'],[p.secondFollowUps,'second follow-ups']].map(([count,label]) => <li key={label}><CheckCircle2 size={16}/><span>{count} {label}</span></li>)}</ul>
-          <div className="subscription-total">{p.initialEmails + p.firstFollowUps + p.secondFollowUps} total campaign emails</div>
-          <button type="button" className="button button-secondary" disabled>Checkout pending</button>
-        </article>)}</div>
-        <p className="subscription-note">Allowances reset at the start of each billing cycle. Unused allowances expire without rollover. The Growth trial includes Growth allowances. AI credit limits and paid checkout are pending activation.</p>
+      <section className="panel settings-panel" style={{marginTop:20}}><h2>Notification preferences</h2><p>Manage the notifications you receive.</p>
+      {[["campaignCompletion","Campaign completion notifications","Receive updates when your campaigns are completed."],["subscriptionReminders","Subscription and payment reminders","Receive reminders about renewals and upcoming payments."]].map(([key,label,description])=><label key={key} className="preference-row"><span><strong>{label}</strong><small className="field-help">{description}</small></span><input className="preference-switch" role="switch" type="checkbox" aria-label={label} checked={preferences[key]===true} onChange={e=>{const next={...preferences,[key]:e.target.checked};setPreferences(next);if (demo) updateNotificationPreferences(next);setSaved(false);}}/></label>)}
       </section>
+      <section className="panel settings-panel" style={{marginTop:20}}><h2>Account management</h2>{[['Deactivate','Temporarily disable your account and pause campaign activity.'],['Delete','Request permanent deletion of your account, subject to retention requirements.']].map(([action,description])=><div className="preference-row" key={action}><span><strong>{action} account</strong><small className="field-help">{description}</small></span><button type="button" className="button button-secondary" style={action==='Delete'?{color:'#b42318',borderColor:'#b42318'}:{}} onClick={()=>{setManagementResult("");setManagement(action);}}>{action} account</button></div>)}{management&&<div role="dialog" aria-label={`${management} account confirmation`} className="panel" style={{padding:16,marginTop:12}}><strong>{management} account?</strong><p>{management === "Delete" ? "Permanent deletion is irreversible, subject to retention requirements." : "Deactivation would pause campaign activity and disable account access."} {demo ? "This is a simulation only; no account data will change." : "Secure backend verification is required."}</p><div style={{display:"flex",gap:12,flexWrap:"wrap"}}><button className="button button-secondary" onClick={()=>setManagement(null)}>Cancel</button><button className="button button-primary" disabled={!demo} onClick={()=>{setManagementResult(`${management} confirmation simulated. No account changes were made.`);setManagement(null);}}>Confirm {management.toLowerCase()}</button></div></div>}{managementResult&&<p role="status">{managementResult}</p>}</section>
+
     </div>
   );
 }

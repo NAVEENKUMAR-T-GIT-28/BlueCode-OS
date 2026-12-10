@@ -35,7 +35,7 @@ export function downloadCsv(rows, filename) {
   if (typeof document === "undefined" || rows.length === 0) return;
 
   const headers = Object.keys(rows[0]);
-  const quote = (value) => `"${String(value ?? "").replaceAll('"', '""')}"`;
+  const quote = (value) => { const raw = String(value ?? ""); const safe = /^[\s]*[=+@-]|^[\t\r\n]/.test(raw) ? "'" + raw : raw; return `"${safe.replaceAll('"', '""')}"`; };
   const content = [headers.map(quote).join(","), ...rows.map((row) => headers.map((header) => quote(row[header])).join(","))].join("\n");
   const file = new Blob([content], { type: "text/csv;charset=utf-8" });
   const url = URL.createObjectURL(file);

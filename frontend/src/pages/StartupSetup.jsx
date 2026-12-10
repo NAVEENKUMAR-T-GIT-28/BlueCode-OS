@@ -1,8 +1,12 @@
-import { ArrowLeft, ArrowRight, Building2, Check, FileText, Upload, X, RefreshCw, Mail } from "lucide-react";
+import {api} from "../api";
+import {PhoneField,CompanyFields} from "../components/ProfileFields";
+import {validPhone} from "../lib/profileFields";
+import { ArrowLeft, ArrowRight, Building2, Check, FileText, Upload, X, RefreshCw, Mail, Copy } from "lucide-react";
 import { useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { usePrototype } from "../context/PrototypeContext";
 import { Button } from "../components/UI";
+import { validateSender, previewRecords } from "../lib/domainPreview";
 import founderLogo from "../assets/founder-logo.png";
 
 const OBJECTIVE = "Book Qualified Discovery Conversations";
@@ -22,16 +26,38 @@ const readFile = file => new Promise((resolve, reject) => {
 
 export default function StartupSetup() {
   const navigate = useNavigate();
-  const { startup, account, saveStartup, updateStartup, updateAccount } = usePrototype();
+  const { startup, account, saveForm, saveStartup, updateStartup, updateAccount } = usePrototype();
   const [form, setForm] = useState(() => ({
     ...startup,
     founderName: account?.name || "",
+    designation: account?.designation || "",
+    mobileNumber: account?.mobileNumber || "",
+    contactEmail: account?.contactEmail || account?.email || "",
     website: startup.website || "",
     portfolioUrl: startup.portfolioUrl || "",
+    portfolioLinkName: startup.portfolioLinkName || (startup.portfolioUrl ? "Portfolio" : ""),
     problemSolved: startup.problemSolved || "",
     documents: Array.isArray(startup.documents) ? startup.documents : [],
     objective: OBJECTIVE
   }));
+  const demo = import.meta.env.VITE_USE_MOCK === "true";
+  const [domainPreview, setDomainPreview] = useState(null);
+  const [domainMessage, setDomainMessage] = useState("");
+  const [domainError, setDomainError] = useState("");
+  const changeSender = (key, value) => {
+    setDomainPreview(null); setDomainMessage(""); setDomainError("");
+    const patch = { [key]: value, senderEmailVerified: false, sesDomainVerified: false, sesDkimVerified: false };
+    setForm(current => ({...current, ...patch})); if (demo) updateStartup(patch);
+  };
+  const generateRecords = () => {
+    setDomainError(""); setDomainMessage("");
+    try { const {domain} = validateSender(form.senderEmail, form.sendingDomain); setDomainPreview({records: previewRecords(domain), simulated: false}); }
+    catch (error) { setDomainPreview(null); setDomainError(error.message); }
+  };
+  const copyRecord = async (value) => {
+    try { await navigator.clipboard.writeText(value); setDomainMessage("Copied sample value."); }
+    catch { setDomainMessage("Clipboard unavailable. Select and copy the value manually."); }
+  };
   const [documentCategory, setDocumentCategory] = useState("Company Profile");
   const [fileError, setFileError] = useState("");
   const [replaceId, setReplaceId] = useState(null);
@@ -39,7 +65,9 @@ export default function StartupSetup() {
 
   const update = (key, value) => {
     setForm(current => ({ ...current, [key]: value }));
+    if (!demo) return;
     if (key === "founderName") updateAccount({ name: value });
+    else if (["designation","mobileNumber","contactEmail"].includes(key)) updateAccount({[key]:value});
     else updateStartup({ [key]: value });
   };
 
@@ -87,12 +115,21 @@ export default function StartupSetup() {
 
   const removeDocument = id => update("documents", form.documents.filter(item => item.id !== id));
 
-  const submit = event => {
+  const submit = async event => {
     event.preventDefault();
     if (!form.founderName?.trim()) return;
-    if (form.portfolioUrl && !/^https?:\/\/[^\s]+$/i.test(form.portfolioUrl)) { setFileError('Enter a valid HTTP or HTTPS portfolio link.'); return; }
-    updateAccount({ name: form.founderName.trim() });
-    saveStartup({ ...form, objective: OBJECTIVE });
+    if (form.industry === "Other" && !form.customIndustry?.trim()) {setFileError("Specify your industry.");return;}
+    if (!validPhone(form.mobileNumber,form.country)) {setFileError("Enter a valid mobile number.");return;}
+    let sender;
+    try { sender = validateSender(form.senderEmail, form.sendingDomain); }
+    catch (error) { setDomainError(error.message); document.getElementById("sender-domain-error")?.scrollIntoView({block:"center"}); return; }
+    if ((form.portfolioUrl.trim() || form.portfolioLinkName.trim()) && (!form.portfolioLinkName.trim() || !/^https?:\/\/[^\s]+$/i.test(form.portfolioUrl.trim()))) { setFileError('Enter a link name and a valid HTTP or HTTPS URL.'); return; }
+    const profile={...account,name:form.founderName.trim(),designation:form.designation,mobileNumber:form.mobileNumber,contactEmail:form.contactEmail};
+    const company={...form,industry:demo && form.industry === "Other" ? form.customIndustry.trim() : form.industry,senderEmail:sender.email,sendingDomain:sender.domain,objective:OBJECTIVE};
+    try { if(!demo) await saveForm({company,user:profile,complete:true});
+      else await api('/workspace',{method:'PUT',body:JSON.stringify({data:{account:profile,startup:company,setupComplete:true}})}); }
+    catch(error){setFileError(error.message);return;}
+    if(demo){updateAccount(profile); saveStartup(company);}
     navigate("/icp-builder");
   };
 
@@ -118,6 +155,9 @@ export default function StartupSetup() {
             <input className="input" required value={form.founderName || ""} onChange={e => update("founderName", e.target.value)} placeholder="Enter your full name" autoComplete="name" />
             <small className="field-help">We’ll use your name for your welcome message and email sign-off.</small>
           </div>
+          {[["designation","Designation","text"],["contactEmail","Contact email","email"]].map(([key,label,type])=><div className="form-field" key={key}><label htmlFor={'setup-'+key}>{label}</label><input id={'setup-'+key} className="input" type={type} value={form[key]||""} onChange={e=>update(key,e.target.value)}/></div>)}
+          <PhoneField value={form.mobileNumber} country={form.country} onChange={v=>update('mobileNumber',v)}/>
+
           <div className="form-field">
             <label>Company / startup name <span>*</span></label>
             <input className="input" required value={form.companyName || ""} onChange={e => update("companyName", e.target.value)} placeholder="e.g. Acme Technologies" />
@@ -126,6 +166,7 @@ export default function StartupSetup() {
             <label>Company website</label>
             <input className="input" type="url" value={form.website || ""} onChange={e => update("website", e.target.value)} placeholder="https://example.com" />
           </div>
+          <CompanyFields data={form} update={update}/>
           <div className="form-field full-field">
             <label>What does your company sell or provide? <span>*</span></label>
             <textarea className="input textarea" required rows={3} value={form.product || ""} onChange={e => update("product", e.target.value)} placeholder="Describe your product or service in a few clear sentences." />
@@ -138,7 +179,7 @@ export default function StartupSetup() {
 
         <div className="form-card-heading sender-email-heading">
           <div className="section-icon"><Mail size={19} /></div>
-          <div><h2>Dedicated outreach email</h2><p>Connect a company-owned sender address for prospect outreach and replies through Amazon SES.</p></div>
+          <div><h2>Dedicated outreach email</h2><p>Authenticate your company domain to send outreach through Amazon SES.</p></div>
         </div>
         <div className="ses-setup-panel">
           <div className="ses-intro">
@@ -147,31 +188,37 @@ export default function StartupSetup() {
           </div>
           <div className="form-grid">
             <div className="form-field">
-              <label>Dedicated sender email</label>
-              <input className="input" type="email" value={form.senderEmail || ""} onChange={e => update("senderEmail", e.target.value)} placeholder="founder@yourcompany.com" autoComplete="email" />
+              <label htmlFor="sender-email">Dedicated sender email <span>*</span></label>
+              <input id="sender-email" required className="input" type="email" value={form.senderEmail || ""} onChange={e => changeSender("senderEmail", e.target.value)} placeholder="founder@yourcompany.com" autoComplete="email" />
             </div>
             <div className="form-field">
-              <label>Sending domain</label>
-              <input className="input" value={form.sendingDomain || ""} onChange={e => update("sendingDomain", e.target.value)} placeholder="yourcompany.com" />
+              <label htmlFor="sending-domain">Sending domain <span>*</span></label>
+              <input id="sending-domain" required className="input" value={form.sendingDomain || ""} onChange={e => changeSender("sendingDomain", e.target.value)} placeholder="yourcompany.com" />
             </div>
           </div>
           <div className="ses-status-grid">
-            <div className="ses-status-item"><span className={`ses-status-dot ${form.senderEmailVerified ? "verified" : "pending"}`} /><div><strong>Email ownership</strong><small>{form.senderEmailVerified ? "Verified" : "Verification pending"}</small></div></div>
-            <div className="ses-status-item"><span className={`ses-status-dot ${form.sesDomainVerified ? "verified" : "pending"}`} /><div><strong>Domain verification</strong><small>{form.sesDomainVerified ? "Verified with Amazon SES" : "Waiting for DNS verification"}</small></div></div>
-            <div className="ses-status-item"><span className={`ses-status-dot ${form.sesDkimVerified ? "verified" : "pending"}`} /><div><strong>DKIM authentication</strong><small>{form.sesDkimVerified ? "Configured" : "Waiting for DKIM records"}</small></div></div>
+            {[["Email ownership", "Not verified"], ["Domain verification", domainPreview?.simulated ? "Verified (simulation)" : domainPreview ? "Waiting for DNS records" : "Not started"], ["DKIM authentication", domainPreview?.simulated ? "Verified (simulation)" : "Not configured"]].map(([label, status], i) => <div className="ses-status-item" key={label}><span className="ses-status-dot" style={i > 0 && domainPreview?.simulated ? {background: "#16a34a"} : undefined}/><div><strong>{label}</strong><small>{status}</small></div></div>)}
           </div>
           <div className="ses-guidance">
-            <h3>Setup steps</h3>
-            <ol>
-              <li><strong>Verify your email address.</strong> We’ll send a confirmation message to the sender inbox you provide.</li>
-              <li><strong>Verify your domain.</strong> Amazon SES provides a unique DNS TXT record. Add it with your domain provider, then wait for verification.</li>
-              <li><strong>Enable DKIM.</strong> Add the DKIM CNAME records generated by Amazon SES to your domain’s DNS settings.</li>
+            <h3>Authenticate your sending domain</h3>
+            <ol className="ses-steps">
+              <li><strong>Generate records.</strong> Use your company email and matching domain.</li>
+              <li><strong>Update DNS.</strong> Add the three CNAME records with your DNS provider or share them with your administrator.</li>
+              <li><strong>Check status.</strong> Verification can take up to 72 hours.</li>
             </ol>
-            <p className="ses-record-placeholder">Your domain’s exact DNS records will be shown here when Amazon SES is connected.</p>
-          </div>
-          <div className="ses-actions">
-            <button type="button" className="button button-secondary" disabled title="Available after backend integration">Verify sender email</button>
-            <span>Verification becomes available when the email and Amazon SES services are connected.</span>
+            <div className="ses-actions"><button type="button" className="button button-primary" disabled={!demo} onClick={generateRecords}>{domainPreview ? "Regenerate sample records" : "Generate DNS records"}</button></div>
+            <div id="sender-domain-error">{domainError && <p className="file-error" role="alert">{domainError}</p>}</div>
+            {domainPreview && <div className="ses-dns-records">
+              <div className="ses-dns-heading"><h3>DNS records</h3><span>Preview only — do not publish</span></div>
+              {domainPreview.records.map((record,i) => <div className="ses-dns-row" key={record.name}>
+                <strong className="ses-dns-type">CNAME {i+1}</strong>
+                {[ ["Name / Host",record.name], ["Value / Target",record.value] ].map(([label,value]) => <div className="ses-dns-value" key={label}><small>{label}</small><div><code>{value}</code><button type="button" className="ses-copy" title={`Copy ${label}`} aria-label={`Copy record ${i+1} ${label}`} onClick={()=>copyRecord(value)}><Copy size={16}/></button></div></div>)}
+              </div>)}
+              <div className="ses-actions"><button type="button" className="button button-secondary" onClick={()=>copyRecord(domainPreview.records.map(r=>`${r.type}\t${r.name}\t${r.value}`).join("\n"))}><Copy size={16}/> Copy all records</button><button type="button" className="button button-secondary" onClick={()=>setDomainMessage(domainPreview.simulated ? "Sample domain verification complete." : "Waiting for DNS records (preview).") }><RefreshCw size={16}/> Check verification status</button></div>
+              {!domainPreview.simulated && <button type="button" className="button button-ghost ses-simulate" onClick={()=>{setDomainPreview(current=>({...current,simulated:true}));setDomainMessage("Sample verification complete. No real email sending is enabled.");}}>Simulate verification (demo)</button>}
+            </div>}
+            <p className="ses-integration-note">{demo ? "Demo: sample DNS records only. No live verification or email sending." : "Live verification requires backend SES integration."} You can continue onboarding while verification is pending.</p>
+            {domainMessage && <p className="ses-feedback" role="status">{domainMessage}</p>}
           </div>
         </div>
 
@@ -197,7 +244,7 @@ export default function StartupSetup() {
             </label>
           </div>
         </div>
-        {(documentCategory === 'Portfolio' || form.portfolioUrl) && <div className="form-grid document-upload-grid"><div className="form-field full-field"><label htmlFor="portfolio-url">Portfolio link (optional)</label><input id="portfolio-url" className="input" type="url" placeholder="https://your-company.com/portfolio" value={form.portfolioUrl} onChange={e => update('portfolioUrl', e.target.value)} /><small>Provide a link, upload a document, or both.</small></div></div>}
+        <div className="form-grid document-upload-grid"><div className="form-field"><label htmlFor="link-name">Any Applicable Link — name (optional)</label><input id="link-name" className="input" placeholder="e.g. Product demo" value={form.portfolioLinkName} onChange={e=>update('portfolioLinkName',e.target.value)} /></div><div className="form-field"><label htmlFor="portfolio-url">Link URL (optional)</label><input id="portfolio-url" className="input" type="url" placeholder="https://your-company.com/document" value={form.portfolioUrl} onChange={e=>update('portfolioUrl',e.target.value)} /><small>Provide a named link, upload a document, or both.</small></div></div>
         <div className="document-list">
           {form.documents.length === 0 && <p className="document-empty">No documents uploaded yet. Add a company profile, portfolio, case study, or supporting document when available.</p>}
           {form.documents.map(doc => <div className="document-row" key={doc.id}>
@@ -219,7 +266,7 @@ export default function StartupSetup() {
           <Button type="submit" icon={ArrowRight}>Continue to ICP Builder</Button>
         </div>
       </form>
-      <p className="privacy-note">Workspace data and small uploaded documents are saved to your connected account. Use non-confidential test files during development.</p>
+      <p className="privacy-note">Demo: workspace data and uploaded test files are stored in this browser only. Do not upload confidential documents.</p>
     </div>
   </div>;
 }

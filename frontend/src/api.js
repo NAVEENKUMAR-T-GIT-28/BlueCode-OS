@@ -5,10 +5,27 @@ const USE_MOCK = import.meta.env.VITE_USE_MOCK === 'true';
 const TOKEN_KEY = 'bluecode_access_token';
 const ADMIN_TOKEN_KEY = 'bluecode_admin_access_token';
 
+const sessionEvent = 'bluecode-founder-session';
+export function founderToken() {
+  return localStorage.getItem(TOKEN_KEY);
+}
+export function subscribeFounderSession(listener) {
+  const onStorage = event => {
+    if (event.key === TOKEN_KEY || event.key === null) listener();
+  };
+  window.addEventListener('storage', onStorage);
+  window.addEventListener(sessionEvent, listener);
+  return () => {
+    window.removeEventListener('storage', onStorage);
+    window.removeEventListener(sessionEvent, listener);
+  };
+}
+
 export function clearSession() {
   if (typeof localStorage !== 'undefined') {
     localStorage.removeItem(TOKEN_KEY);
     localStorage.removeItem('bluecode_demo_session');
+    window.dispatchEvent(new Event(sessionEvent));
   }
 }
 
@@ -22,22 +39,25 @@ export async function api(path, options = {}) {
     }
   }
 
+  const token = founderToken();
   let response;
   try {
     const headers = new Headers(options.headers || {});
     headers.set('Content-Type', 'application/json');
-    const token = localStorage.getItem(TOKEN_KEY);
     if (token && !path.startsWith('/auth/login') && !path.startsWith('/auth/register')) {
       headers.set('Authorization', `Bearer ${token}`);
     }
     response = await fetch(`${BASE}${path}`, { credentials: 'omit', ...options, headers });
   } catch (error) {
+    if (error.name === "AbortError") throw error;
     error.message = `Cannot reach the BlueCode OS API at ${BASE}. Start the backend and try again.`;
     throw error;
   }
 
   const result = await response.json().catch(() => ({}));
+  if (token !== founderToken()) throw new Error('The active session changed.');
   if (!response.ok) {
+    if (response.status === 401 && token && !path.startsWith('/auth/login') && !path.startsWith('/auth/register')) clearSession();
     const error = new Error(result.error || `Request failed (${response.status})`);
     error.status = response.status;
     error.code = result.code;
@@ -48,6 +68,7 @@ export async function api(path, options = {}) {
 
   if ((path === '/auth/login' || path === '/auth/register') && result.token) {
     localStorage.setItem(TOKEN_KEY, result.token);
+    window.dispatchEvent(new Event(sessionEvent));
   }
   if (path === '/auth/logout') clearSession();
   return result;
@@ -58,6 +79,7 @@ export function clearAdminSession() {
 }
 
 export async function adminApi(path, options = {}) {
+  if (USE_MOCK) throw new Error("Admin is not included in this founder demo.");
   let response;
   try {
     const headers = new Headers(options.headers || {});

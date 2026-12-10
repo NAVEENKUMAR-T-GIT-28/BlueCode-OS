@@ -13,7 +13,7 @@ import {
 } from "../data/mockData";
 import { api } from "../api";
 
-const PrototypeContext = createContext(null);
+export const PrototypeContext = createContext(null);
 const STORAGE_KEY = "aiSalesCopilotPrototypeV1";
 
 const DEFAULT_FOUNDER_NAME = "";
@@ -68,6 +68,7 @@ const defaultState = {
   activities: initialActivities,
   bookingUrl: "",
   selectedPlan: "Starter",
+  notificationPreferences: {},
   accountCreated: false,
   selectedProspectId: "p1",
   setupComplete: false,
@@ -170,7 +171,7 @@ export function PrototypeProvider({ children, previewMode = false, noWorkspace =
             ...account
           };
 
-          const founderName = normalizeFounderName(
+          const founderName = import.meta.env.VITE_USE_MOCK === "true" ? String(updatedAccount.name || "Founder").trim() : normalizeFounderName(
             updatedAccount.name,
             updatedAccount.email
           );
@@ -207,6 +208,7 @@ export function PrototypeProvider({ children, previewMode = false, noWorkspace =
     bookingUrl: ""
   })),
 
+      updateNotificationPreferences: notificationPreferences => setState(s=>({...s,notificationPreferences})),
       selectPlan: selectedPlan =>
         setState(s => ({
           ...s,

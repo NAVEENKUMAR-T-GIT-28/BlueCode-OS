@@ -1,9 +1,11 @@
 import { ArrowLeft, ArrowRight, CheckCircle2, Edit3, Globe2, Sparkles, Target, Users, XCircle } from "lucide-react";
+import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { usePrototype } from "../context/PrototypeContext";
 import { Button, DemoNotice, Pill } from "../components/UI";
 import founderLogo from "../assets/founder-logo.png";
 export default function ICPReview() {
+  const [error,setError]=useState("");
   const navigate = useNavigate();
   const { startup, account, icp, approveIcp } = usePrototype();
   if (!icp) return <div className="standalone"><h2>No ICP draft yet</h2><button className="button button-primary" onClick={() => navigate("/icp-builder")}>Build an ICP</button></div>;
@@ -17,8 +19,8 @@ export default function ICPReview() {
   const geography = icp.geography || icp.discoveryCriteria?.geography || "Not specified";
   const targetProblem = icp.painPoints || icp.discoveryCriteria?.targetProblem || "Not specified";
   const targetCompanyTypes = icp.targetCompanyTypes || icp.discoveryCriteria?.targetCompanyTypes || "Not specified";
-  const approve = () => {
-    approveIcp();
+  const approve = async () => {
+    try {await approveIcp();} catch(err){setError(err.message);return;}
     navigate("/booking-setup");
   };
   return <div className="setup-page">
@@ -46,7 +48,7 @@ export default function ICPReview() {
           <div className="icp-detail full"><span>SUPPORTING DOCUMENTS</span><p>{(startup.documents || []).length ? startup.documents.map(doc => doc.name).join(", ") : "No documents uploaded"}</p></div>
         </div>
         <div className="icp-review-note"><CheckCircle2 size={17} /><span>Approval makes this the active ICP for this prototype workflow. Prospect fit examples remain illustrative mock data.</span></div>
-        <div className="form-actions"><button className="button button-ghost" onClick={() => navigate("/icp-builder")}><ArrowLeft size={16} /> Back to builder</button><Button onClick={approve} icon={ArrowRight}>Approve ICP & set up meeting link</Button></div>
+        {error&&<p role="alert">{error}</p>}<div className="form-actions"><button className="button button-ghost" onClick={() => navigate("/icp-builder")}><ArrowLeft size={16} /> Back to builder</button><Button onClick={approve} icon={ArrowRight}>Approve ICP & set up meeting link</Button></div>
       </div>
     </div>
   </div>;

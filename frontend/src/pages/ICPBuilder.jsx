@@ -29,7 +29,7 @@ export default function ICPBuilder() {
 
   const persist = next => {
     setForm(next);
-    updateIcpDraft({
+    if (import.meta.env.VITE_USE_MOCK === "true") updateIcpDraft({
       ...next,
       objective: OBJECTIVE,
       companyDocuments: startup.documents || [],
@@ -59,7 +59,7 @@ export default function ICPBuilder() {
     update(key, [...new Set([...form[key].filter(item => presets.includes(item)), ...typed])]);
   };
 
-  const submit = event => {
+  const submit = async event => {
     event.preventDefault();
     if (!form.industries.length) {
       setValidationError("Select at least one target industry.");
@@ -97,8 +97,8 @@ export default function ICPBuilder() {
         problemSolved: startup.problemSolved || ""
       }
     };
-    updateIcpDraft(finalIcp);
-    saveIcp(finalIcp);
+    if (import.meta.env.VITE_USE_MOCK === "true") updateIcpDraft(finalIcp);
+    try {await saveIcp(finalIcp);} catch(err){setValidationError(err.message);return;}
     navigate("/icp-review");
   };
 

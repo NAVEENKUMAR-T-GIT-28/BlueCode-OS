@@ -21,14 +21,14 @@ export default function BookingSetup() {
     }
   };
 
-  const submit = (e) => {
+  const submit = async (e) => {
     e.preventDefault();
     const trimmedLink = link.trim();
     if (!validate(trimmedLink)) {
       setError("Enter a complete secure URL beginning with https://");
       return;
     }
-    updateBookingUrl(trimmedLink);
+    try {await updateBookingUrl(trimmedLink);} catch(err){setError(err.message);return;}
     setSaved(true);
     setError("");
     navigate("/dashboard");

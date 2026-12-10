@@ -1,3 +1,5 @@
+import {useFounderList,ListControls} from "../components/FounderList";
+import {live} from "../context/FounderContext";
 
 import {
   ArrowDownUp,
@@ -15,9 +17,10 @@ import HunterSearchDialog from "../components/HunterSearchDialog";
 import { post } from "../api";
 
 const getScore = (prospect) =>
-  Number(prospect.score ?? prospect.icpFitScore ?? 0);
+  prospect.score ?? prospect.icpFitScore ?? null;
 
 const getPriority = (score) => {
+  if (score == null) return "Unscored";
   if (score >= 90) return "Hot";
   if (score >= 70) return "High";
   if (score >= 50) return "Medium";
@@ -36,7 +39,8 @@ export default function Prospects() {
   const [priority, setPriority] = useState("All");
   const [sortOrder, setSortOrder] = useState("desc");
 
-  const filteredProspects = useMemo(() => {
+  const list=useFounderList("/prospects",{view:"founder",q:search,order:sortOrder,...(priority!=="All"&&{priority})});
+  const mockRows = useMemo(() => {
     const normalizedSearch = search.trim().toLowerCase();
 
     return [...prospects]
@@ -68,6 +72,7 @@ export default function Prospects() {
       });
   }, [prospects, search, priority, sortOrder]);
 
+  const filteredProspects=live?list.rows:mockRows;
   const disabled = !hunter.available || !icpApproved || lookupBusy;
   async function fetchCompanies(input) {
     if (disabled) return;
@@ -79,7 +84,7 @@ export default function Prospects() {
       setLookupResult({ ...result, input });
       setDialogOpen(false);
       try {
-        await refreshProspects();
+        if(live)list.retry();else await refreshProspects();
       } catch (error) {
         setLookupError(`Search completed. Reload the page to refresh saved prospects. ${error.message}`);
       }
@@ -98,21 +103,13 @@ export default function Prospects() {
     <div className="prospects-page">
       <PageHeader
         title="Prospects"
+        action={<button className="button button-primary" disabled={disabled} onClick={()=>fetchCompanies({limit:20,offset:0})}>{lookupBusy ? "Discovering…" : "Discover prospects"}</button>}
         description="Review and qualify companies against your ideal customer profile."
       />
 
-      <div className="panel" style={{ padding: 18, marginBottom: 18 }}>
-        <strong>Hunter prospect search</strong>
-        <p>{hunter.message || (icpApproved ? "Choose the criteria for this search." : "Approve your ICP before saving search results.")}</p>
-        <button type="button" className="button button-primary" onClick={() => {setLookupError(""); setDialogOpen(true);}}>Search Hunter</button>
-        {dialogOpen && <HunterSearchDialog hunter={hunter} busy={lookupBusy} disabled={disabled} error={lookupError}
-          reason={hunter.message || (!icpApproved && "Approve your ICP before fetching prospects.")}
-          onClose={() => setDialogOpen(false)} onSearch={fetchCompanies} />}
-        {!dialogOpen && lookupError && <p role="alert">{lookupError}</p>}
-        {lookupResult && <p>{lookupResult.companies.length} company result(s) retrieved.</p>}
-        {lookupResult?.nextOffset != null && <button type="button" className="button button-secondary" disabled={disabled}
-          onClick={() => fetchCompanies({...lookupResult.input, offset:lookupResult.nextOffset})}>Fetch next companies</button>}
-      </div>
+      <ListControls list={list}/>
+      {lookupError && <p role="alert">{lookupError}</p>}
+      {lookupResult && <p role="status">{lookupResult.companies.length} matches reviewed.</p>}
       <div className="prospects-toolbar">
         <div className="prospects-search">
           <Search size={18} aria-hidden="true" />
@@ -231,7 +228,7 @@ export default function Prospects() {
                     <td>
                       <div className="prospects-fit">
                         <span className="prospects-fit-score">
-                          {score}%
+                          {score ?? "—"}
                         </span>
 
                         <span
@@ -243,7 +240,7 @@ export default function Prospects() {
                                 ? "Strong score tier; validate account context and evidence"
                                 : prospectPriority === "Medium"
                                   ? "Partial score match; review available evidence"
-                                  : "Low score tier; review fit before prioritizing"
+                                  : prospectPriority === "Unscored" ? "No ICP fit score recorded" : "Low score tier; review fit before prioritizing"
                           }
                         >
                           {prospectPriority}

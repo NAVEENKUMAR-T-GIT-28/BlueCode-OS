@@ -1,3 +1,4 @@
+import {LegalAcceptancePage} from './LegalAcceptancePage.jsx';
 import { useEffect, useMemo, useState } from "react";
 import {
   Activity,
@@ -58,6 +59,7 @@ const modules = [
   { id: "subscriptions", path: "/subscriptions", label: "Subscriptions", icon: CreditCard },
   { id: "apis", path: "/apis", label: "API management", icon: Network },
   { id: "analytics", path: "/analytics", label: "Reports & analytics", icon: BarChart3 },
+  { id: "legal", path: "/legal", label: "Legal acceptance", icon: ShieldCheck },
   { id: "support", path: "/support", label: "Support & audit logs", icon: LifeBuoy },
 ];
 
@@ -752,6 +754,7 @@ export function AdminApp({ module = "dashboard", onNavigate, adminUser = {}, onS
             {module === "subscriptions" ? <SubscriptionsPage common={common} onSubscriptionStatusChange={onSubscriptionStatusChange} /> : null}
             {module === "apis" ? <ApisPage common={common} /> : null}
             {module === "analytics" ? <AnalyticsPage common={common} range={range} setRange={setRange} /> : null}
+            {module === "legal" ? <LegalAcceptancePage /> : null}
             {module === "support" ? <SupportPage common={common} /> : null}
           </div>
           <footer className="admin-footer"><span>BlueCode OS control plane</span><span><ShieldCheck aria-hidden="true" /> Dedicated Super Admin session</span></footer>
