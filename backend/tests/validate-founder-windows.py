@@ -1,0 +1,225 @@
+from pathlib import Path
+import tempfile,subprocess,os,secrets,socket,re,json,hashlib
+root=Path.cwd(); sup=root/'backend/supabase'; out=Path(os.environ.get('BLUECODE_VALIDATION_OUTPUT', root/'docs'/'validation'/'evidence'/'local-run'))
+out.mkdir(parents=True,exist_ok=True)
+base=Path(tempfile.mkdtemp(prefix='bluecode-db-')); cluster=base/'cluster'; pw=base/'pw'
+password=secrets.token_hex(24);pw.write_text(password)
+env={**os.environ,'PGPASSWORD':password,'PGCLIENTENCODING':'UTF8','PGCONNECT_TIMEOUT':'3'}
+def run(args,sql=None):
+ r=subprocess.run(args,input=sql,text=True,encoding='utf8',errors='replace',capture_output=True,env=env,timeout=120)
+ if r.returncode: raise RuntimeError(str(args[0])+': '+r.stderr[-1800:]+r.stdout[-300:])
+ return r.stdout.strip()
+run(['initdb','-D',str(cluster),'-U','fixture_owner','--encoding=UTF8','--no-locale','--auth=scram-sha-256','--pwfile='+str(pw)]);pw.unlink()
+sock=socket.socket();sock.bind(('127.0.0.1',0));port=str(sock.getsockname()[1]);sock.close()
+conn=['-h','127.0.0.1','-p',port,'-U','fixture_owner']
+def sql(db,s):
+ return run(['psql','-X','-qAt','-v','ON_ERROR_STOP=1',*conn,'-d',db],s)
+def local(s):
+ return re.sub(r"(?im)^(create extension if not exists pg_cron;|select cron.schedule\('hunter-retention'.*;)\s*$",'',s)
+subprocess.run(['pg_ctl','-D',str(cluster),'-l',str(base/'pg.log'),'-o','-h 127.0.0.1 -p '+port,'-w','start'],stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,check=True,timeout=70)
+print('Disposable PostgreSQL started',flush=True)
+import time,urllib.request as http, urllib.error,base64,hmac,threading
+from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
+from contextlib import ExitStack
+def portnum():
+ with socket.socket() as s:
+  s.bind(('127.0.0.1',0));return s.getsockname()[1]
+def exercise():
+ secret=secrets.token_hex(32);rp=portnum();ap=portnum();vp=portnum(); proxyport=portnum()
+ def b64(raw):return base64.urlsafe_b64encode(raw).rstrip(b'=')
+ msg=b64(b'{"alg":"HS256","typ":"JWT"}')+b'.'+b64(b'{"role":"service_role"}')
+ service=(msg+b'.'+b64(hmac.digest(secret.encode(),msg,'sha256'))).decode()
+ class Proxy(BaseHTTPRequestHandler):
+  def forward(self):
+   if not self.path.startswith('/rest/v1/'):return self.send_error(404)
+   payload=self.rfile.read(int(self.headers['Content-Length'])) if self.headers.get('Content-Length') else None
+   req=http.Request(f'http://127.0.0.1:{rp}'+self.path[8:],data=payload,method=self.command,headers={k:v for k,v in self.headers.items() if k.lower() not in ('host','connection')})
+   try:r=http.urlopen(req,timeout=6)
+   except urllib.error.HTTPError as e:r=e
+   with r:
+    self.send_response(r.status)
+    for k,v in r.headers.items():
+     if k.lower() in ['content-type','content-range','location','preference-applied']:self.send_header(k,v)
+    self.end_headers();self.wfile.write(r.read())
+  do_GET=do_HEAD=do_POST=do_PATCH=do_PUT=do_DELETE=forward
+  def log_message(self,*a):pass
+ def req(path,body=None,token=None,method=None,status=200):
+  h={'Content-Type':'application/json'}
+  if token:h['Authorization']='Bearer '+token
+  request=http.Request(f'http://127.0.0.1:{ap}/api/'+path,data=json.dumps(body).encode() if body is not None else None,headers=h,method=method)
+  try:r=http.urlopen(request,timeout=10)
+  except urllib.error.HTTPError as e:r=e
+  with r:
+   data=r.read();assert r.status==status,(path,r.status,data[:300]);return json.loads(data) if data else {}
+ def ready(url):
+  for _ in range(100):
+   try:
+    with http.urlopen(url,timeout=1):return
+   except OSError:time.sleep(.15)
+  raise RuntimeError('Loopback service did not become ready: '+url)
+ with ExitStack() as stack:
+  def start(args,extra,cwd=None):
+   proc=subprocess.Popen(args,cwd=cwd,env={**env,**extra},stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,creationflags=subprocess.CREATE_NO_WINDOW)
+   def stop():
+    if proc.poll() is None:proc.terminate();proc.wait(timeout=15)
+   stack.callback(stop)
+  start([os.environ.get('POSTGREST_BIN','postgrest')],{'PGRST_DB_URI':f'postgresql://fixture_owner:{password}@127.0.0.1:{port}/canonical','PGRST_DB_SCHEMAS':'public','PGRST_DB_ANON_ROLE':'anon','PGRST_JWT_SECRET':secret,'PGRST_SERVER_PORT':str(rp),'PGRST_SERVER_HOST':'127.0.0.1'})
+  ready(f'http://127.0.0.1:{rp}/')
+  proxy=ThreadingHTTPServer(('127.0.0.1',proxyport),Proxy);threading.Thread(target=proxy.serve_forever,daemon=True).start();stack.callback(proxy.shutdown)
+  testenv={'API_RATE_LIMIT':'1500','SUPABASE_URL':f'http://127.0.0.1:{proxyport}','SUPABASE_SERVICE_ROLE_KEY':service,'JWT_SECRET':secret,'RUN_DB_INTEGRATION':'true','NODE_ENV':'test'}
+  start(['node','--input-type=module','-e',"import {createApp} from './src/app.js';createApp({nodeEnv:'test',corsOrigins:[]}).listen("+str(ap)+",'127.0.0.1')"],testenv,root/'backend')
+  ready(f'http://127.0.0.1:{ap}/api/health'); req('ready')
+  r=subprocess.run(['node','--test','tests/*.test.js'],cwd=root/'backend',env={**env,**testenv},capture_output=True,text=True,encoding='utf8',timeout=40);(out/'backend-tests.txt').write_text(r.stdout+r.stderr,encoding='utf8');assert r.returncode==0,'Database regression failed'
+  print('Real PostgREST readiness and tenant repository test passed',flush=True)
+  users=[];pw='Synthetic-test-1!'
+  for label in ['Alpha','Bravo']:
+   email=label.lower()+'@example.test'
+   legal=[{'documentId':d,'documentTitle':d,'version':'demo-2026-11-06','openedAt':None,'readAt':None,'accepted':True,'acceptedAt':'2026-12-10T00:00:00Z'} for d in ['terms','privacy','ai','email']]
+   u=req('auth/register',{'name':label,'email':email,'password':pw,'legalConsents':legal},status=201);t=u['token'];sid=u['user']['startupId']
+   req('startup?view=founder',{'startup':{'companyName':label,'bookingUrl':'https://example.test/book','setupComplete':True}},t,'PATCH')
+   req('icp',{'name':label},t,'PUT');req('icp/approve',{},t)
+   pid=sql('canonical',"insert into prospects(startup_id,company,client_ref,icp_fit_score) values('"+sid+"','"+label+" Company','"+label+"-ref',91) returning id").splitlines()[0]
+   sql('canonical',"insert into prospect_signals(startup_id,prospect_id,signal_type,description) values('"+sid+"','"+pid+"','trigger','"+label+" evidence');insert into decision_makers(startup_id,prospect_id,name) values('"+sid+"','"+pid+"','"+label+" contact')")
+   users.append((label,t,pid,email))
+  for idx,(label,t,pid,email) in enumerate(users):
+   other,_,otherid,_=users[1-idx]
+   for path in ['dashboard?view=founder','prospects?view=founder&priority=Hot,High','leads','pipeline','decision-makers','next-best-action','plans','reports','settings','usage','outreach/approval-status','prospects/'+pid+'?view=founder']:
+    result=req(path,token=t);assert other+' Company' not in str(result) and other+' evidence' not in str(result) and other+' contact' not in str(result),path
+   req('prospects/'+otherid+'?view=founder',token=t,status=404);req('prospect-reference?ref='+other+'-ref',token=t,status=404)
+   req('prospects/'+otherid,{'company':'denied'},t,'PATCH',404)
+   draft=req('outreach',{'prospect_id':pid},t,status=201)['outreach']
+   draftpath='outreach/'+draft['id']
+   req(draftpath,{'subject':'Synthetic','body':'Draft only'},t,'PATCH')
+   req(draftpath,{'status':'approved'},t,'PATCH')
+   assert req(draftpath,token=t)['outreach']['status']=='approved'
+   req(draftpath,token=users[1-idx][1],status=404)
+   req('outreach/sample-drafts',token=t,status=501);req('outreach/batches',token=t,status=501)
+   assert req('prospect-reference?ref='+label+'-ref',token=t)['id']==pid
+   req('prospects?view=founder&limit=101',token=t,status=400)
+   req('prospects?view=founder&priority=Fake',token=t,status=400)
+   assert req('prospects?view=founder&q='+other,token=t)['pagination']['total']==0
+   assert req('prospects?view=founder&limit=1&page=2',token=t)['data']==[]
+   req('settings',{'startup':{'bookingUrl':''}},t,'PATCH',400)
+   req('settings',{'startup':{'bookingUrl':'http://example.test'}},t,'PATCH',400)
+   req('documents',{'id':'demo-doc','name':'note.txt','category':'Other Supporting Document','type':'text/plain','size':1,'dataUrl':'data:text/plain;base64,QQ=='},t,status=201)
+   did=req('documents',token=t)['documents'][0]['id']
+   req('documents/'+did,token=users[1-idx][1],status=404)
+   assert req('documents/'+did,token=t)['document']['dataUrl'].endswith('QQ==')
+   req('documents/'+did,token=t,method='DELETE',status=204)
+   req('icp',{'name':'Revised'},t,'PUT')
+   assert req('icp?view=founder',token=t)['icp']['is_approved']==False
+   req('icp/approve',{},t)
+  print('Two-Founder real endpoint read, write, reference and child ownership checks passed',flush=True)
+  built=base/'dist'
+  subprocess.run(['node','node_modules/vite/bin/vite.js','build','--outDir',str(built)],cwd=root/'frontend',env={**env,'VITE_API_URL':f'http://127.0.0.1:{ap}/api','VITE_USE_MOCK':'false'},stdout=subprocess.DEVNULL,check=True)
+  start(['node','node_modules/vite/bin/vite.js','preview','--outDir',str(built),'--host','127.0.0.1','--port',str(vp),'--strictPort'],{'VITE_API_URL':f'http://127.0.0.1:{ap}/api','VITE_USE_MOCK':'false'},root/'frontend')
+  ready(f'http://127.0.0.1:{vp}/')
+  browser_checks(stack,start,vp,ap,users,pw,req)
+
+def browser_checks(stack,start,vp,ap,users,pw,req):
+ import websocket
+ dp=portnum(); origin=f'http://127.0.0.1:{vp}'; api=f'http://127.0.0.1:{ap}/api/'
+ chrome=Path(os.environ['ProgramFiles'])/'Google/Chrome/Application/chrome.exe'
+ start([str(chrome),'--headless=new','--disable-background-networking','--disable-sync','--no-first-run','--no-default-browser-check','--remote-allow-origins=*','--remote-debugging-port='+str(dp),'--user-data-dir='+str(base/'chrome'),'about:blank'],{})
+ for _ in range(80):
+  try:
+   with http.urlopen(f'http://127.0.0.1:{dp}/json/list') as r:target=next(t for t in json.load(r) if t['type']=='page');break
+  except OSError:time.sleep(.15)
+ ws=websocket.create_connection(target['webSocketDebuggerUrl'],timeout=15,suppress_origin=True);stack.callback(ws.close);seq=0;requests={};evidence=[]
+ def call(method,params={}):
+  nonlocal seq
+  seq+=1;ws.send(json.dumps(dict(id=seq,method=method,params=params)))
+  while True:
+   m=json.loads(ws.recv());event=m.get('method');p=m.get('params',{})
+   if event=='Runtime.exceptionThrown':print('Browser error:',p['exceptionDetails'].get('exception',{}).get('description','')[:600],flush=True)
+   if event=='Network.requestWillBeSent' and p['request']['url'].startswith(api):
+    requests[p['requestId']]={'path':p['request']['url'][len(api):],'method':p['request']['method']}
+   if event=='Network.responseReceived' and p['requestId'] in requests:requests[p['requestId']]['status']=p['response']['status']
+   if event=='Network.loadingFinished' and p['requestId'] in requests:
+    evidence.append({**requests.pop(p['requestId']),'bytes':p['encodedDataLength']})
+   if m.get('id')==seq:return m.get('result',{})
+ def js(expr):return call('Runtime.evaluate',{'expression':expr,'awaitPromise':True,'returnByValue':True}).get('result',{}).get('value')
+ def until(expr):
+  for _ in range(300):
+   if js(expr):return
+   time.sleep(.12)
+  raise RuntimeError('Browser condition timed out: '+expr+' location='+str(js('location.pathname'))+' text='+str(js('document.body.innerText.slice(0,180)')))
+ call('Network.enable');call('Page.enable');call('Runtime.enable')
+ try:
+  for label,t,pid,email in users:
+   call('Page.navigate',{'url':origin+'/login'});until("document.querySelector('input[type=password]') !== null")
+   js("""(()=>{let set=(el,v)=>{Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(el,v);el.dispatchEvent(new Event('input',{bubbles:true}))};set(document.querySelector('input[type=email]'),"""+json.dumps(email)+");set(document.querySelector('input[type=password]'),"+json.dumps(pw)+");document.querySelector('form').requestSubmit()})()")
+   until("location.pathname==='/dashboard' && document.body.innerText.includes("+json.dumps(label)+")")
+   for path,expected in [('pipeline','pipeline?'),('next-best-action','next-best-action'),('plans-pricing','plans'),('outreach','outreach?'),('prospects','prospects?'),('leads','leads?'),('decision-makers','decision-makers?'),('prospects/'+pid,'prospects/'+pid+'?'),('reports','reports?'),('settings','settings')]:
+    off=len(evidence);call('Page.navigate',{'url':origin+'/'+path})
+    for _ in range(140):
+     js('document.readyState')
+     if any(e['path'].startswith(expected) and e.get('status')==200 and e['method']=='GET' for e in evidence[off:]):break
+     time.sleep(.1)
+    else:raise RuntimeError('Missing successful browser request '+path)
+    assert ('Bravo' if label=='Alpha' else 'Alpha')+' Company' not in (js('document.body.innerText') or '')
+   until("!!document.querySelector('input[placeholder*=calendly]')")
+   for suffix in ['changed','book']:
+    value='https://example.test/'+suffix
+    js("(()=>{const el=document.querySelector('input[placeholder*=calendly]');Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(el,"+json.dumps(value)+");el.dispatchEvent(new Event('input',{bubbles:true}));document.querySelector('.account-settings-page .button-primary').click()})()")
+    for _ in range(80):
+     if req('settings',token=t)['bookingUrl']==value:break
+     time.sleep(.1)
+    else:raise RuntimeError('Booking edit failed: '+str(js('document.body.innerText.slice(0,450)')))
+    until("document.body.innerText.includes('Settings saved.')")
+    time.sleep(.2)
+   call('Page.reload');until("document.querySelector('input[placeholder*=calendly]')?.value==='https://example.test/book'")
+   js("document.querySelector('.logout-link').click()");until("location.pathname==='/login' && !localStorage.getItem('bluecode_access_token')")
+  call('Page.navigate',{'url':origin+'/login'});until("!!document.querySelector('form')")
+  js("localStorage.setItem('bluecode_access_token',"+json.dumps(users[0][1])+");location.assign('/prospects')")
+  until("document.body.innerText.includes('Alpha Company')")
+  js("window.originalFetch=window.fetch;window.fetch=async(...args)=>{const r=await window.originalFetch(...args);if(String(args[0]).includes('/leads?')&&!window.releasePrior){await new Promise(resolve=>window.releasePrior=resolve)}return r};document.querySelector('a[href=\u005c\u0022/leads\u005c\u0022]').click()")
+  until("typeof window.releasePrior==='function'")
+  js("localStorage.setItem('bluecode_access_token',"+json.dumps(users[1][1])+");window.dispatchEvent(new StorageEvent('storage',{key:'bluecode_access_token'}))")
+  js("window.releasePrior()")
+  until("document.body.innerText.includes('Bravo Company') && !document.body.innerText.includes('Alpha Company')")
+  js("localStorage.setItem('bluecode_access_token','x.eyJleHAiOjF9.x');window.dispatchEvent(new StorageEvent('storage',{key:'bluecode_access_token'}))")
+  until("location.pathname==='/login' && !localStorage.getItem('bluecode_access_token')")
+  assert not any(e['path'].startswith('workspace') for e in evidence)
+  print('Browser logout/login, targeted page requests and isolation passed',flush=True)
+ finally:
+  (out/'browser-network.json').write_text(json.dumps(evidence,indent=2))
+  ws.send(json.dumps({'id':seq+1,'method':'Browser.close'}))
+
+try:
+ sql('postgres','create role anon; create role authenticated; create role service_role bypassrls; create database unused;' .replace(' create database unused;',''))
+ db='canonical'
+ sql('postgres','create database canonical')
+ sql(db,local((sup/'01_schema.sql').read_text(encoding='utf8')))
+ sql(db,(sup/'02_seed.sql').read_text(encoding='utf8'))
+ for role in ['anon','authenticated']:
+  try:sql(db,'set role '+role+';select id from founder_prospect_cards limit 1')
+  except RuntimeError as e:assert 'permission denied' in str(e)
+  else:raise RuntimeError('Unexpected projection privileges')
+ for p in sorted((root/'backend/tests').glob('founder-*.sql')):
+  sql(db,p.read_text(encoding='utf8'))
+  print(db,p.name,'passed',flush=True)
+ assert sql(db,'select bluecode_schema_version()')=='10'
+ assert sql(db,'select count(*) from plans')=='4'
+ print('Fresh schema readiness 10, plan catalog 4',flush=True)
+ def records(q):
+  return json.loads(sql('canonical','select coalesce(json_agg(x),\'[]\') from ('+q+') x'))
+ tables=records("select c.relname as name,c.relrowsecurity as rls from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='public' and relkind='r' order by 1")
+ for t in tables:
+  n=t['name']
+  t['columns']=records("select a.attname as name, format_type(a.atttypid,a.atttypmod) as type, a.attnotnull as required from pg_attribute a where attrelid='public."+n+"'::regclass and attnum>0 and not attisdropped order by attnum")
+  t['constraints']=records("select conname as name,contype as kind,pg_get_constraintdef(oid) as definition from pg_constraint where conrelid='public."+n+"'::regclass order by conname")
+  t['indexes']=records("select indexname as name,indexdef as definition from pg_indexes where schemaname='public' and tablename='"+n+"' order by indexname")
+  t['policies']=records("select policyname,roles,cmd,qual,with_check from pg_policies where schemaname='public' and tablename='"+n+"'")
+ (out/'database-catalog.json').write_text(json.dumps(tables,indent=2),encoding='utf8')
+ withplan=sql('canonical',"""begin;
+ insert into startups(id) values('00000000-0000-4000-8000-000000000001');
+ insert into prospects(startup_id,company,icp_fit_score) select '00000000-0000-4000-8000-000000000001','Company '||i,i%101 from generate_series(1,2000) i;
+ analyze prospects;
+ explain(analyze,buffers) select id,company,score from founder_prospect_cards where startup_id='00000000-0000-4000-8000-000000000001' and priority='High' order by score desc,id limit 25;
+ explain(analyze,buffers) select founder_counts('00000000-0000-4000-8000-000000000001'); rollback;""")
+ (out/'founder-query-plans.txt').write_text(withplan,encoding='utf8')
+ print('catalog tables',len(tables),flush=True)
+ exercise()
+finally:
+ run(['pg_ctl','-D',str(cluster),'-m','fast','-w','stop'])

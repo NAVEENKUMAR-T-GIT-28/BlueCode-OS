@@ -46,9 +46,12 @@ r.get("/", wrap(async (req, res) => {
     db.from("users").select("name,email").eq("id", req.user.id).single().then((x) => ok(x)),
     db.from("icps").select("*").eq("startup_id", sid).order("created_at", { ascending: false }).limit(1).maybeSingle().then((x) => ok(x)),
     includeProspects ? db.from("prospects").select("*, prospect_signals(*), decision_makers(*)").eq("startup_id", sid)
+      .eq("prospect_signals.startup_id", sid).eq("decision_makers.startup_id", sid)
       .not("source", "ilike", "Illustrative mock record%")
       .order("sort_order", { ascending: true }).order("created_at", { ascending: true }).limit(1000).then((x) => ok(x)) : [],
     db.from("outreach").select(includeProspects ? "*, outreach_replies(*), mail_messages(id,gmail_id,thread_id,submission,created_at,mail_observations(event_key,kind,provider_message_id,excerpt,observed_at))" : "*, outreach_replies(*), mail_messages(id,gmail_id,thread_id,submission,created_at,mail_observations(event_key,kind,provider_message_id,excerpt,observed_at)), prospect:prospects(id,client_ref,company,decision_makers(name,is_primary))").eq("startup_id", sid)
+      .eq("outreach_replies.startup_id", sid).eq("mail_messages.startup_id", sid)
+      .match(includeProspects ? {} : {"prospect.startup_id":sid,"prospect.decision_makers.startup_id":sid})
       .order("sort_order", { ascending: false }).order("created_at", { ascending: false }).limit(1000).then((x) => ok(x)),
     db.from("activities").select("*").eq("startup_id", sid)
       .order("created_at", { ascending: false }).order("id", { ascending: false }).limit(200).then((x) => ok(x)),

@@ -34,7 +34,7 @@ test('startup summary lists mounted routes including both tracking URL prefixes'
     .map(line => line.split('│').map(cell => cell.trim()))
     .map(([, , , method, , path]) => `${method} ${path}`);
   assert.deepEqual(outreach.sort(), [
-    'GET /api/outreach/', 'POST /api/outreach/', 'GET /api/outreach/:id', 'PATCH /api/outreach/:id',
+    'GET /api/outreach/', 'GET /api/outreach/approval-status', 'GET /api/outreach/sample-drafts', 'GET /api/outreach/batches', 'POST /api/outreach/', 'GET /api/outreach/:id', 'PATCH /api/outreach/:id',
     'POST /api/outreach/ai/generate/:id',
     'POST /api/outreach/messages/:id/sync',
   ].sort());

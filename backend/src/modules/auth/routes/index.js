@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { navigation } from "../../founder/profile.js";
 import bcrypt from "bcryptjs";
 import { z } from "zod";
 import { db, audit } from "../../../infrastructure/database/supabase.js";
@@ -57,9 +58,9 @@ r.post("/login", wrap(async (req, res) => {
 }));
 
 r.get("/me", requireAuth, wrap(async (req, res) => {
-  const user = ok(await db.from("users").select("*").eq("id", req.user.id).maybeSingle());
+  const user = ok(await db.from("users").select("id,startup_id,name,email,role").eq("startup_id",req.user.startupId).eq("id", req.user.id).maybeSingle());
   if (!user) throw new HttpError(401, "User no longer exists");
-  res.json({ user: pub(user) });
+  res.json({ user: pub(user), ...(req.query.view === "founder" && {navigation:await navigation(req.user)}) });
 }));
 
 r.post('/logout', (_req, res) => res.json({ loggedOut: true }));

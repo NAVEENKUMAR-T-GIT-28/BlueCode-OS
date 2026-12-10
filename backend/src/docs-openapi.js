@@ -101,3 +101,75 @@ export const openApiSpec = {
     '/api/admin/audit-events': { get: adminOp('View founder and administrator audit events') },
   },
 };
+const founderPageParameters = [
+  {in:'query',name:'page',schema:{type:'integer',minimum:1,maximum:100000,default:1}},
+  {in:'query',name:'limit',schema:{type:'integer',minimum:1,maximum:100,default:25}},
+  {in:'query',name:'q',schema:{type:'string',maxLength:200}}
+];
+const founderFilterParameters = [
+  {in:'query',name:'priority',description:'Comma-separated Hot, High, Medium, Low or Unscored values.',schema:{type:'string'}},
+  {in:'query',name:'order',schema:{type:'string',enum:['asc','desc']}}
+];
+const founderView = {in:'query',name:'view',description:'Use founder for the page projection.',schema:{type:'string',enum:['founder']}};
+const detailId = {in:'path',name:'id',required:true,schema:{type:'string',format:'uuid'}};
+function founderRead(path, summary, fields, parameters=[]) {
+  const operation = protectedOp(summary, ['Founder']);
+  operation.parameters=parameters;
+  operation.responses['200'].content={'application/json':{schema:{type:'object',required:fields}}};
+  openApiSpec.paths['/api/'+path]={...openApiSpec.paths['/api/'+path],get:operation};
+}
+founderRead('leads','Rank tenant prospects with score summaries',['data','pagination','summary'],[...founderPageParameters,...founderFilterParameters]);
+founderRead('pipeline','Read filtered stages and tenant totals',['data','pagination','summary'],[...founderPageParameters,{in:'query',name:'filter',schema:{type:'string',enum:['all','positive','booking','booked','contacted','followup']}}]);
+founderRead('decision-makers','Search tenant contacts',['data','pagination','summary'],founderPageParameters);
+founderRead('prospect-reference','Resolve an owned UUID or legacy reference',['id'],[{in:'query',name:'ref',required:true,schema:{type:'string',maxLength:200}}]);
+founderRead('next-best-action','Read persisted recommendation evidence',['eligible','priority','approvalAvailable','featured']);
+founderRead('plans','Read catalog and current plan',['plans','selectedPlan']);
+founderRead('reports','Read report eligibility and period evidence',['eligibility','reportType','period','summary','quota'],[{in:'query',name:'type',schema:{type:'string',enum:['pilot','monthly']}},{in:'query',name:'period',schema:{type:'integer',minimum:1,maximum:90}}]);
+founderRead('outreach/approval-status','Founder sample approval workflow availability',['approvalsAvailable','reason']);
+founderRead('settings','Read account, company and preferences',['startup','account','bookingUrl','notificationPreferences','subscription']);
+founderRead('documents','Read attachment metadata',['documents'],[{in:'query',name:'view',schema:{type:'string',enum:['outreach']}}]);
+founderRead('documents/{id}','Read owned attachment content',['document'],[detailId]);
+const documentBody={type:'object',required:['id','name','type','category','size','dataUrl'],properties:{
+  id:{type:'string',maxLength:120},name:{type:'string',maxLength:200},type:{type:'string',maxLength:150},category:{type:'string',enum:['Company Profile','Portfolio','Case Study','Other Supporting Document']},size:{type:'integer',minimum:0,maximum:1048576},dataUrl:{type:'string',maxLength:1500000}
+}};
+for (const [method,path,status] of [['post','documents',201],['put','documents/{id}',200],['delete','documents/{id}',204]]) {
+  const operation=protectedOp('Persist an owned attachment',['Founder']);
+  delete operation.responses['200'];
+  operation.responses[status]={description:status===204?'Removed':'Persisted attachment identifiers'};
+  if(path.endsWith('}')) operation.parameters=[detailId];
+  if(method!=='delete') operation.requestBody=jsonBody(documentBody);
+  openApiSpec.paths['/api/'+path][method]=operation;
+}
+openApiSpec.paths['/api/settings'].patch={...protectedOp('Atomically update changed account, company, preferences and attachments',['Founder']),requestBody:jsonBody({type:'object',additionalProperties:false,properties:{account:{type:'object'},startup:{type:'object'},notificationPreferences:{type:'object'},documentChanges:{type:'array',maxItems:20,items:{type:'object'}}}})};
+for(const path of ['auth/me','startup','icp','dashboard','prospects','prospects/{id}']){
+  const op=openApiSpec.paths['/api/'+path].get;
+  op.parameters=[...(op.parameters||[]).filter(p=>p.name!=='view'),{...founderView,schema:{type:'string'},description:'Set founder for the page-specific response. Omit to retain the legacy contract.'}];
+}
+
+
+for (const path of ['sample-drafts','batches']) {
+  const operation=protectedOp('Unavailable Founder campaign projection',['Founder']);
+  delete operation.responses['200'];
+  operation.responses['501']={description:'Founder sample approvals and scheduled batches are unavailable.'};
+  openApiSpec.paths['/api/outreach/'+path]={get:operation};
+}
+openApiSpec.paths['/api/prospects'].get.parameters.push(...founderFilterParameters,
+  {in:'query',name:'q',schema:{type:'string',maxLength:200}});
+openApiSpec.paths['/api/startup'].patch.parameters=[founderView];
+openApiSpec.paths['/api/startup'].patch.description='Use view=founder for targeted account, startup, preference and document changes. Omit for legacy startup writes.';
+for(const [path,description] of Object.entries({
+  'auth/me':'Founder view returns user and navigation.',
+  startup:'Founder view returns account, startup, bookingUrl, setupComplete and documents.',
+  dashboard:'Founder view returns counts, priorityProspects (up to three) and activities (up to four).',
+  prospects:'Founder view returns data and pagination with page, limit and total.',
+  'prospects/{id}':'Founder view returns prospect, signals and decisionMakers.',
+  icp:'Founder view returns icp, startup context and document identifiers.'
+})) openApiSpec.paths['/api/'+path].get.description=description;
+
+// A templated segment must have a required parameter at path or operation level.
+for (const [path,item] of Object.entries(openApiSpec.paths)) {
+  for (const [,name] of path.matchAll(/\{([^}]+)\}/g)) {
+    if (item.parameters?.some(parameter=>parameter.in==='path' && parameter.name===name)) continue;
+    item.parameters=[...(item.parameters||[]),{in:'path',name,required:true,schema:{type:'string'}}];
+  }
+}

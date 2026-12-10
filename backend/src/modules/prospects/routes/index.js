@@ -38,6 +38,8 @@ r.get("/", wrap(async (req, res) => {
   const columns = ui ? "*, prospect_signals(*), decision_makers(*)" : "*";
   let query = db.from("prospects").select(columns, { count: "exact" }).eq("startup_id", req.user.startupId)
     .not("source", "ilike", "Illustrative mock record%");
+  if (ui) query = query.eq('prospect_signals.startup_id', req.user.startupId)
+    .eq('decision_makers.startup_id', req.user.startupId);
   if (priority) query = query.in("priority", String(priority).split(",").filter((p) => ["Hot", "High", "Medium", "Low"].includes(p)));
   if (status) query = query.eq("pipeline_status", String(status));
   if (q) {
@@ -79,6 +81,7 @@ r.post("/", wrap(async (req, res) => {
 r.get("/:id", wrap(async (req, res) => {
   const { data, error } = await db.from("prospects")
     .select("*, prospect_signals(*), decision_makers(*), outreach(*)")
+    .eq("prospect_signals.startup_id", req.user.startupId).eq("decision_makers.startup_id", req.user.startupId).eq("outreach.startup_id", req.user.startupId)
     .eq("id", req.params.id).eq("startup_id", req.user.startupId).maybeSingle();
   if (error) { console.error(error); throw new HttpError(500, "Database error"); }
   if (!data) throw new HttpError(404, "Not found");

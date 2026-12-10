@@ -35,7 +35,7 @@ r.get("/activities", requireAuth, wrap(async (req, res) => {
 
 r.get("/follow-ups", requireAuth, wrap(async (req, res) => {
   let q = db.from("follow_ups").select("*, outreach(id, subject, prospect_id)")
-    .eq("startup_id", req.user.startupId).order("due_at", { ascending: true, nullsFirst: false });
+    .eq("startup_id", req.user.startupId).eq("outreach.startup_id",req.user.startupId).order("due_at", { ascending: true, nullsFirst: false });
   if (req.query.status) q = q.eq("status", String(req.query.status));
   res.json({ followUps: ok(await q) });
 }));
@@ -78,10 +78,9 @@ r.get("/usage", requireAuth, wrap(async (req, res) => {
   const sid = req.user.startupId;
   const sub = ok(await db.from("subscriptions").select("*, plans(*)").eq("startup_id", sid)
     .order("created_at", { ascending: false }).limit(1).maybeSingle());
-  const events = ok(await db.from("usage_events").select("kind, units, cost_inr")
-    .eq("startup_id", sid).gte("created_at", sub?.started_at ?? new Date(0).toISOString()));
-  const used = {}; let cost = 0;
-  for (const e of events) { used[e.kind] = (used[e.kind] || 0) + e.units; cost += Number(e.cost_inr); }
+  const totals=ok(await db.rpc("founder_usage",{p_startup:sid,p_since:sub?.started_at??new Date(0).toISOString(),p_until:null}));
+  const used=Object.fromEntries(totals.map(row=>[row.kind,Number(row.units)]));
+  const cost=totals.reduce((sum,row)=>sum+Number(row.cost),0);
   res.json({ subscription: sub, used, estimatedCostInr: Math.round(cost * 100) / 100 });
 }));
 

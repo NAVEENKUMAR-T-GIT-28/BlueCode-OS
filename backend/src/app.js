@@ -49,7 +49,10 @@ export function createApp(config) {
   app.use(express.urlencoded({ extended: false, limit: '3mb' }));
 
   const globalLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: Number(process.env.API_RATE_LIMIT || 300), standardHeaders: 'draft-7', legacyHeaders: false, handler: (req, res) => res.status(429).json({ success: false, error: 'Too many requests. Please try again later.', code: 'RATE_LIMITED', requestId: req.id }) });
-  const authLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: Number(process.env.AUTH_RATE_LIMIT || 20), standardHeaders: 'draft-7', legacyHeaders: false, handler: (req, res) => res.status(429).json({ success: false, error: 'Too many authentication attempts. Please try again later.', code: 'AUTH_RATE_LIMITED', requestId: req.id }) });
+  const authLimiter = rateLimit({
+    // Page bootstrap is a protected read and already uses the global API limit.
+    skip: req => req.method === 'GET' && req.baseUrl === '/api/auth' && req.path === '/me',
+    windowMs: 15 * 60 * 1000, limit: Number(process.env.AUTH_RATE_LIMIT || 20), standardHeaders: 'draft-7', legacyHeaders: false, handler: (req, res) => res.status(429).json({ success: false, error: 'Too many authentication attempts. Please try again later.', code: 'AUTH_RATE_LIMITED', requestId: req.id }) });
 
   app.get('/favicon.ico', (_req, res) => res.status(204).end());
   app.get('/api/health', (_req, res) => res.json({ success: true, status: 'ok', service: 'bluecode-os-api' }));
@@ -64,7 +67,8 @@ export function createApp(config) {
         db.from('admin_users').select('id', { head: true }).limit(1),
         db.from('admin_sessions').select('id', { head: true }).limit(1),
         db.from('admin_audit_events').select('id', { head: true }).limit(1),
-        db.rpc('bluecode_schema_version')
+        db.rpc('bluecode_schema_version'),
+        db.from('founder_prospect_cards').select('id', { head: true }).limit(1)
       ]);
       const failed = checks.find((result) => result.error);
       if (failed) throw failed.error;

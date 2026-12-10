@@ -1,3 +1,4 @@
+import founder from '../modules/founder/routes.js';
 import auth from '../modules/auth/routes/index.js';
 import workspace from '../modules/workspace/routes/index.js';
 import startup from '../modules/startup/routes/index.js';
@@ -15,6 +16,7 @@ import adminAuth from '../modules/admin/routes/auth.js';
 export const modules = [
   { path: '/auth', router: auth, rateLimit: 'auth' },
   { path: '/workspace', router: workspace },
+  { path: '/', router: founder },
   { path: '/startup', router: startup },
   { path: '/icp', router: icp },
   { path: '/prospects', router: prospects },

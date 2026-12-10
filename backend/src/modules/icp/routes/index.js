@@ -15,12 +15,13 @@ const icpSchema = z.object({
   geography: z.string().trim().max(200).default(""),
   roles: list.default([]),
   pain_points: z.string().trim().max(2000).default(""),
+  target_company_types: z.string().trim().max(2000).optional(),
   exclusions: z.string().trim().max(2000).default("")
 });
 
 const current = async (startupId) =>
-  ok(await db.from("icps").select("*").eq("startup_id", startupId)
-    .order("created_at", { ascending: false }).limit(1).maybeSingle());
+  ok(await db.from("icps").select("id,startup_id,name,industries,company_size,geography,roles,pain_points,exclusions,target_company_types,objective,is_approved,approved_at,created_at,updated_at").eq("startup_id", startupId)
+    .order("created_at", { ascending: false }).order("id").limit(1).maybeSingle());
 
 r.get("/", wrap(async (req, res) => res.json({ icp: await current(req.user.startupId) })));
 

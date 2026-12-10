@@ -23,7 +23,8 @@ r.get("/", wrap(async (req, res) => {
     prospect_id: uuid.optional(), status: z.string().max(80).optional()
   }), req.query);
   let q = db.from("outreach").select("id,subject,status,followup_sequences(status),prospects(company)", { count: "exact" })
-    .eq("startup_id", req.user.startupId);
+    .eq("startup_id", req.user.startupId).eq("prospects.startup_id", req.user.startupId)
+    .eq("followup_sequences.startup_id",req.user.startupId);
   if (prospect_id) q = q.eq("prospect_id", prospect_id);
   if (status) q = q.eq("status", status);
   const result = await q.order("created_at", { ascending: false }).order("id").range(offset, offset + limit - 1);
@@ -32,7 +33,14 @@ r.get("/", wrap(async (req, res) => {
 }));
 
 r.get("/:id", wrap(async (req, res) => {
-  res.json({ outreach: await findOwned("outreach", req.params.id, req.user.startupId, details) });
+  const sid = req.user.startupId;
+  const result = await db.from("outreach").select(details).eq("id", req.params.id).eq("startup_id", sid)
+    .eq("prospects.startup_id", sid).eq("prospects.decision_makers.startup_id", sid)
+    .eq("mail_messages.startup_id", sid).eq("outreach_replies.startup_id", sid)
+    .eq("follow_ups.startup_id", sid).eq("followup_sequences.startup_id", sid).maybeSingle();
+  const outreach = ok(result);
+  if (!outreach) throw new HttpError(404, "Not found");
+  res.json({ outreach });
 }));
 
 const createSchema = z.object({

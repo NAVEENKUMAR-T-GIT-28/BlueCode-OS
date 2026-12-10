@@ -13,7 +13,7 @@ npm run dev
 
 The API refuses to start while template credentials remain configured. Get the project URL and `service_role` key from Supabase **Project Settings → API**. Never use the service role key in the frontend. If Supabase is not configured yet, login and registration cannot use the database.
 
-For database installation and upgrades, follow the [baseline and migration instructions](../DATABASE_SCHEMA.md#applying-migrations).
+For database installation and upgrades, follow the [baseline and migration instructions](supabase/README.md).
 
 The backend bind address and port come from `HOST` and `PORT` in `.env` (defaults: `0.0.0.0:4000`). Set `VITE_API_URL` in `frontend/.env.local` to the complete API base URL, including `/api` (for example, `http://127.0.0.1:4000/api`). Scalar derives its “Try it” host from the same backend `PORT` value.
 
