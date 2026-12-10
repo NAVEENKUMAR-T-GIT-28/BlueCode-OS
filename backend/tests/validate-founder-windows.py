@@ -68,7 +68,7 @@ def exercise():
   proxy=ThreadingHTTPServer(('127.0.0.1',proxyport),Proxy);threading.Thread(target=proxy.serve_forever,daemon=True).start();stack.callback(proxy.shutdown)
   testenv={'API_RATE_LIMIT':'1500','SUPABASE_URL':f'http://127.0.0.1:{proxyport}','SUPABASE_SERVICE_ROLE_KEY':service,'JWT_SECRET':secret,'RUN_DB_INTEGRATION':'true','NODE_ENV':'test'}
   start(['node','--input-type=module','-e',"import {createApp} from './src/app.js';createApp({nodeEnv:'test',corsOrigins:[]}).listen("+str(ap)+",'127.0.0.1')"],testenv,root/'backend')
-  ready(f'http://127.0.0.1:{ap}/api/health'); req('ready')
+  ready(f'http://127.0.0.1:{ap}/api/health'); ready(f'http://127.0.0.1:{ap}/api/ready')
   r=subprocess.run(['node','--test','tests/*.test.js'],cwd=root/'backend',env={**env,**testenv},capture_output=True,text=True,encoding='utf8',timeout=40);(out/'backend-tests.txt').write_text(r.stdout+r.stderr,encoding='utf8');assert r.returncode==0,'Database regression failed'
   print('Real PostgREST readiness and tenant repository test passed',flush=True)
   users=[];pw='Synthetic-test-1!'
@@ -83,7 +83,7 @@ def exercise():
    users.append((label,t,pid,email))
   for idx,(label,t,pid,email) in enumerate(users):
    other,_,otherid,_=users[1-idx]
-   for path in ['dashboard?view=founder','prospects?view=founder&priority=Hot,High','leads','pipeline','decision-makers','next-best-action','plans','reports','settings','usage','outreach/approval-status','prospects/'+pid+'?view=founder']:
+   for path in ['dashboard?view=founder','prospects?view=founder&priority=Hot,High','leads','pipeline','decision-makers','next-best-action','plans','follow-ups?view=all','reports','settings','usage','outreach/approval-status','prospects/'+pid+'?view=founder']:
     result=req(path,token=t);assert other+' Company' not in str(result) and other+' evidence' not in str(result) and other+' contact' not in str(result),path
    req('prospects/'+otherid+'?view=founder',token=t,status=404);req('prospect-reference?ref='+other+'-ref',token=t,status=404)
    req('prospects/'+otherid,{'company':'denied'},t,'PATCH',404)
@@ -186,6 +186,54 @@ def browser_checks(stack,start,vp,ap,users,pw,req):
   (out/'browser-network.json').write_text(json.dumps(evidence,indent=2))
   ws.send(json.dumps({'id':seq+1,'method':'Browser.close'}))
 
+def verify_phase2_upgrade():
+ # Opt-in rehearsal uses the committed RC2 schema plus its retention ACL correction.
+ db='upgraded'
+ sql('postgres','create database upgraded')
+ baseline='fd5bebb:backend/supabase/'
+ sql(db,local(run(['git','show',baseline+'01_schema.sql'])))
+ sql(db,run(['git','show',baseline+'02_seed.sql']))
+ upgrades=root/'backend/sql-upgrades'
+ sql(db,(upgrades/'20261210_retention_permissions.sql').read_text())
+ old_plans=sql(db,'select row_to_json(p) from plans p order by code')
+ integrity=(upgrades/'20261210_phase2.sql').read_text()
+ testing=(upgrades/'20261210_testing_plan.sql').read_text()
+ sql(db,"""insert into startups(company_name) values ('Upgrade A'),('Upgrade B');
+ insert into users(startup_id,name,email,password_hash)
+ select id,company_name,company_name||'@example.test','fixture' from startups;
+ insert into prospects(startup_id,company) select id,company_name from startups;
+ insert into campaign_templates(startup_id,founder_id,cycle,subject,body)
+ select startup_id,id,now(),'fixture','fixture' from users where name='Upgrade A';
+ insert into campaign_deliveries(template_id,prospect_id)
+ select t.id,p.id from campaign_templates t cross join prospects p;""")
+ sql(db,(root/'docs/database/DB_UPGRADE_PREFLIGHT.sql').read_text())
+ try:sql(db,integrity)
+ except RuntimeError as error:assert 'parents disagree' in str(error)
+ else:raise AssertionError('Inconsistent baseline passed')
+ assert sql(db,"select count(*) from campaign_deliveries")=='2'
+ # Correct only the intentionally inconsistent synthetic test setup, then test success.
+ sql(db,"delete from campaign_deliveries where prospect_id in(select id from prospects where company='Upgrade B')")
+ sql(db,integrity)
+ assert sql(db,'select count(*) from campaign_deliveries d join campaign_templates t on d.template_id=t.id and d.startup_id=t.startup_id')=='1'
+ sql(db,testing)
+ sql(db,testing)
+ assert old_plans==sql(db,"select row_to_json(p) from plans p where code<>'testing' order by code")
+ sql(db,"update plans set price_inr=1 where code='testing'")
+ try:sql(db,testing)
+ except RuntimeError as error:assert 'Testing Plan conflicts' in str(error)
+ else:raise AssertionError('Conflicting catalog accepted')
+ assert sql(db,"select price_inr from plans where code='testing'")=='1'
+ sql(db,"update plans set price_inr=0 where code='testing'")
+ for fixture in sorted((root/'backend/tests').glob('founder-*.sql')):
+  sql(db,fixture.read_text(encoding='utf8'))
+ def dump(name):
+  lines=run(['pg_dump',*conn,'--schema-only','--schema=public','-d',name]).splitlines()
+  return [line for line in lines if not line.startswith((chr(92)+'restrict ',chr(92)+'unrestrict '))]
+ assert dump(db)==dump('canonical'),'Fresh and upgraded schema or grants differ'
+ assert sql(db,'select count(*) from admin_mock_datasets')=='0'
+ assert sql(db,"select count(*) from pg_depend where refclassid='pg_class'::regclass and refobjid='public.admin_mock_datasets'::regclass and deptype='n'")=='0'
+ (out/'upgrade.txt').write_text('Passed populated baseline migration, mismatch rollback, delivery tenant derivation, preflight execution, repeated Testing seed, conflict rollback, four existing plans unchanged, SQL fixtures on both install paths and public schema/ACL parity. Synthetic mock table empty with zero normal incoming dependencies. pg_cron excluded.',encoding='utf8')
+
 try:
  sql('postgres','create role anon; create role authenticated; create role service_role bypassrls; create database unused;' .replace(' create database unused;',''))
  db='canonical'
@@ -200,8 +248,9 @@ try:
   sql(db,p.read_text(encoding='utf8'))
   print(db,p.name,'passed',flush=True)
  assert sql(db,'select bluecode_schema_version()')=='10'
- assert sql(db,'select count(*) from plans')=='4'
- print('Fresh schema readiness 10, plan catalog 4',flush=True)
+ assert sql(db,"select count(*) from plans where code in ('trial','starter','growth','pro','testing')")=='5'
+ print('Fresh schema readiness 10, five required plans',flush=True)
+ if os.environ.get('RUN_PHASE2_UPGRADE')=='1': verify_phase2_upgrade()
  def records(q):
   return json.loads(sql('canonical','select coalesce(json_agg(x),\'[]\') from ('+q+') x'))
  tables=records("select c.relname as name,c.relrowsecurity as rls from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='public' and relkind='r' order by 1")

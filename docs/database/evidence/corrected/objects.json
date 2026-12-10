@@ -1,0 +1,3238 @@
+{
+  "columns": [
+    {
+      "tab": "activities",
+      "col": "id",
+      "type": "bigint",
+      "required": true,
+      "expr": null,
+      "identity": "a",
+      "generated": ""
+    },
+    {
+      "tab": "activities",
+      "col": "startup_id",
+      "type": "uuid",
+      "required": true,
+      "expr": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "activities",
+      "col": "user_id",
+      "type": "uuid",
+      "required": false,
+      "expr": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "activities",
+      "col": "title",
+      "type": "text",
+      "required": true,
+      "expr": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "activities",
+      "col": "detail",
+      "type": "text",
+      "required": true,
+      "expr": "''::text",
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "activities",
+      "col": "kind",
+      "type": "text",
+      "required": true,
+      "expr": "'mail'::text",
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "activities",
+      "col": "prospect_id",
+      "type": "uuid",
+      "required": false,
+      "expr": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "activities",
+      "col": "created_at",
+      "type": "timestamp with time zone",
+      "required": true,
+      "expr": "now()",
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "activities",
+      "col": "client_ref",
+      "type": "text",
+      "required": false,
+      "expr": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "admin_audit_events",
+      "col": "id",
+      "type": "bigint",
+      "required": true,
+      "expr": null,
+      "identity": "a",
+      "generated": ""
+    },
+    {
+      "tab": "admin_audit_events",
+      "col": "admin_user_id",
+      "type": "uuid",
+      "required": false,
+      "expr": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "admin_audit_events",
+      "col": "action",
+      "type": "text",
+      "required": true,
+      "expr": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "admin_audit_events",
+      "col": "resource_type",
+      "type": "text",
+      "required": false,
+      "expr": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "admin_audit_events",
+      "col": "resource_id",
+      "type": "text",
+      "required": false,
+      "expr": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "admin_audit_events",
+      "col": "details",
+      "type": "jsonb",
+      "required": true,
+      "expr": "'{}'::jsonb",
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "admin_audit_events",
+      "col": "ip",
+      "type": "inet",
+      "required": false,
+      "expr": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "admin_audit_events",
+      "col": "user_agent",
+      "type": "text",
+      "required": false,
+      "expr": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "admin_audit_events",
+      "col": "created_at",
+      "type": "timestamp with time zone",
+      "required": true,
+      "expr": "now()",
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "admin_mock_datasets",
+      "col": "dataset_key",
+      "type": "text",
+      "required": true,
+      "expr": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "admin_mock_datasets",
+      "col": "payload",
+      "type": "jsonb",
+      "required": true,
+      "expr": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "admin_mock_datasets",
+      "col": "updated_at",
+      "type": "timestamp with time zone",
+      "required": true,
+      "expr": "now()",
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "admin_sessions",
+      "col": "id",
+      "type": "uuid",
+      "required": true,
+      "expr": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "admin_sessions",
+      "col": "admin_user_id",
+      "type": "uuid",
+      "required": true,
+      "expr": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "admin_sessions",
+      "col": "token_version",
+      "type": "integer",
+      "required": true,
+      "expr": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "admin_sessions",
+      "col": "expires_at",
+      "type": "timestamp with time zone",
+      "required": true,
+      "expr": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "admin_sessions",
+      "col": "revoked_at",
+      "type": "timestamp with time zone",
+      "required": false,
+      "expr": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "admin_sessions",
+      "col": "ip",
+      "type": "inet",
+      "required": false,
+      "expr": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "admin_sessions",
+      "col": "user_agent",
+      "type": "text",
+      "required": false,
+      "expr": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "admin_sessions",
+      "col": "created_at",
+      "type": "timestamp with time zone",
+      "required": true,
+      "expr": "now()",
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "admin_users",
+      "col": "id",
+      "type": "uuid",
+      "required": true,
+      "expr": "gen_random_uuid()",
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "admin_users",
+      "col": "name",
+      "type": "text",
+      "required": true,
+      "expr": "'BlueCode Administrator'::text",
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "admin_users",
+      "col": "email",
+      "type": "text",
+      "required": true,
+      "expr": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "admin_users",
+      "col": "password_hash",
+      "type": "text",
+      "required": true,
+      "expr": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "admin_users",
+      "col": "role",
+      "type": "text",
+      "required": true,
+      "expr": "'super_admin'::text",
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "admin_users",
+      "col": "is_active",
+      "type": "boolean",
+      "required": true,
+      "expr": "true",
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "admin_users",
+      "col": "token_version",
+      "type": "integer",
+      "required": true,
+      "expr": "1",
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "admin_users",
+      "col": "last_login_at",
+      "type": "timestamp with time zone",
+      "required": false,
+      "expr": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "admin_users",
+      "col": "created_at",
+      "type": "timestamp with time zone",
+      "required": true,
+      "expr": "now()",
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "admin_users",
+      "col": "updated_at",
+      "type": "timestamp with time zone",
+      "required": true,
+      "expr": "now()",
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "audit_events",
+      "col": "id",
+      "type": "bigint",
+      "required": true,
+      "expr": null,
+      "identity": "a",
+      "generated": ""
+    },
+    {
+      "tab": "audit_events",
+      "col": "startup_id",
+      "type": "uuid",
+      "required": false,
+      "expr": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "audit_events",
+      "col": "user_id",
+      "type": "uuid",
+      "required": false,
+      "expr": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "audit_events",
+      "col": "action",
+      "type": "text",
+      "required": true,
+      "expr": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "audit_events",
+      "col": "meta",
+      "type": "jsonb",
+      "required": true,
+      "expr": "'{}'::jsonb",
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "audit_events",
+      "col": "created_at",
+      "type": "timestamp with time zone",
+      "required": true,
+      "expr": "now()",
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "campaign_deliveries",
+      "col": "id",
+      "type": "uuid",
+      "required": true,
+      "expr": "gen_random_uuid()",
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "campaign_deliveries",
+      "col": "template_id",
+      "type": "uuid",
+      "required": true,
+      "expr": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "campaign_deliveries",
+      "col": "prospect_id",
+      "type": "uuid",
+      "required": true,
+      "expr": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "campaign_deliveries",
+      "col": "created_at",
+      "type": "timestamp with time zone",
+      "required": true,
+      "expr": "now()",
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "campaign_deliveries",
+      "col": "status",
+      "type": "text",
+      "required": true,
+      "expr": "'claimed'::text",
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "campaign_deliveries",
+      "col": "provider_id",
+      "type": "text",
+      "required": false,
+      "expr": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "campaign_senders",
+      "col": "startup_id",
+      "type": "uuid",
+      "required": true,
+      "expr": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "campaign_senders",
+      "col": "address",
+      "type": "text",
+      "required": true,
+      "expr": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "campaign_templates",
+      "col": "id",
+      "type": "uuid",
+      "required": true,
+      "expr": "gen_random_uuid()",
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "campaign_templates",
+      "col": "startup_id",
+      "type": "uuid",
+      "required": true,
+      "expr": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "campaign_templates",
+      "col": "founder_id",
+      "type": "uuid",
+      "required": true,
+      "expr": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "campaign_templates",
+      "col": "cycle",
+      "type": "timestamp with time zone",
+      "required": true,
+      "expr": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "campaign_templates",
+      "col": "subject",
+      "type": "text",
+      "required": true,
+      "expr": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "campaign_templates",
+      "col": "body",
+      "type": "text",
+      "required": true,
+      "expr": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "campaign_templates",
+      "col": "approved_at",
+      "type": "timestamp with time zone",
+      "required": true,
+      "expr": "now()",
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "decision_makers",
+      "col": "id",
+      "type": "uuid",
+      "required": true,
+      "expr": "gen_random_uuid()",
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "decision_makers",
+      "col": "startup_id",
+      "type": "uuid",
+      "required": true,
+      "expr": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "decision_makers",
+      "col": "prospect_id",
+      "type": "uuid",
+      "required": true,
+      "expr": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "decision_makers",
+      "col": "first_name",
+      "type": "text",
+      "required": false,
+      "expr": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "decision_makers",
+      "col": "last_name",
+      "type": "text",
+      "required": false,
+      "expr": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "decision_makers",
+      "col": "name",
+      "type": "text",
+      "required": true,
+      "expr": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "decision_makers",
+      "col": "email",
+      "type": "text",
+      "required": false,
+      "expr": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "decision_makers",
+      "col": "position",
+      "type": "text",
+      "required": false,
+      "expr": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "decision_makers",
+      "col": "department",
+      "type": "text",
+      "required": false,
+      "expr": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "decision_makers",
+      "col": "seniority",
+      "type": "text",
+      "required": false,
+      "expr": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "decision_makers",
+      "col": "is_decision_maker",
+      "type": "boolean",
+      "required": true,
+      "expr": "false",
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "decision_makers",
+      "col": "is_primary",
+      "type": "boolean",
+      "required": true,
+      "expr": "false",
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "decision_makers",
+      "col": "confidence",
+      "type": "integer",
+      "required": false,
+      "expr": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "decision_makers",
+      "col": "verification",
+      "type": "text",
+      "required": false,
+      "expr": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "decision_makers",
+      "col": "provenance",
+      "type": "text",
+      "required": false,
+      "expr": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "decision_makers",
+      "col": "sources",
+      "type": "jsonb",
+      "required": true,
+      "expr": "'[]'::jsonb",
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "decision_makers",
+      "col": "data_expires_at",
+      "type": "timestamp with time zone",
+      "required": false,
+      "expr": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "decision_makers",
+      "col": "created_at",
+      "type": "timestamp with time zone",
+      "required": true,
+      "expr": "now()",
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "documents",
+      "col": "id",
+      "type": "uuid",
+      "required": true,
+      "expr": "gen_random_uuid()",
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "documents",
+      "col": "startup_id",
+      "type": "uuid",
+      "required": true,
+      "expr": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "documents",
+      "col": "client_ref",
+      "type": "text",
+      "required": true,
+      "expr": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "documents",
+      "col": "name",
+      "type": "text",
+      "required": true,
+      "expr": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "documents",
+      "col": "category",
+      "type": "text",
+      "required": true,
+      "expr": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "documents",
+      "col": "mime_type",
+      "type": "text",
+      "required": true,
+      "expr": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "documents",
+      "col": "size_bytes",
+      "type": "bigint",
+      "required": true,
+      "expr": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "documents",
+      "col": "content_data",
+      "type": "text",
+      "required": true,
+      "expr": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "documents",
+      "col": "uploaded_at",
+      "type": "timestamp with time zone",
+      "required": true,
+      "expr": "now()",
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "documents",
+      "col": "created_at",
+      "type": "timestamp with time zone",
+      "required": true,
+      "expr": "now()",
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "documents",
+      "col": "updated_at",
+      "type": "timestamp with time zone",
+      "required": true,
+      "expr": "now()",
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "email_events",
+      "col": "id",
+      "type": "bigint",
+      "required": true,
+      "expr": null,
+      "identity": "a",
+      "generated": ""
+    },
+    {
+      "tab": "email_events",
+      "col": "startup_id",
+      "type": "uuid",
+      "required": true,
+      "expr": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "email_events",
+      "col": "outreach_id",
+      "type": "uuid",
+      "required": true,
+      "expr": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "email_events",
+      "col": "event_type",
+      "type": "text",
+      "required": true,
+      "expr": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "email_events",
+      "col": "provider_id",
+      "type": "text",
+      "required": false,
+      "expr": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "email_events",
+      "col": "occurred_at",
+      "type": "timestamp with time zone",
+      "required": true,
+      "expr": "now()",
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "email_events",
+      "col": "raw",
+      "type": "jsonb",
+      "required": false,
+      "expr": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "follow_ups",
+      "col": "id",
+      "type": "uuid",
+      "required": true,
+      "expr": "gen_random_uuid()",
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "follow_ups",
+      "col": "startup_id",
+      "type": "uuid",
+      "required": true,
+      "expr": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "follow_ups",
+      "col": "outreach_id",
+      "type": "uuid",
+      "required": true,
+      "expr": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "follow_ups",
+      "col": "sequence_no",
+      "type": "integer",
+      "required": true,
+      "expr": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "follow_ups",
+      "col": "subject",
+      "type": "text",
+      "required": false,
+      "expr": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "follow_ups",
+      "col": "body",
+      "type": "text",
+      "required": false,
+      "expr": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "follow_ups",
+      "col": "status",
+      "type": "text",
+      "required": true,
+      "expr": "'pending'::text",
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "follow_ups",
+      "col": "due_at",
+      "type": "timestamp with time zone",
+      "required": false,
+      "expr": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "follow_ups",
+      "col": "completed_at",
+      "type": "timestamp with time zone",
+      "required": false,
+      "expr": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "follow_ups",
+      "col": "created_at",
+      "type": "timestamp with time zone",
+      "required": true,
+      "expr": "now()",
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "followup_sequences",
+      "col": "id",
+      "type": "uuid",
+      "required": true,
+      "expr": "gen_random_uuid()",
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "followup_sequences",
+      "col": "startup_id",
+      "type": "uuid",
+      "required": true,
+      "expr": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "followup_sequences",
+      "col": "outreach_id",
+      "type": "uuid",
+      "required": true,
+      "expr": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "followup_sequences",
+      "col": "original_id",
+      "type": "uuid",
+      "required": true,
+      "expr": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "followup_sequences",
+      "col": "original_sent_at",
+      "type": "timestamp with time zone",
+      "required": true,
+      "expr": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "followup_sequences",
+      "col": "stage",
+      "type": "smallint",
+      "required": true,
+      "expr": "1",
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "followup_sequences",
+      "col": "status",
+      "type": "text",
+      "required": true,
+      "expr": "'new'::text",
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "followup_sequences",
+      "col": "approved",
+      "type": "boolean",
+      "required": true,
+      "expr": "false",
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "followup_sequences",
+      "col": "first_body",
+      "type": "text",
+      "required": true,
+      "expr": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "followup_sequences",
+      "col": "final_body",
+      "type": "text",
+      "required": true,
+      "expr": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "followup_sequences",
+      "col": "first_sent_at",
+      "type": "timestamp with time zone",
+      "required": false,
+      "expr": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "followup_sequences",
+      "col": "second_sent_at",
+      "type": "timestamp with time zone",
+      "required": false,
+      "expr": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "followup_sequences",
+      "col": "next_at",
+      "type": "timestamp with time zone",
+      "required": false,
+      "expr": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "followup_sequences",
+      "col": "retry_at",
+      "type": "timestamp with time zone",
+      "required": false,
+      "expr": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "followup_sequences",
+      "col": "lease_until",
+      "type": "timestamp with time zone",
+      "required": false,
+      "expr": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "followup_sequences",
+      "col": "lease_id",
+      "type": "uuid",
+      "required": false,
+      "expr": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "followup_sequences",
+      "col": "available_at",
+      "type": "timestamp with time zone",
+      "required": false,
+      "expr": "GREATEST(next_at, retry_at, lease_until)",
+      "identity": "",
+      "generated": "s"
+    },
+    {
+      "tab": "followup_sequences",
+      "col": "last_error",
+      "type": "text",
+      "required": false,
+      "expr": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "followup_sequences",
+      "col": "history",
+      "type": "jsonb",
+      "required": true,
+      "expr": "'[]'::jsonb",
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "followup_sequences",
+      "col": "review_until",
+      "type": "timestamp with time zone",
+      "required": false,
+      "expr": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "followup_sequences",
+      "col": "parent_message_header",
+      "type": "text",
+      "required": false,
+      "expr": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "hunter_allowances",
+      "col": "startup_id",
+      "type": "uuid",
+      "required": true,
+      "expr": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "hunter_allowances",
+      "col": "cycle",
+      "type": "timestamp with time zone",
+      "required": true,
+      "expr": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "hunter_allowances",
+      "col": "kind",
+      "type": "text",
+      "required": true,
+      "expr": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "hunter_allowances",
+      "col": "item_hash",
+      "type": "text",
+      "required": true,
+      "expr": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "hunter_requests",
+      "col": "id",
+      "type": "bigint",
+      "required": true,
+      "expr": null,
+      "identity": "a",
+      "generated": ""
+    },
+    {
+      "tab": "hunter_requests",
+      "col": "startup_id",
+      "type": "uuid",
+      "required": true,
+      "expr": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "hunter_requests",
+      "col": "operation",
+      "type": "text",
+      "required": true,
+      "expr": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "hunter_requests",
+      "col": "requested_at",
+      "type": "timestamp with time zone",
+      "required": true,
+      "expr": "now()",
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "hunter_requests",
+      "col": "http_status",
+      "type": "integer",
+      "required": false,
+      "expr": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "hunter_requests",
+      "col": "reported_credits",
+      "type": "numeric",
+      "required": false,
+      "expr": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "hunter_suppressions",
+      "col": "domain",
+      "type": "text",
+      "required": true,
+      "expr": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "icps",
+      "col": "id",
+      "type": "uuid",
+      "required": true,
+      "expr": "gen_random_uuid()",
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "icps",
+      "col": "startup_id",
+      "type": "uuid",
+      "required": true,
+      "expr": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "icps",
+      "col": "name",
+      "type": "text",
+      "required": true,
+      "expr": "'Primary ICP'::text",
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "icps",
+      "col": "industries",
+      "type": "text[]",
+      "required": true,
+      "expr": "'{}'::text[]",
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "icps",
+      "col": "company_size",
+      "type": "text",
+      "required": true,
+      "expr": "''::text",
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "icps",
+      "col": "geography",
+      "type": "text",
+      "required": true,
+      "expr": "''::text",
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "icps",
+      "col": "roles",
+      "type": "text[]",
+      "required": true,
+      "expr": "'{}'::text[]",
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "icps",
+      "col": "pain_points",
+      "type": "text",
+      "required": true,
+      "expr": "''::text",
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "icps",
+      "col": "exclusions",
+      "type": "text",
+      "required": true,
+      "expr": "''::text",
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "icps",
+      "col": "objective",
+      "type": "text",
+      "required": true,
+      "expr": "'Book qualified discovery conversations'::text",
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "icps",
+      "col": "is_approved",
+      "type": "boolean",
+      "required": true,
+      "expr": "false",
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "icps",
+      "col": "approved_at",
+      "type": "timestamp with time zone",
+      "required": false,
+      "expr": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "icps",
+      "col": "created_at",
+      "type": "timestamp with time zone",
+      "required": true,
+      "expr": "now()",
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "icps",
+      "col": "updated_at",
+      "type": "timestamp with time zone",
+      "required": true,
+      "expr": "now()",
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "icps",
+      "col": "target_company_types",
+      "type": "text",
+      "required": false,
+      "expr": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "legal_acceptances",
+      "col": "id",
+      "type": "uuid",
+      "required": true,
+      "expr": "gen_random_uuid()",
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "legal_acceptances",
+      "col": "startup_id",
+      "type": "uuid",
+      "required": true,
+      "expr": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "legal_acceptances",
+      "col": "user_id",
+      "type": "uuid",
+      "required": true,
+      "expr": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "legal_acceptances",
+      "col": "document_id",
+      "type": "text",
+      "required": true,
+      "expr": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "legal_acceptances",
+      "col": "document_title",
+      "type": "text",
+      "required": true,
+      "expr": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "legal_acceptances",
+      "col": "document_version",
+      "type": "text",
+      "required": true,
+      "expr": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "legal_acceptances",
+      "col": "accepted",
+      "type": "boolean",
+      "required": true,
+      "expr": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "legal_acceptances",
+      "col": "opened_at",
+      "type": "timestamp with time zone",
+      "required": false,
+      "expr": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "legal_acceptances",
+      "col": "read_at",
+      "type": "timestamp with time zone",
+      "required": false,
+      "expr": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "legal_acceptances",
+      "col": "accepted_at",
+      "type": "timestamp with time zone",
+      "required": true,
+      "expr": "now()",
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "legal_acceptances",
+      "col": "ip",
+      "type": "inet",
+      "required": false,
+      "expr": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "legal_acceptances",
+      "col": "user_agent",
+      "type": "text",
+      "required": false,
+      "expr": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "legal_acceptances",
+      "col": "session_id",
+      "type": "uuid",
+      "required": true,
+      "expr": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "legal_acceptances",
+      "col": "created_at",
+      "type": "timestamp with time zone",
+      "required": true,
+      "expr": "now()",
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "mail_messages",
+      "col": "id",
+      "type": "uuid",
+      "required": true,
+      "expr": "gen_random_uuid()",
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "mail_messages",
+      "col": "startup_id",
+      "type": "uuid",
+      "required": true,
+      "expr": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "mail_messages",
+      "col": "request_key",
+      "type": "text",
+      "required": true,
+      "expr": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "mail_messages",
+      "col": "outreach_id",
+      "type": "uuid",
+      "required": false,
+      "expr": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "mail_messages",
+      "col": "sender",
+      "type": "text",
+      "required": true,
+      "expr": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "mail_messages",
+      "col": "recipient",
+      "type": "text",
+      "required": true,
+      "expr": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "mail_messages",
+      "col": "subject",
+      "type": "text",
+      "required": true,
+      "expr": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "mail_messages",
+      "col": "gmail_id",
+      "type": "text",
+      "required": false,
+      "expr": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "mail_messages",
+      "col": "thread_id",
+      "type": "text",
+      "required": false,
+      "expr": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "mail_messages",
+      "col": "next_check_at",
+      "type": "timestamp with time zone",
+      "required": true,
+      "expr": "now()",
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "mail_messages",
+      "col": "tracking_token",
+      "type": "uuid",
+      "required": true,
+      "expr": "gen_random_uuid()",
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "mail_messages",
+      "col": "links",
+      "type": "jsonb",
+      "required": true,
+      "expr": "'[]'::jsonb",
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "mail_messages",
+      "col": "submission",
+      "type": "text",
+      "required": true,
+      "expr": "'SENDING'::text",
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "mail_messages",
+      "col": "created_at",
+      "type": "timestamp with time zone",
+      "required": true,
+      "expr": "now()",
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "mail_observations",
+      "col": "message_id",
+      "type": "uuid",
+      "required": true,
+      "expr": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "mail_observations",
+      "col": "event_key",
+      "type": "text",
+      "required": true,
+      "expr": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "mail_observations",
+      "col": "kind",
+      "type": "text",
+      "required": true,
+      "expr": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "mail_observations",
+      "col": "excerpt",
+      "type": "text",
+      "required": false,
+      "expr": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "mail_observations",
+      "col": "reply_header",
+      "type": "text",
+      "required": false,
+      "expr": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "mail_observations",
+      "col": "provider_message_id",
+      "type": "text",
+      "required": false,
+      "expr": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "mail_observations",
+      "col": "observed_at",
+      "type": "timestamp with time zone",
+      "required": true,
+      "expr": "now()",
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "mailbox_connections",
+      "col": "startup_id",
+      "type": "uuid",
+      "required": true,
+      "expr": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "mailbox_connections",
+      "col": "provider",
+      "type": "text",
+      "required": true,
+      "expr": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "mailbox_connections",
+      "col": "connected",
+      "type": "boolean",
+      "required": true,
+      "expr": "false",
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "mailbox_connections",
+      "col": "email",
+      "type": "text",
+      "required": false,
+      "expr": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "mailbox_connections",
+      "col": "updated_at",
+      "type": "timestamp with time zone",
+      "required": true,
+      "expr": "now()",
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "mailbox_connections",
+      "col": "gmail_refresh_cipher",
+      "type": "text",
+      "required": false,
+      "expr": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "outreach",
+      "col": "id",
+      "type": "uuid",
+      "required": true,
+      "expr": "gen_random_uuid()",
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "outreach",
+      "col": "startup_id",
+      "type": "uuid",
+      "required": true,
+      "expr": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "outreach",
+      "col": "prospect_id",
+      "type": "uuid",
+      "required": true,
+      "expr": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "outreach",
+      "col": "decision_maker_id",
+      "type": "uuid",
+      "required": false,
+      "expr": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "outreach",
+      "col": "subject",
+      "type": "text",
+      "required": true,
+      "expr": "''::text",
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "outreach",
+      "col": "body",
+      "type": "text",
+      "required": true,
+      "expr": "''::text",
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "outreach",
+      "col": "status",
+      "type": "text",
+      "required": true,
+      "expr": "'draft'::text",
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "outreach",
+      "col": "approved_at",
+      "type": "timestamp with time zone",
+      "required": false,
+      "expr": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "outreach",
+      "col": "sent_at",
+      "type": "timestamp with time zone",
+      "required": false,
+      "expr": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "outreach",
+      "col": "draft_provider",
+      "type": "text",
+      "required": false,
+      "expr": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "outreach",
+      "col": "draft_model",
+      "type": "text",
+      "required": false,
+      "expr": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "outreach",
+      "col": "draft_generated_at",
+      "type": "timestamp with time zone",
+      "required": false,
+      "expr": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "outreach",
+      "col": "created_at",
+      "type": "timestamp with time zone",
+      "required": true,
+      "expr": "now()",
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "outreach",
+      "col": "updated_at",
+      "type": "timestamp with time zone",
+      "required": true,
+      "expr": "now()",
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "outreach",
+      "col": "client_ref",
+      "type": "text",
+      "required": false,
+      "expr": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "outreach",
+      "col": "ui",
+      "type": "jsonb",
+      "required": true,
+      "expr": "'{}'::jsonb",
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "outreach",
+      "col": "sync_hash",
+      "type": "text",
+      "required": false,
+      "expr": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "outreach",
+      "col": "sort_order",
+      "type": "bigint",
+      "required": true,
+      "expr": "0",
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "outreach_replies",
+      "col": "id",
+      "type": "uuid",
+      "required": true,
+      "expr": "gen_random_uuid()",
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "outreach_replies",
+      "col": "startup_id",
+      "type": "uuid",
+      "required": true,
+      "expr": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "outreach_replies",
+      "col": "outreach_id",
+      "type": "uuid",
+      "required": true,
+      "expr": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "outreach_replies",
+      "col": "body",
+      "type": "text",
+      "required": true,
+      "expr": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "outreach_replies",
+      "col": "intent",
+      "type": "text",
+      "required": true,
+      "expr": "'unknown'::text",
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "outreach_replies",
+      "col": "intent_reason",
+      "type": "text",
+      "required": false,
+      "expr": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "outreach_replies",
+      "col": "intent_source",
+      "type": "text",
+      "required": false,
+      "expr": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "outreach_replies",
+      "col": "received_at",
+      "type": "timestamp with time zone",
+      "required": true,
+      "expr": "now()",
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "outreach_replies",
+      "col": "response_subject",
+      "type": "text",
+      "required": false,
+      "expr": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "outreach_replies",
+      "col": "response_body",
+      "type": "text",
+      "required": false,
+      "expr": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "outreach_replies",
+      "col": "response_saved",
+      "type": "boolean",
+      "required": true,
+      "expr": "false",
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "outreach_replies",
+      "col": "created_at",
+      "type": "timestamp with time zone",
+      "required": true,
+      "expr": "now()",
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "outreach_replies",
+      "col": "provider_message_id",
+      "type": "text",
+      "required": false,
+      "expr": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "plans",
+      "col": "code",
+      "type": "text",
+      "required": true,
+      "expr": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "plans",
+      "col": "name",
+      "type": "text",
+      "required": true,
+      "expr": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "plans",
+      "col": "price_inr",
+      "type": "integer",
+      "required": true,
+      "expr": "0",
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "plans",
+      "col": "max_users",
+      "type": "integer",
+      "required": true,
+      "expr": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "plans",
+      "col": "max_icps",
+      "type": "integer",
+      "required": true,
+      "expr": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "plans",
+      "col": "max_prospects",
+      "type": "integer",
+      "required": true,
+      "expr": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "plans",
+      "col": "max_qualified_leads",
+      "type": "integer",
+      "required": true,
+      "expr": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "plans",
+      "col": "max_dm_searches",
+      "type": "integer",
+      "required": true,
+      "expr": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "plans",
+      "col": "max_initial_emails",
+      "type": "integer",
+      "required": true,
+      "expr": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "plans",
+      "col": "max_first_follow_ups",
+      "type": "integer",
+      "required": true,
+      "expr": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "plans",
+      "col": "max_second_follow_ups",
+      "type": "integer",
+      "required": true,
+      "expr": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "plans",
+      "col": "max_emails",
+      "type": "integer",
+      "required": true,
+      "expr": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "plans",
+      "col": "api_cost_cap_inr",
+      "type": "integer",
+      "required": true,
+      "expr": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "plans",
+      "col": "duration_days",
+      "type": "integer",
+      "required": false,
+      "expr": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "plans",
+      "col": "monthly_template_approvals",
+      "type": "integer",
+      "required": true,
+      "expr": "0",
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "prospect_signals",
+      "col": "id",
+      "type": "uuid",
+      "required": true,
+      "expr": "gen_random_uuid()",
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "prospect_signals",
+      "col": "startup_id",
+      "type": "uuid",
+      "required": true,
+      "expr": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "prospect_signals",
+      "col": "prospect_id",
+      "type": "uuid",
+      "required": true,
+      "expr": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "prospect_signals",
+      "col": "signal_type",
+      "type": "text",
+      "required": true,
+      "expr": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "prospect_signals",
+      "col": "description",
+      "type": "text",
+      "required": true,
+      "expr": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "prospect_signals",
+      "col": "evidence",
+      "type": "text",
+      "required": false,
+      "expr": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "prospect_signals",
+      "col": "evidence_url",
+      "type": "text",
+      "required": false,
+      "expr": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "prospect_signals",
+      "col": "confidence",
+      "type": "text",
+      "required": false,
+      "expr": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "prospect_signals",
+      "col": "observed_at",
+      "type": "timestamp with time zone",
+      "required": false,
+      "expr": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "prospect_signals",
+      "col": "created_at",
+      "type": "timestamp with time zone",
+      "required": true,
+      "expr": "now()",
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "prospects",
+      "col": "id",
+      "type": "uuid",
+      "required": true,
+      "expr": "gen_random_uuid()",
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "prospects",
+      "col": "startup_id",
+      "type": "uuid",
+      "required": true,
+      "expr": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "prospects",
+      "col": "icp_id",
+      "type": "uuid",
+      "required": false,
+      "expr": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "prospects",
+      "col": "company",
+      "type": "text",
+      "required": true,
+      "expr": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "prospects",
+      "col": "domain",
+      "type": "text",
+      "required": false,
+      "expr": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "prospects",
+      "col": "website",
+      "type": "text",
+      "required": false,
+      "expr": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "prospects",
+      "col": "industry",
+      "type": "text",
+      "required": false,
+      "expr": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "prospects",
+      "col": "location",
+      "type": "text",
+      "required": false,
+      "expr": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "prospects",
+      "col": "company_size",
+      "type": "text",
+      "required": false,
+      "expr": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "prospects",
+      "col": "description",
+      "type": "text",
+      "required": false,
+      "expr": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "prospects",
+      "col": "source",
+      "type": "text",
+      "required": true,
+      "expr": "'manual'::text",
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "prospects",
+      "col": "icp_fit_score",
+      "type": "integer",
+      "required": false,
+      "expr": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "prospects",
+      "col": "priority",
+      "type": "text",
+      "required": false,
+      "expr": "\nCASE\n    WHEN (icp_fit_score IS NULL) THEN NULL::text\n    WHEN (icp_fit_score >= 90) THEN 'Hot'::text\n    WHEN (icp_fit_score >= 70) THEN 'High'::text\n    WHEN (icp_fit_score >= 50) THEN 'Medium'::text\n    ELSE 'Low'::text\nEND",
+      "identity": "",
+      "generated": "s"
+    },
+    {
+      "tab": "prospects",
+      "col": "score_source",
+      "type": "text",
+      "required": false,
+      "expr": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "prospects",
+      "col": "icp_evaluated",
+      "type": "boolean",
+      "required": true,
+      "expr": "false",
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "prospects",
+      "col": "fit_reasons",
+      "type": "text[]",
+      "required": true,
+      "expr": "'{}'::text[]",
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "prospects",
+      "col": "evaluation",
+      "type": "jsonb",
+      "required": false,
+      "expr": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "prospects",
+      "col": "pipeline_status",
+      "type": "text",
+      "required": true,
+      "expr": "'Target'::text",
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "prospects",
+      "col": "status_changed_at",
+      "type": "timestamp with time zone",
+      "required": true,
+      "expr": "now()",
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "prospects",
+      "col": "why_now",
+      "type": "text",
+      "required": false,
+      "expr": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "prospects",
+      "col": "data_expires_at",
+      "type": "timestamp with time zone",
+      "required": false,
+      "expr": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "prospects",
+      "col": "created_at",
+      "type": "timestamp with time zone",
+      "required": true,
+      "expr": "now()",
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "prospects",
+      "col": "updated_at",
+      "type": "timestamp with time zone",
+      "required": true,
+      "expr": "now()",
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "prospects",
+      "col": "client_ref",
+      "type": "text",
+      "required": false,
+      "expr": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "prospects",
+      "col": "ui",
+      "type": "jsonb",
+      "required": true,
+      "expr": "'{}'::jsonb",
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "prospects",
+      "col": "sync_hash",
+      "type": "text",
+      "required": false,
+      "expr": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "prospects",
+      "col": "sort_order",
+      "type": "bigint",
+      "required": true,
+      "expr": "0",
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "startups",
+      "col": "id",
+      "type": "uuid",
+      "required": true,
+      "expr": "gen_random_uuid()",
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "startups",
+      "col": "company_name",
+      "type": "text",
+      "required": true,
+      "expr": "''::text",
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "startups",
+      "col": "product",
+      "type": "text",
+      "required": true,
+      "expr": "''::text",
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "startups",
+      "col": "geography",
+      "type": "text",
+      "required": true,
+      "expr": "'India'::text",
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "startups",
+      "col": "customers",
+      "type": "text",
+      "required": true,
+      "expr": "''::text",
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "startups",
+      "col": "sales_objective",
+      "type": "text",
+      "required": true,
+      "expr": "'Book qualified discovery conversations'::text",
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "startups",
+      "col": "booking_url",
+      "type": "text",
+      "required": false,
+      "expr": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "startups",
+      "col": "setup_complete",
+      "type": "boolean",
+      "required": true,
+      "expr": "false",
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "startups",
+      "col": "status",
+      "type": "text",
+      "required": true,
+      "expr": "'active'::text",
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "startups",
+      "col": "created_at",
+      "type": "timestamp with time zone",
+      "required": true,
+      "expr": "now()",
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "startups",
+      "col": "updated_at",
+      "type": "timestamp with time zone",
+      "required": true,
+      "expr": "now()",
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "startups",
+      "col": "ui",
+      "type": "jsonb",
+      "required": true,
+      "expr": "'{}'::jsonb",
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "startups",
+      "col": "industry",
+      "type": "text",
+      "required": false,
+      "expr": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "startups",
+      "col": "custom_industry",
+      "type": "text",
+      "required": false,
+      "expr": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "startups",
+      "col": "company_size",
+      "type": "text",
+      "required": false,
+      "expr": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "startups",
+      "col": "country",
+      "type": "text",
+      "required": false,
+      "expr": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "startups",
+      "col": "business_address",
+      "type": "text",
+      "required": false,
+      "expr": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "startups",
+      "col": "website",
+      "type": "text",
+      "required": false,
+      "expr": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "startups",
+      "col": "problem_solved",
+      "type": "text",
+      "required": false,
+      "expr": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "startups",
+      "col": "portfolio_url",
+      "type": "text",
+      "required": false,
+      "expr": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "startups",
+      "col": "portfolio_link_name",
+      "type": "text",
+      "required": false,
+      "expr": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "startups",
+      "col": "sender_email",
+      "type": "text",
+      "required": false,
+      "expr": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "startups",
+      "col": "sending_domain",
+      "type": "text",
+      "required": false,
+      "expr": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "subscriptions",
+      "col": "id",
+      "type": "uuid",
+      "required": true,
+      "expr": "gen_random_uuid()",
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "subscriptions",
+      "col": "startup_id",
+      "type": "uuid",
+      "required": true,
+      "expr": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "subscriptions",
+      "col": "plan_code",
+      "type": "text",
+      "required": true,
+      "expr": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "subscriptions",
+      "col": "status",
+      "type": "text",
+      "required": true,
+      "expr": "'trialing'::text",
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "subscriptions",
+      "col": "started_at",
+      "type": "timestamp with time zone",
+      "required": true,
+      "expr": "now()",
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "subscriptions",
+      "col": "ends_at",
+      "type": "timestamp with time zone",
+      "required": false,
+      "expr": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "subscriptions",
+      "col": "created_at",
+      "type": "timestamp with time zone",
+      "required": true,
+      "expr": "now()",
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "usage_events",
+      "col": "id",
+      "type": "bigint",
+      "required": true,
+      "expr": null,
+      "identity": "a",
+      "generated": ""
+    },
+    {
+      "tab": "usage_events",
+      "col": "startup_id",
+      "type": "uuid",
+      "required": true,
+      "expr": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "usage_events",
+      "col": "user_id",
+      "type": "uuid",
+      "required": false,
+      "expr": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "usage_events",
+      "col": "kind",
+      "type": "text",
+      "required": true,
+      "expr": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "usage_events",
+      "col": "units",
+      "type": "integer",
+      "required": true,
+      "expr": "1",
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "usage_events",
+      "col": "cost_inr",
+      "type": "numeric(10,2)",
+      "required": true,
+      "expr": "0",
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "usage_events",
+      "col": "created_at",
+      "type": "timestamp with time zone",
+      "required": true,
+      "expr": "now()",
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "users",
+      "col": "id",
+      "type": "uuid",
+      "required": true,
+      "expr": "gen_random_uuid()",
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "users",
+      "col": "startup_id",
+      "type": "uuid",
+      "required": true,
+      "expr": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "users",
+      "col": "name",
+      "type": "text",
+      "required": true,
+      "expr": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "users",
+      "col": "email",
+      "type": "text",
+      "required": true,
+      "expr": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "users",
+      "col": "password_hash",
+      "type": "text",
+      "required": true,
+      "expr": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "users",
+      "col": "role",
+      "type": "text",
+      "required": true,
+      "expr": "'owner'::text",
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "users",
+      "col": "last_login_at",
+      "type": "timestamp with time zone",
+      "required": false,
+      "expr": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "users",
+      "col": "created_at",
+      "type": "timestamp with time zone",
+      "required": true,
+      "expr": "now()",
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "users",
+      "col": "designation",
+      "type": "text",
+      "required": false,
+      "expr": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "users",
+      "col": "mobile_number",
+      "type": "text",
+      "required": false,
+      "expr": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "users",
+      "col": "contact_email",
+      "type": "text",
+      "required": false,
+      "expr": null,
+      "identity": "",
+      "generated": ""
+    },
+    {
+      "tab": "users",
+      "col": "notification_preferences",
+      "type": "jsonb",
+      "required": true,
+      "expr": "'{\"campaignCompletion\": true, \"subscriptionReminders\": true}'::jsonb",
+      "identity": "",
+      "generated": ""
+    }
+  ],
+  "functions": [
+    {
+      "name": "approve_campaign_template",
+      "args": "sid uuid, founder uuid, title text, content text",
+      "definer": false,
+      "config": [
+        "search_path=public"
+      ],
+      "acl": "{fixture_owner=X/fixture_owner,service_role=X/fixture_owner}",
+      "ddl": "CREATE OR REPLACE FUNCTION public.approve_campaign_template(sid uuid, founder uuid, title text, content text)\n RETURNS uuid\n LANGUAGE plpgsql\n SET search_path TO 'public'\nAS $function$\ndeclare s subscriptions; template uuid; cycle_start timestamptz; cap int;\nbegin\n perform pg_advisory_xact_lock(hashtextextended(sid::text,2));\n select * into s from subscriptions where startup_id=sid order by created_at desc limit 1;\n if s.id is null or s.status not in ('active','trialing') or s.ends_at<=now()\n or not exists(select from users where id=founder and startup_id=sid) then raise exception 'search no longer eligible'; end if;\n cycle_start:=billing_cycle_start(s.started_at,now());\n select id into template from campaign_templates where startup_id=sid and cycle=cycle_start and subject=title and body=content;\n if template is not null then return template; end if;\n select monthly_template_approvals into strict cap from plans where code=s.plan_code;\n if (select count(*) from campaign_templates where startup_id=sid and cycle=cycle_start)>=cap then raise exception 'allowance exhausted'; end if;\n insert into campaign_templates(startup_id,founder_id,cycle,subject,body) values(sid,founder,cycle_start,title,content) returning id into template;\n return template;\nend $function$\n"
+    },
+    {
+      "name": "billing_cycle_start",
+      "args": "anchor_at timestamp with time zone, at_time timestamp with time zone",
+      "definer": false,
+      "config": [
+        "TimeZone=UTC"
+      ],
+      "acl": null,
+      "ddl": "CREATE OR REPLACE FUNCTION public.billing_cycle_start(anchor_at timestamp with time zone, at_time timestamp with time zone)\n RETURNS timestamp with time zone\n LANGUAGE sql\n STABLE\n SET \"TimeZone\" TO 'UTC'\nAS $function$\n  with m as (select (extract(year from at_time)::int-extract(year from anchor_at)::int)*12\n    +extract(month from at_time)::int-extract(month from anchor_at)::int as n)\n  select anchor_at + make_interval(months => n - (anchor_at + make_interval(months=>n) > at_time)::int) from m\n$function$\n"
+    },
+    {
+      "name": "bluecode_schema_version",
+      "args": "",
+      "definer": true,
+      "config": [
+        "search_path=public, pg_temp"
+      ],
+      "acl": "{fixture_owner=X/fixture_owner,service_role=X/fixture_owner}",
+      "ddl": "CREATE OR REPLACE FUNCTION public.bluecode_schema_version()\n RETURNS integer\n LANGUAGE sql\n STABLE SECURITY DEFINER\n SET search_path TO 'public', 'pg_temp'\nAS $function$ select 10 $function$\n"
+    },
+    {
+      "name": "claim_campaign_delivery",
+      "args": "",
+      "definer": false,
+      "config": [
+        "search_path=public"
+      ],
+      "acl": "{fixture_owner=X/fixture_owner,service_role=X/fixture_owner}",
+      "ddl": "CREATE OR REPLACE FUNCTION public.claim_campaign_delivery()\n RETURNS jsonb\n LANGUAGE plpgsql\n SET search_path TO 'public'\nAS $function$\ndeclare x record; job uuid;\nbegin\n perform pg_advisory_xact_lock(77132019);\n for x in\n select p.id prospect_id,p.startup_id,p.company,d.email,d.name,t.id template_id,t.subject,t.body,\n   ev.description evidence,ev.evidence_url,sender.address, billing_cycle_start(s.started_at,now()) cycle_start,pl.max_initial_emails\n from prospects p\n join startups st on st.id=p.startup_id and st.status='active'\n join campaign_senders sender on sender.startup_id=p.startup_id\n join lateral (select * from subscriptions where startup_id=p.startup_id order by created_at desc limit 1) s on true\n join plans pl on pl.code=s.plan_code\n join lateral (select * from campaign_templates where startup_id=p.startup_id and cycle=billing_cycle_start(s.started_at,now())\n   order by approved_at desc limit 1) t on true\n join decision_makers d on d.prospect_id=p.id and d.is_primary and d.provenance='Hunter'\n join lateral (select description,evidence_url from prospect_signals where prospect_id=p.id and confidence='verified'\n   and evidence_url like 'https://%' order by observed_at desc nulls last limit 1) ev on true\n where s.status in ('active','trialing') and (s.ends_at is null or s.ends_at>now()) and p.icp_fit_score>=70\n and exists(select from icps where id=p.icp_id and is_approved)\n and p.data_expires_at>now() and d.data_expires_at>now() and d.verification='valid' and d.email is not null\n and not exists(select from hunter_suppressions where domain=p.domain)\n and not exists(select from outreach where prospect_id=p.id and status in ('sent','replied','closed'))\n and not exists(select from hunter_allowances a where a.startup_id=p.startup_id and a.kind='initial_email' and a.item_hash=md5(lower(d.email)))\n and (select count(*) from hunter_allowances a where a.startup_id=p.startup_id and a.kind='initial_email' and a.cycle=t.cycle)<pl.max_initial_emails\n order by t.approved_at,p.id limit 1\n loop\n   perform hunter_charge(x.startup_id,x.cycle_start,'initial_email',lower(x.email),x.max_initial_emails);\n   insert into campaign_deliveries(template_id,prospect_id) values(x.template_id,x.prospect_id) returning id into job;\n   return to_jsonb(x)||jsonb_build_object('id',job);\n end loop;\n return null;\nend $function$\n"
+    },
+    {
+      "name": "claim_due_followup",
+      "args": "",
+      "definer": false,
+      "config": [
+        "search_path=public, pg_temp"
+      ],
+      "acl": "{fixture_owner=X/fixture_owner,service_role=X/fixture_owner}",
+      "ddl": "CREATE OR REPLACE FUNCTION public.claim_due_followup()\n RETURNS SETOF followup_sequences\n LANGUAGE sql\n SET search_path TO 'public', 'pg_temp'\nAS $function$\n with candidate as (\n select id from followup_sequences where status in ('new','waiting','due') and next_at<=now()\n and (retry_at is null or retry_at<=now()) and (lease_until is null or lease_until<=now())\n order by next_at,id limit 1 for update skip locked\n )\n update followup_sequences s set lease_id=gen_random_uuid(), lease_until=now()+interval '3 minutes'\n from candidate where s.id=candidate.id returning s.*\n$function$\n"
+    },
+    {
+      "name": "claim_gmail_thread",
+      "args": "",
+      "definer": false,
+      "config": [
+        "search_path=public, pg_temp"
+      ],
+      "acl": "{fixture_owner=X/fixture_owner,service_role=X/fixture_owner}",
+      "ddl": "CREATE OR REPLACE FUNCTION public.claim_gmail_thread()\n RETURNS jsonb\n LANGUAGE sql\n SET search_path TO 'public', 'pg_temp'\nAS $function$\n  with due as (\n    select m.id from mail_messages m\n    join mailbox_connections c on c.startup_id=m.startup_id and c.provider='google' and c.connected and c.email=m.sender\n    join startups s on s.id=m.startup_id and s.status='active'\n    where m.thread_id is not null and m.next_check_at <= now() and m.created_at >= now() - interval '30 days'\n    order by m.next_check_at, m.id limit 1 for update of m skip locked\n  ), leased as (\n    update mail_messages m set next_check_at=now()+interval '15 minutes' from due where m.id=due.id returning m.*\n  ) select to_jsonb(leased) from leased\n$function$\n"
+    },
+    {
+      "name": "followup_history",
+      "args": "",
+      "definer": false,
+      "config": null,
+      "acl": null,
+      "ddl": "CREATE OR REPLACE FUNCTION public.followup_history()\n RETURNS trigger\n LANGUAGE plpgsql\nAS $function$\nbegin\n if tg_op='INSERT' or (old.status,old.stage,old.approved) is distinct from (new.status,new.stage,new.approved) then\n  new.history := new.history || jsonb_build_array(jsonb_build_object('at',now(),'status',new.status,'stage',new.stage,'approved',new.approved));\n end if;\n return new;\nend $function$\n"
+    },
+    {
+      "name": "founder_contact_counts",
+      "args": "p_startup uuid",
+      "definer": false,
+      "config": [
+        "search_path=public, pg_temp"
+      ],
+      "acl": "{fixture_owner=X/fixture_owner,service_role=X/fixture_owner}",
+      "ddl": "CREATE OR REPLACE FUNCTION public.founder_contact_counts(p_startup uuid)\n RETURNS jsonb\n LANGUAGE sql\n STABLE\n SET search_path TO 'public', 'pg_temp'\nAS $function$\n  select jsonb_build_object('total',count(*),'primaryContacts',count(*) filter(where \"isPrimary\"),\n    'verified',count(*) filter(where lower(verification) in ('valid','verified')))\n  from founder_contacts where startup_id=p_startup\n$function$\n"
+    },
+    {
+      "name": "founder_counts",
+      "args": "p_startup uuid",
+      "definer": false,
+      "config": [
+        "search_path=public, pg_temp"
+      ],
+      "acl": "{fixture_owner=X/fixture_owner,service_role=X/fixture_owner}",
+      "ddl": "CREATE OR REPLACE FUNCTION public.founder_counts(p_startup uuid)\n RETURNS jsonb\n LANGUAGE sql\n STABLE\n SET search_path TO 'public', 'pg_temp'\nAS $function$\n  select jsonb_build_object('total',count(*),'qualified',count(*) filter(where score>=70),\n    'hot',count(*) filter(where priority='Hot'),\n    'high',count(*) filter(where priority='High'),\n    'medium',count(*) filter(where priority='Medium'),\n    'low',count(*) filter(where priority='Low'),\n    'unscored',count(*) filter(where priority='Unscored'),\n    'contactedStage',count(*) filter(where status in ('Contacted','Interested','Meeting requested','Meeting booked') or status ilike '%follow-up%'),\n    'followUpStage',count(*) filter(where status ilike '%follow-up%'),\n    'withDraft',(select count(distinct o.prospect_id) from outreach o join prospects p on p.startup_id=o.startup_id and p.id=o.prospect_id\n    where o.startup_id=p_startup and p.source not ilike 'Illustrative mock record%'))\n  from founder_prospect_cards where startup_id=p_startup\n$function$\n"
+    },
+    {
+      "name": "founder_pipeline_counts",
+      "args": "p_startup uuid",
+      "definer": false,
+      "config": [
+        "search_path=public, pg_temp"
+      ],
+      "acl": "{fixture_owner=X/fixture_owner,service_role=X/fixture_owner}",
+      "ddl": "CREATE OR REPLACE FUNCTION public.founder_pipeline_counts(p_startup uuid)\n RETURNS jsonb\n LANGUAGE sql\n STABLE\n SET search_path TO 'public', 'pg_temp'\nAS $function$\n  select jsonb_build_object('positiveReplies',count(*) filter(where intent='positive'),\n    'bookingLinksSent',count(*) filter(where \"bookingLinkSent\"),'meetingsBooked',count(*) filter(where \"meetingBooked\"),\n    'followUpsNeeded',count(*) filter(where \"followUpDue\"),'stages',jsonb_build_object(\n    'Ready to contact',count(*) filter(where stage='Ready to contact'),\n    'Contacted',count(*) filter(where stage='Contacted'),\n    'Interested',count(*) filter(where stage='Interested'),\n    'Booking link sent',count(*) filter(where stage='Booking link sent'),\n    'Meeting booked',count(*) filter(where stage='Meeting booked'),\n    'Not interested',count(*) filter(where stage='Not interested')))\n  from founder_pipeline_rows where startup_id=p_startup\n$function$\n"
+    },
+    {
+      "name": "founder_profile_compat",
+      "args": "",
+      "definer": false,
+      "config": [
+        "search_path=public, pg_temp"
+      ],
+      "acl": null,
+      "ddl": "CREATE OR REPLACE FUNCTION public.founder_profile_compat()\n RETURNS trigger\n LANGUAGE plpgsql\n SET search_path TO 'public', 'pg_temp'\nAS $function$\ndeclare\n  profile jsonb := coalesce(new.ui->'profile','{}'::jsonb);\n  previous jsonb := coalesce(old.ui->'profile','{}'::jsonb);\n  mapping jsonb := '{\"industry\":\"industry\",\"customIndustry\":\"custom_industry\",\"companySize\":\"company_size\",\"country\":\"country\",\"businessAddress\":\"business_address\",\"website\":\"website\",\"problemSolved\":\"problem_solved\",\"portfolioUrl\":\"portfolio_url\",\"portfolioLinkName\":\"portfolio_link_name\",\"senderEmail\":\"sender_email\",\"sendingDomain\":\"sending_domain\"}';\n  entry record;\n  changed jsonb := '{}';\nbegin\n  for entry in select key, value from jsonb_each_text(mapping) loop\n    if jsonb_typeof(profile->entry.key) = 'string'\n       and profile->entry.key is distinct from previous->entry.key then\n      changed := changed || jsonb_build_object(entry.value, profile->entry.key);\n    elsif to_jsonb(new)->entry.value is distinct from to_jsonb(old)->entry.value then\n      profile := profile || jsonb_build_object(entry.key, to_jsonb(new)->entry.value);\n    end if;\n  end loop;\n  new := jsonb_populate_record(new,changed);\n  new.ui := jsonb_set(new.ui,'{profile}',profile);\n  return new;\nend $function$\n"
+    },
+    {
+      "name": "founder_report",
+      "args": "p_startup uuid, p_from timestamp with time zone, p_to timestamp with time zone",
+      "definer": false,
+      "config": [
+        "search_path=public, pg_temp"
+      ],
+      "acl": "{fixture_owner=X/fixture_owner,service_role=X/fixture_owner}",
+      "ddl": "CREATE OR REPLACE FUNCTION public.founder_report(p_startup uuid, p_from timestamp with time zone, p_to timestamp with time zone)\n RETURNS jsonb\n LANGUAGE sql\n STABLE\n SET search_path TO 'public', 'pg_temp'\nAS $function$\n  with p as (select id,created_at,icp_fit_score,pipeline_status,status_changed_at from prospects\n    where startup_id=p_startup and source not ilike 'Illustrative mock record%'),\n  o as (select o.id,o.prospect_id,o.created_at,o.sent_at,o.status from outreach o join p on p.id=o.prospect_id where o.startup_id=p_startup),\n  replies as (select distinct o.prospect_id,r.intent from o join outreach_replies r on r.outreach_id=o.id\n    where r.startup_id=p_startup and r.received_at>=p_from and r.received_at<p_to),\n  sent as (select prospect_id from o where sent_at>=p_from and sent_at<p_to union\n    select o.prospect_id from o join mail_messages m on m.outreach_id=o.id and m.startup_id=p_startup\n    where m.submission='SUBMITTED' and m.created_at>=p_from and m.created_at<p_to)\n  select jsonb_build_object(\n    'total',count(*) filter(where created_at>=p_from and created_at<p_to),\n    'qualified',count(*) filter(where created_at>=p_from and created_at<p_to and icp_fit_score>=70),\n    'drafts',(select count(*) from o where created_at>=p_from and created_at<p_to),\n    'queued',(select count(*) from o where created_at>=p_from and created_at<p_to and lower(status) in ('queued','scheduled','approved')),\n    'decisionMakers',(select count(*) from decision_makers d join p on p.id=d.prospect_id where d.startup_id=p_startup and d.created_at>=p_from and d.created_at<p_to),\n    'contacted',(select count(*) from sent),'replies',(select count(distinct prospect_id) from replies),\n    'positive',(select count(*) from replies where intent='positive'),\n    'neutral',(select count(*) from replies where intent='neutral'),\n    'negative',(select count(*) from replies where intent='negative'),\n    'booked',count(*) filter(where lower(pipeline_status)='meeting booked' and status_changed_at>=p_from and status_changed_at<p_to),\n    'requested',count(*) filter(where lower(pipeline_status) in ('meeting requested','meeting booked') and status_changed_at>=p_from and status_changed_at<p_to))\n  from p\n$function$\n"
+    },
+    {
+      "name": "founder_save_profile",
+      "args": "p_startup uuid, p_user uuid, p_account jsonb, p_company jsonb, p_preferences jsonb, p_documents jsonb",
+      "definer": false,
+      "config": [
+        "search_path=public, pg_temp"
+      ],
+      "acl": "{fixture_owner=X/fixture_owner,service_role=X/fixture_owner}",
+      "ddl": "CREATE OR REPLACE FUNCTION public.founder_save_profile(p_startup uuid, p_user uuid, p_account jsonb, p_company jsonb, p_preferences jsonb, p_documents jsonb)\n RETURNS void\n LANGUAGE plpgsql\n SET search_path TO 'public', 'pg_temp'\nAS $function$\ndeclare\n  change jsonb;\n  doc jsonb;\n  existing uuid;\nbegin\n  perform 1 from startups where id=p_startup for update;\n  perform 1 from users where id=p_user and startup_id=p_startup;\n  if not found then raise no_data_found; end if;\n  if p_company <> '{}' then\n    update startups set\n      company_name = case when p_company ? 'companyName' then p_company->>'companyName' else company_name end,\n      industry = case when p_company ? 'industry' then p_company->>'industry' else industry end,\n      custom_industry = case when p_company ? 'customIndustry' then p_company->>'customIndustry' else custom_industry end,\n      company_size = case when p_company ? 'companySize' then p_company->>'companySize' else company_size end,\n      country = case when p_company ? 'country' then p_company->>'country' else country end,\n      business_address = case when p_company ? 'businessAddress' then p_company->>'businessAddress' else business_address end,\n      website = case when p_company ? 'website' then p_company->>'website' else website end,\n      product = case when p_company ? 'product' then p_company->>'product' else product end,\n      problem_solved = case when p_company ? 'problemSolved' then p_company->>'problemSolved' else problem_solved end,\n      customers = case when p_company ? 'customers' then p_company->>'customers' else customers end,\n      geography = case when p_company ? 'geography' then p_company->>'geography' else geography end,\n      portfolio_url = case when p_company ? 'portfolioUrl' then p_company->>'portfolioUrl' else portfolio_url end,\n      portfolio_link_name = case when p_company ? 'portfolioLinkName' then p_company->>'portfolioLinkName' else portfolio_link_name end,\n      sender_email = case when p_company ? 'senderEmail' then p_company->>'senderEmail' else sender_email end,\n      sending_domain = case when p_company ? 'sendingDomain' then p_company->>'sendingDomain' else sending_domain end,\n      booking_url = case when p_company ? 'bookingUrl' then p_company->>'bookingUrl' else booking_url end,\n      setup_complete = coalesce((p_company->>'setupComplete')::boolean,setup_complete)\n    where id=p_startup;\n  end if;\n  if p_account <> '{}' or p_preferences <> '{}' then\n    update users set\n      name = coalesce(p_account->>'name',name),\n      designation = coalesce(p_account->>'designation',designation),\n      mobile_number = coalesce(p_account->>'mobileNumber',mobile_number),\n      contact_email = coalesce(p_account->>'contactEmail',contact_email),\n      notification_preferences = notification_preferences || p_preferences\n    where id=p_user and startup_id=p_startup;\n  end if;\n  for change in select value from jsonb_array_elements(p_documents) loop\n    doc := change->'document';\n    if change->>'op' = 'add' then\n      insert into documents(startup_id,client_ref,name,category,mime_type,size_bytes,content_data)\n      values(p_startup,doc->>'id',doc->>'name',doc->>'category',doc->>'type',(doc->>'size')::int,doc->>'dataUrl')\n      on conflict(startup_id,client_ref) do nothing;\n      if not found and not exists(select 1 from documents where startup_id=p_startup and client_ref=doc->>'id'\n        and content_data=doc->>'dataUrl' and name=doc->>'name' and category=doc->>'category' and mime_type=doc->>'type') then\n        raise unique_violation;\n      end if;\n    else\n      existing := (change->>'id')::uuid;\n      if change->>'op'='remove' then\n        delete from documents where id=existing and startup_id=p_startup;\n      elsif change->>'op'='replace' then\n        update documents set name=doc->>'name',category=doc->>'category',mime_type=doc->>'type',\n          size_bytes=(doc->>'size')::int,content_data=doc->>'dataUrl', uploaded_at=now()\n        where id=existing and startup_id=p_startup;\n        if not found then raise no_data_found; end if;\n      else raise invalid_parameter_value; end if;\n    end if;\n  end loop;\n  if jsonb_array_length(p_documents)>0 and exists (\n    select 1 from documents where startup_id=p_startup having count(*)>10 or sum(size_bytes)>1572864\n  ) then raise exception using errcode='22023', message='Document limit exceeded'; end if;\nend $function$\n"
+    },
+    {
+      "name": "founder_usage",
+      "args": "p_startup uuid, p_since timestamp with time zone, p_until timestamp with time zone",
+      "definer": false,
+      "config": [
+        "search_path=public, pg_temp"
+      ],
+      "acl": "{fixture_owner=X/fixture_owner,service_role=X/fixture_owner}",
+      "ddl": "CREATE OR REPLACE FUNCTION public.founder_usage(p_startup uuid, p_since timestamp with time zone, p_until timestamp with time zone)\n RETURNS TABLE(kind text, units bigint, cost numeric)\n LANGUAGE sql\n STABLE\n SET search_path TO 'public', 'pg_temp'\nAS $function$\n  select u.kind,sum(u.units),sum(u.cost_inr) from usage_events u\n  where u.startup_id=p_startup and u.created_at>=p_since and (p_until is null or u.created_at<p_until)\n  group by u.kind\n$function$\n"
+    },
+    {
+      "name": "hunter_charge",
+      "args": "sid uuid, period_start timestamp with time zone, metric text, item text, allowance integer",
+      "definer": false,
+      "config": [
+        "search_path=public"
+      ],
+      "acl": "{fixture_owner=X/fixture_owner,service_role=X/fixture_owner}",
+      "ddl": "CREATE OR REPLACE FUNCTION public.hunter_charge(sid uuid, period_start timestamp with time zone, metric text, item text, allowance integer)\n RETURNS void\n LANGUAGE plpgsql\n SET search_path TO 'public'\nAS $function$\nbegin\n  insert into hunter_allowances values(sid,period_start,metric,md5(item)) on conflict do nothing;\n  if found and (select count(*) from hunter_allowances where startup_id=sid and cycle=period_start and kind=metric)>allowance\n  then raise exception 'allowance exhausted'; end if;\nend $function$\n"
+    },
+    {
+      "name": "hunter_save",
+      "args": "p_sid uuid, p_icp uuid, p_company jsonb, p_contact jsonb",
+      "definer": false,
+      "config": [
+        "search_path=public"
+      ],
+      "acl": "{fixture_owner=X/fixture_owner,service_role=X/fixture_owner}",
+      "ddl": "CREATE OR REPLACE FUNCTION public.hunter_save(p_sid uuid, p_icp uuid, p_company jsonb, p_contact jsonb)\n RETURNS jsonb\n LANGUAGE plpgsql\n SET search_path TO 'public'\nAS $function$\ndeclare\n d text:=lower(p_company->>'domain'); s subscriptions; plan plans; p prospects;\n cycle_start timestamptz; score int:=(p_company->>'score')::int;\nbegin\n perform pg_advisory_xact_lock(hashtextextended(d,1));\n perform pg_advisory_xact_lock(hashtextextended(p_sid::text,2));\n if exists(select 1 from hunter_suppressions where domain=d) then return null; end if;\n select * into s from subscriptions where startup_id=p_sid order by created_at desc limit 1;\n if s.id is null or s.status not in ('active','trialing') or s.ends_at<=now()\n or not exists(select from icps where id=p_icp and startup_id=p_sid and is_approved)\n then raise exception 'search no longer eligible'; end if;\n select * into strict plan from plans where code=s.plan_code;\n cycle_start:=billing_cycle_start(s.started_at,now());\n select * into p from prospects where startup_id=p_sid and lower(domain)=d;\n if p.id is not null and lower(p.source)<>'hunter' then\n   if p_contact is not null then return null; end if;\n   return to_jsonb(p);\n end if;\n if p.id is null then\n   perform hunter_charge(p_sid,cycle_start,'prospect',d,plan.max_prospects);\n   insert into prospects(startup_id,company,domain,source) values(p_sid,p_company->>'company',d,'Hunter') returning * into p;\n end if;\n if score>=70 then perform hunter_charge(p_sid,cycle_start,'lead',d,plan.max_qualified_leads); end if;\n if p.data_expires_at>now() and p.icp_fit_score>0 and score=0 and p.icp_id=p_icp and p_contact is null then return to_jsonb(p); end if;\n update prospects set industry=nullif(p_company->>'industry',''),location=nullif(p_company->>'country',''),\n   company_size=nullif(p_company->>'size',''),icp_id=p_icp,website='https://'||d,\n   icp_fit_score=score,fit_reasons=array(select jsonb_array_elements_text(p_company->'fit')),\n   icp_evaluated=true,score_source='hunter-icp',data_expires_at=now()+interval '30 days'\n where id=p.id returning * into p;\n if p_contact is not null then\n   if score<70 then raise exception 'search no longer eligible'; end if;\n   if exists(select from decision_makers where prospect_id=p.id and provenance is distinct from 'Hunter'\n      and (is_primary or lower(email)=lower(p_contact->>'email'))) then return null; end if;\n   perform hunter_charge(p_sid,cycle_start,'contact',d,plan.max_dm_searches);\n   update decision_makers set is_primary=false where prospect_id=p.id and provenance='Hunter'\n     and is_primary and lower(email) is distinct from lower(p_contact->>'email');\n   insert into decision_makers(startup_id,prospect_id,name,position,email,confidence,verification,provenance,is_primary,is_decision_maker,data_expires_at)\n   values(p_sid,p.id,p_contact->>'name',p_contact->>'position',lower(p_contact->>'email'),(p_contact->>'confidence')::int,\n     p_contact->>'verification','Hunter',true,true,now()+interval '30 days')\n   on conflict (prospect_id,lower(email)) where email is not null do update set\n     name=excluded.name, position=excluded.position, confidence=excluded.confidence,\n     verification=excluded.verification, is_primary=true, is_decision_maker=true,\n     data_expires_at=excluded.data_expires_at;\n end if;\n return to_jsonb(p);\nend $function$\n"
+    },
+    {
+      "name": "hunter_suppress",
+      "args": "p_domain text",
+      "definer": false,
+      "config": [
+        "search_path=public"
+      ],
+      "acl": "{fixture_owner=X/fixture_owner,service_role=X/fixture_owner}",
+      "ddl": "CREATE OR REPLACE FUNCTION public.hunter_suppress(p_domain text)\n RETURNS void\n LANGUAGE plpgsql\n SET search_path TO 'public'\nAS $function$\nbegin\n perform pg_advisory_xact_lock(hashtextextended(lower(p_domain),1));\n insert into hunter_suppressions values(lower(p_domain)) on conflict do nothing;\n delete from prospects where lower(domain)=lower(p_domain) and lower(source)='hunter';\nend $function$\n"
+    },
+    {
+      "name": "purge_expired_provider_data",
+      "args": "",
+      "definer": false,
+      "config": [
+        "search_path=pg_catalog, public, pg_temp"
+      ],
+      "acl": "{fixture_owner=X/fixture_owner,service_role=X/fixture_owner}",
+      "ddl": "CREATE OR REPLACE FUNCTION public.purge_expired_provider_data()\n RETURNS void\n LANGUAGE plpgsql\n SET search_path TO 'pg_catalog', 'public', 'pg_temp'\nAS $function$\nbegin\n  delete from decision_makers\n    where lower(coalesce(provenance, '')) = 'hunter'\n      and data_expires_at is not null and data_expires_at < now();\n  delete from prospects\n    where lower(coalesce(source, '')) = 'hunter'\n      and data_expires_at is not null and data_expires_at < now();\nend;\n$function$\n"
+    },
+    {
+      "name": "queue_gmail_followup",
+      "args": "mid uuid, submitted timestamp with time zone",
+      "definer": false,
+      "config": [
+        "search_path=public, pg_temp"
+      ],
+      "acl": "{fixture_owner=X/fixture_owner,service_role=X/fixture_owner}",
+      "ddl": "CREATE OR REPLACE FUNCTION public.queue_gmail_followup(mid uuid, submitted timestamp with time zone)\n RETURNS void\n LANGUAGE sql\n SET search_path TO 'public', 'pg_temp'\nAS $function$\n insert into followup_sequences(startup_id,outreach_id,original_id,original_sent_at,next_at,first_body,final_body)\n select m.startup_id,o.id,m.id,submitted,submitted,\n 'Hello, I wanted to follow up on my earlier email about ' || p.company || '. Would a brief conversation be useful?',\n 'Hello, one final follow-up on my earlier note about ' || p.company || '. If the timing is not right, I will leave it here. Thank you for your time.'\n from mail_messages m join outreach o on o.id=m.outreach_id and o.startup_id=m.startup_id\n join prospects p on p.id=o.prospect_id\n where m.id=mid and m.submission='SUBMITTED' and m.thread_id is not null and m.gmail_id is not null and m.request_key='outreach:'||o.id\n and not exists(select from follow_ups f where f.outreach_id=o.id and f.status in ('sent','recorded','cancelled'))\n and not exists(select from outreach_replies r where r.outreach_id=o.id)\n on conflict(outreach_id) do nothing\n$function$\n"
+    },
+    {
+      "name": "queue_submitted_outreach",
+      "args": "",
+      "definer": false,
+      "config": null,
+      "acl": null,
+      "ddl": "CREATE OR REPLACE FUNCTION public.queue_submitted_outreach()\n RETURNS trigger\n LANGUAGE plpgsql\nAS $function$\nbegin perform public.queue_gmail_followup(new.id,now()); return new; end $function$\n"
+    },
+    {
+      "name": "register_startup_user",
+      "args": "p_name text, p_email text, p_password_hash text, p_trial_ends_at timestamp with time zone, p_legal_consents jsonb, p_ip text, p_user_agent text",
+      "definer": true,
+      "config": [
+        "search_path=public, pg_temp"
+      ],
+      "acl": "{fixture_owner=X/fixture_owner,service_role=X/fixture_owner}",
+      "ddl": "CREATE OR REPLACE FUNCTION public.register_startup_user(p_name text, p_email text, p_password_hash text, p_trial_ends_at timestamp with time zone, p_legal_consents jsonb DEFAULT '[]'::jsonb, p_ip text DEFAULT NULL::text, p_user_agent text DEFAULT NULL::text)\n RETURNS SETOF users\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'public', 'pg_temp'\nAS $function$\ndeclare\n  v_startup_id uuid;\n  v_user users%rowtype;\n  v_session_id uuid := gen_random_uuid();\n  v_count integer;\nbegin\n  if jsonb_typeof(coalesce(p_legal_consents, '[]'::jsonb)) <> 'array' then\n    raise exception 'Legal consents must be an array' using errcode = '22023';\n  end if;\n\n  select count(distinct consent->>'documentId') into v_count\n  from jsonb_array_elements(coalesce(p_legal_consents, '[]'::jsonb)) as items(consent)\n  where consent->>'accepted' = 'true'\n    and consent->>'version' = 'demo-2026-11-06'\n    and consent->>'documentId' in ('terms', 'privacy', 'ai', 'email');\n  if jsonb_array_length(coalesce(p_legal_consents, '[]'::jsonb)) not in (0, 4)\n     or (jsonb_array_length(coalesce(p_legal_consents, '[]'::jsonb)) = 4 and v_count <> 4) then\n    raise exception 'All current legal agreements must be accepted' using errcode = '22023';\n  end if;\n\n  insert into startups default values returning id into v_startup_id;\n\n  insert into users (startup_id, name, email, password_hash, role)\n  values (v_startup_id, trim(p_name), lower(trim(p_email)), p_password_hash, 'owner')\n  returning * into v_user;\n\n  insert into subscriptions (startup_id, plan_code, status, ends_at)\n  values (v_startup_id, 'trial', 'trialing', p_trial_ends_at);\n\n  insert into mailbox_connections (startup_id, provider)\n  values (v_startup_id, 'google'), (v_startup_id, 'microsoft');\n\n  if jsonb_array_length(coalesce(p_legal_consents, '[]'::jsonb)) = 4 then\n    insert into legal_acceptances (\n      startup_id, user_id, document_id, document_title, document_version,\n      accepted, opened_at, read_at, accepted_at, ip, user_agent, session_id\n    )\n    select v_startup_id, v_user.id, consent->>'documentId',\n      left(coalesce(consent->>'documentTitle', consent->>'documentId'), 200),\n      consent->>'version', true,\n      nullif(consent->>'openedAt', '')::timestamptz,\n      nullif(consent->>'readAt', '')::timestamptz,\n      now(), nullif(p_ip, '')::inet, left(p_user_agent, 1000), v_session_id\n    from jsonb_array_elements(p_legal_consents) as items(consent);\n  end if;\n\n  return next v_user;\n  return;\nend;\n$function$\n"
+    },
+    {
+      "name": "reserve_followup_message",
+      "args": "sequence_id uuid, lease uuid, payload jsonb",
+      "definer": false,
+      "config": [
+        "search_path=public, pg_temp"
+      ],
+      "acl": "{fixture_owner=X/fixture_owner,service_role=X/fixture_owner}",
+      "ddl": "CREATE OR REPLACE FUNCTION public.reserve_followup_message(sequence_id uuid, lease uuid, payload jsonb)\n RETURNS void\n LANGUAGE plpgsql\n SET search_path TO 'public', 'pg_temp'\nAS $function$\ndeclare job followup_sequences;\nbegin\n select * into strict job from followup_sequences where id=sequence_id and lease_id=lease\n and lease_until>now() and approved and status in ('waiting','due') and stage in (1,2) for update;\n if payload->>'request_key' <> 'followup:'||job.outreach_id||':'||job.stage then\n   raise exception 'Follow-up stage changed'; end if;\n insert into mail_messages(id,startup_id,outreach_id,request_key,tracking_token,sender,recipient,subject,links)\n values((payload->>'id')::uuid,job.startup_id,job.outreach_id,payload->>'request_key',\n (payload->>'tracking_token')::uuid,payload->>'sender',payload->>'recipient',payload->>'subject',payload->'links');\nend $function$\n"
+    },
+    {
+      "name": "set_updated_at",
+      "args": "",
+      "definer": false,
+      "config": null,
+      "acl": null,
+      "ddl": "CREATE OR REPLACE FUNCTION public.set_updated_at()\n RETURNS trigger\n LANGUAGE plpgsql\nAS $function$\nbegin new.updated_at = now(); return new; end $function$\n"
+    },
+    {
+      "name": "stop_followup_observation",
+      "args": "",
+      "definer": false,
+      "config": null,
+      "acl": null,
+      "ddl": "CREATE OR REPLACE FUNCTION public.stop_followup_observation()\n RETURNS trigger\n LANGUAGE plpgsql\nAS $function$\nbegin\n update public.followup_sequences s set status=case when new.kind='REPLIED' then 'replied' else 'cancelled' end,\n next_at=null,lease_id=null,lease_until=null,last_error=null\n from public.mail_messages m where m.id=new.message_id and s.outreach_id=m.outreach_id\n and s.status in ('new','waiting','due','paused');\n return new;\nend $function$\n"
+    }
+  ],
+  "views": [
+    {
+      "name": "founder_contacts",
+      "definition": " SELECT d.startup_id,\n    d.id,\n    d.prospect_id AS \"prospectId\",\n    p.company,\n    p.industry,\n    d.name AS person,\n    d.\"position\" AS role,\n    d.email,\n    p.icp_fit_score AS score,\n    d.is_primary AS \"isPrimary\",\n    d.verification\n   FROM (decision_makers d\n     JOIN prospects p ON (((p.startup_id = d.startup_id) AND (p.id = d.prospect_id))))\n  WHERE (p.source !~~* 'Illustrative mock record%'::text);"
+    },
+    {
+      "name": "founder_pipeline_rows",
+      "definition": " SELECT c.startup_id,\n    c.id,\n    c.company,\n    c.industry,\n    c.person,\n    c.score,\n    c.status,\n    r.intent,\n    evidence.booked AS \"meetingBooked\",\n    evidence.booking AS \"bookingLinkSent\",\n    evidence.due AS \"followUpDue\",\n        CASE\n            WHEN evidence.booked THEN 'Meeting booked'::text\n            WHEN ((r.intent = 'negative'::text) OR (lower(c.status) = ANY (ARRAY['not interested'::text, 'rejected'::text, 'do not contact'::text]))) THEN 'Not interested'::text\n            WHEN evidence.booking THEN 'Booking link sent'::text\n            WHEN ((r.intent = 'positive'::text) OR (lower(c.status) = 'interested'::text)) THEN 'Interested'::text\n            WHEN (evidence.sent OR (r.intent IS NOT NULL) OR (lower(c.status) = 'contacted'::text)) THEN 'Contacted'::text\n            ELSE 'Ready to contact'::text\n        END AS stage\n   FROM (((founder_prospect_cards c\n     JOIN prospects p ON (((p.id = c.id) AND (p.startup_id = c.startup_id))))\n     LEFT JOIN LATERAL ( SELECT rr.intent\n           FROM (outreach o\n             JOIN outreach_replies rr ON (((rr.startup_id = o.startup_id) AND (rr.outreach_id = o.id))))\n          WHERE ((o.startup_id = c.startup_id) AND (o.prospect_id = c.id))\n          ORDER BY rr.received_at DESC, rr.id\n         LIMIT 1) r ON (true))\n     CROSS JOIN LATERAL ( SELECT ((lower(c.status) = ANY (ARRAY['booked'::text, 'meeting booked'::text])) OR (COALESCE((p.ui ->> 'meetingBooked'::text), ''::text) = 'true'::text) OR (NULLIF((p.ui ->> 'meetingBookedAt'::text), ''::text) IS NOT NULL)) AS booked,\n            ((lower(c.status) = ANY (ARRAY['booking link sent'::text, 'link sent'::text])) OR (COALESCE((p.ui ->> 'bookingLinkSent'::text), ''::text) = 'true'::text) OR (NULLIF((p.ui ->> 'bookingLinkSentAt'::text), ''::text) IS NOT NULL)) AS booking,\n            (EXISTS ( SELECT 1\n                   FROM (outreach o\n                     JOIN follow_ups f ON (((f.startup_id = o.startup_id) AND (f.outreach_id = o.id))))\n                  WHERE ((o.startup_id = c.startup_id) AND (o.prospect_id = c.id) AND (f.status = 'pending'::text) AND (f.due_at <= now())))) AS due,\n            (EXISTS ( SELECT 1\n                   FROM outreach o\n                  WHERE ((o.startup_id = c.startup_id) AND (o.prospect_id = c.id) AND ((o.sent_at IS NOT NULL) OR (EXISTS ( SELECT 1\n                           FROM mail_messages m\n                          WHERE ((m.startup_id = o.startup_id) AND (m.outreach_id = o.id) AND (m.submission = 'SUBMITTED'::text)))))))) AS sent) evidence);"
+    },
+    {
+      "name": "founder_prospect_cards",
+      "definition": " SELECT p.startup_id,\n    p.id,\n    p.company,\n    p.industry,\n    p.location,\n    p.company_size AS size,\n    p.domain,\n    p.icp_fit_score AS score,\n    COALESCE(p.priority, 'Unscored'::text) AS priority,\n    p.pipeline_status AS status,\n    p.fit_reasons[1:2] AS fit,\n    p.why_now AS \"whyNow\",\n    d.name AS person,\n    d.\"position\" AS role\n   FROM (prospects p\n     LEFT JOIN decision_makers d ON (((d.startup_id = p.startup_id) AND (d.prospect_id = p.id) AND d.is_primary)))\n  WHERE (p.source !~~* 'Illustrative mock record%'::text);"
+    }
+  ],
+  "triggers": [
+    {
+      "name": "trg_startups_upd",
+      "tab": "startups",
+      "ddl": "CREATE TRIGGER trg_startups_upd BEFORE UPDATE ON public.startups FOR EACH ROW EXECUTE FUNCTION set_updated_at()"
+    },
+    {
+      "name": "trg_icps_upd",
+      "tab": "icps",
+      "ddl": "CREATE TRIGGER trg_icps_upd BEFORE UPDATE ON public.icps FOR EACH ROW EXECUTE FUNCTION set_updated_at()"
+    },
+    {
+      "name": "trg_prospects_upd",
+      "tab": "prospects",
+      "ddl": "CREATE TRIGGER trg_prospects_upd BEFORE UPDATE ON public.prospects FOR EACH ROW EXECUTE FUNCTION set_updated_at()"
+    },
+    {
+      "name": "trg_outreach_upd",
+      "tab": "outreach",
+      "ddl": "CREATE TRIGGER trg_outreach_upd BEFORE UPDATE ON public.outreach FOR EACH ROW EXECUTE FUNCTION set_updated_at()"
+    },
+    {
+      "name": "trg_documents_upd",
+      "tab": "documents",
+      "ddl": "CREATE TRIGGER trg_documents_upd BEFORE UPDATE ON public.documents FOR EACH ROW EXECUTE FUNCTION set_updated_at()"
+    },
+    {
+      "name": "admin_users_set_updated_at",
+      "tab": "admin_users",
+      "ddl": "CREATE TRIGGER admin_users_set_updated_at BEFORE UPDATE ON public.admin_users FOR EACH ROW EXECUTE FUNCTION set_updated_at()"
+    },
+    {
+      "name": "followup_history",
+      "tab": "followup_sequences",
+      "ddl": "CREATE TRIGGER followup_history BEFORE INSERT OR UPDATE ON public.followup_sequences FOR EACH ROW EXECUTE FUNCTION followup_history()"
+    },
+    {
+      "name": "followup_start",
+      "tab": "mail_messages",
+      "ddl": "CREATE TRIGGER followup_start AFTER UPDATE OF submission ON public.mail_messages FOR EACH ROW WHEN (((new.submission = 'SUBMITTED'::text) AND (old.submission <> new.submission))) EXECUTE FUNCTION queue_submitted_outreach()"
+    },
+    {
+      "name": "followup_stop",
+      "tab": "mail_observations",
+      "ddl": "CREATE TRIGGER followup_stop AFTER INSERT ON public.mail_observations FOR EACH ROW WHEN ((new.kind = ANY (ARRAY['REPLIED'::text, 'BOUNCED'::text, 'ADDRESS_NOT_FOUND'::text]))) EXECUTE FUNCTION stop_followup_observation()"
+    },
+    {
+      "name": "founder_profile_sync",
+      "tab": "startups",
+      "ddl": "CREATE TRIGGER founder_profile_sync BEFORE UPDATE OF ui, industry, custom_industry, company_size, country, business_address, website, problem_solved, portfolio_url, portfolio_link_name, sender_email, sending_domain ON public.startups FOR EACH ROW EXECUTE FUNCTION founder_profile_compat()"
+    }
+  ]
+}

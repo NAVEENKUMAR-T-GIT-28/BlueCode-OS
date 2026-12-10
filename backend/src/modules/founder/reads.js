@@ -102,7 +102,7 @@ export function mountReads(router,projection){
     return {eligible:summary.qualified+summary.medium,priority:summary.qualified,featured,
       positiveProspectId:positive?.id??null,followUpsDue:pipeline.followUpsNeeded,approvalAvailable:false,pendingApprovals:null};
   });
-  const planFields='code,name,priceInr:price_inr,users:max_users,prospects:max_prospects,qualifiedLeads:max_qualified_leads,decisionMakers:max_dm_searches,initialEmails:max_initial_emails,firstFollowUps:max_first_follow_ups,secondFollowUps:max_second_follow_ups';
+  const planFields='code,name,priceInr:price_inr,durationDays:duration_days,users:max_users,prospects:max_prospects,qualifiedLeads:max_qualified_leads,decisionMakers:max_dm_searches,initialEmails:max_initial_emails,firstFollowUps:max_first_follow_ups,secondFollowUps:max_second_follow_ups';
   get('/plans',async sid=>{
     const [plans,sub]=await Promise.all([db.from('plans').select(planFields).order('price_inr').order('code').then(ok),subscription(sid)]);
     return {plans,selectedPlan:sub?.plan_code??null};

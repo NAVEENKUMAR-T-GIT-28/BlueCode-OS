@@ -206,7 +206,7 @@ export default function AppLayout() {
           <div className="topbar-right">
             <span className="prototype-label">
               <span />
-              Interactive demo
+              {import.meta.env.VITE_USE_MOCK === "true" ? "Interactive demo" : "Live workspace"}
             </span>
 
             <button
@@ -249,7 +249,7 @@ export default function AppLayout() {
           <footer className="app-footer">
             <span>BlueCode-OS</span>
             <span>
-              Founder-guided sales intelligence · Interactive demo
+              Founder-guided sales intelligence · {import.meta.env.VITE_USE_MOCK === "true" ? "Interactive demo" : "Live workspace"}
             </span>
           </footer>
         </div>

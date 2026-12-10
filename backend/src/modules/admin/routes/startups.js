@@ -9,7 +9,7 @@ const r = Router();
 const statusSchema = z.object({ status: z.enum(['active', 'suspended']) });
 const subscriptionSchema = z.object({
   status: z.enum(['trialing', 'active', 'expired', 'cancelled']).optional(),
-  planCode: z.enum(['trial', 'starter', 'growth', 'pro']).optional(),
+  planCode: z.string().min(1).optional(),
   endsAt: z.string().datetime().nullable().optional(),
 }).refine((value) => Object.keys(value).length > 0);
 
@@ -28,6 +28,11 @@ r.get('/subscriptions', wrap(async (_req, res) => res.json({ data: (await getAdm
 r.patch('/subscriptions/:id', wrap(async (req, res) => {
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(req.params.id)) throw new HttpError(400, 'Invalid subscription ID', undefined, 'VALIDATION_ERROR');
   const input = parse(subscriptionSchema, req.body);
+  if (input.planCode !== undefined) {
+    const { data, error } = await db.from('plans').select('code').eq('code', input.planCode).maybeSingle();
+    if (error) throw mapDatabaseError(error, 'Could not validate plan code');
+    if (!data) throw new HttpError(400, 'Unknown plan code', undefined, 'VALIDATION_ERROR');
+  }
   const patch = Object.fromEntries([['status', input.status], ['plan_code', input.planCode], ['ends_at', input.endsAt]].filter(([, value]) => value !== undefined));
   const { data, error } = await db.from('subscriptions').update(patch).eq('id', req.params.id)
     .select('id,startup_id,plan_code,status,ends_at').maybeSingle();

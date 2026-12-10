@@ -1,5 +1,7 @@
 # Founder migration checkpoint
 
+The [database audit checkpoint](database/DB_PROGRESS.md) records the December 2026 schema correction, validation evidence and outstanding release decisions.
+
 Official root: C:\Users\navee\Downloads\BlueCode-OS-final\BlueCode-OS-Final
 
 Phase A passed. Full backup verified at 2026-12-10 17:33:51 IST. Backup: C:\Users\navee\Downloads\BlueCode-OS-final\BlueCode-private-backup-20261210-155452-226\BlueCode-full.zip

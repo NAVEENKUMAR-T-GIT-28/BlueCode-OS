@@ -1,4 +1,4 @@
-import { Mail, Paperclip, CalendarDays, Inbox, FileText, Upload } from "lucide-react";
+import { Mail, Paperclip, CalendarDays, Inbox, FileText, Upload, Send } from "lucide-react";
 import { useEffect, useLayoutEffect, useState, useRef } from "react";
 import { useLocation, useSearchParams } from "react-router-dom";
 import { api, post } from "../api";
@@ -32,12 +32,51 @@ function Conversation({ record, mailbox, refresh, onSubmission }) {
   const [body, setBody] = useState(record.body);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const sendingRef = useRef(false);
   const editable = ["draft", "drafted", "needs review"].includes(record.status.toLowerCase());
   const attachmentEditable = mock;
   const dirty = subject !== record.subject || body !== record.body || JSON.stringify(attachments)!==JSON.stringify(record.attachments??[]);
   const contacts = record.prospects?.decision_makers || [];
   const contact = record.decision_maker_id ? contacts.find(c => c.id === record.decision_maker_id) : contacts.find(c => c.is_primary) || contacts[0];
+  const recipientEmail = contact?.email?.trim() || "";
+  const hasValidRecipient = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(recipientEmail);
+  const isApproved = /^approved\b/i.test(record.status || "");
+  const hasActiveSubmission = record.mail_messages?.some(m => ["SUBMITTED", "SENDING"].includes(m.submission));
+  const hasUncertainSubmission = record.mail_messages?.some(m => m.submission === "DELIVERY_UNKNOWN");
+  const hasPersistedContent = Boolean(record.subject?.trim() && record.body?.trim());
+  const sendBlockReason = !isApproved
+    ? "Approve this draft before sending."
+    : hasActiveSubmission
+      ? "This initial email has already been submitted."
+      : hasUncertainSubmission
+        ? "Delivery status is uncertain. Check your Gmail Sent folder before trying again."
+        : !mailbox?.connected
+          ? "Connect Gmail before sending."
+          : !hasValidRecipient
+            ? "Add a valid decision-maker email address before sending."
+            : dirty
+              ? "Save and approve your draft changes before sending."
+              : !hasPersistedContent
+                ? "Approved subject and message body are required."
+                : "";
+  const canSend = !mock && isApproved && !sendBlockReason;
   const url = "/outreach/" + record.id;
+  async function handleSend() {
+    if (busy || sendingRef.current || !canSend) return;
+    if (!window.confirm(`Send this approved email to ${recipientEmail}?`)) return;
+    sendingRef.current = true;
+    try {
+      await run(() => post("/outreach/messages/" + record.id + "/sync", {
+        action: "send",
+        confirm: true,
+        to: recipientEmail,
+        subject: record.subject,
+        body: record.body,
+      }));
+    } finally {
+      sendingRef.current = false;
+    }
+  }
   async function run(action) {
     setBusy(true);
     setError("");
@@ -67,6 +106,12 @@ function Conversation({ record, mailbox, refresh, onSubmission }) {
         {import.meta.env.VITE_USE_MOCK === "true" && <button className="button button-secondary" disabled={busy} onClick={()=>{if(window.confirm("Reject this draft? It will not be sent."))run(()=>api(url,{method:"PATCH",body:JSON.stringify({status:"rejected"})}));}}>Reject email</button>}
       </>}
       {import.meta.env.VITE_USE_MOCK === "true" && ["approved","queued","rejected"].includes(record.status) && <button className="button button-secondary" disabled={busy} onClick={()=>run(()=>api(url,{method:"PATCH",body:JSON.stringify({status:"draft"})}))}>{record.status==="rejected"?"Reopen draft":"Revoke approval"}</button>}
+      {!mock && isApproved && <>
+        <button type="button" className="button button-primary" disabled={busy || !canSend} title={sendBlockReason || undefined} onClick={handleSend}>
+          <Send size={16} /> {busy ? "Sending…" : "Send Email"}
+        </button>
+        {sendBlockReason && <p className="field-help" role="status">{sendBlockReason}</p>}
+      </>}
       {mock && ['approved','queued'].includes(record.status)&&<p role="status">{record.status==='queued'?'Queued for simulated campaign delivery.':'Approved — awaiting required campaign approvals.'} No live email is sent.</p>}
     </div>
     </section>
@@ -151,6 +196,10 @@ export default function Outreach() {
     {id && record?.id === id && <Conversation key={record.id + record.updated_at} record={record} mailbox={mailbox} refresh={() => setVersion(v => v+1)}
       onSubmission={({synced, message}) => setNotice({id, text: synced ? "" : message.submission === "SUBMITTED"
         ? "Gmail accepted the email."
-        : "Submission status: " + message.submission})}/>}
+        : message.submission === "SEND_FAILED"
+          ? "Gmail rejected the email. Check mailbox permissions and recipient address before trying again."
+          : message.submission === "DELIVERY_UNKNOWN"
+            ? "Submission status is uncertain. Check your Gmail Sent folder before trying again."
+            : "Submission status: " + message.submission})}/>}
     </div>{notice?.id === id && notice?.text && <p role="status">{notice.text}</p>}</div>;
 }
