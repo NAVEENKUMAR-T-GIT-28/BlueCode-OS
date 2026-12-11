@@ -1,96 +1,32 @@
-import { readFile } from "node:fs/promises";
-import { allInitialProspects, initialActivities } from "../../../../../frontend/src/data/mockData.js";
-import { db } from "../../../infrastructure/database/supabase.js";
-import { sha, prospectToDb } from "../shared/workspaceMap.js";
+import { createHash } from 'node:crypto';
+import { db } from '../../../infrastructure/database/supabase.js';
 
-const demo = JSON.parse(await readFile(new URL("../../../../../frontend/src/mock-backend/demoData.json", import.meta.url), "utf8"));
+export const marker = 'dev-gmail-delivery-test-v1';
+const company = 'BlueCode Mail Test Labs';
+const email = 'naveenkumarsnr28@gmail.com';
 
-const resultData = (result) => {
-  if (result.error) throw result.error;
-  return result.data;
-};
+export function fixtureId(startupId, kind) {
+  const hex = createHash('sha256').update([marker,startupId,kind].join(':')).digest('hex');
+  return [hex.slice(0,8),hex.slice(8,12),'8'+hex.slice(13,16),'a'+hex.slice(17,20),hex.slice(20,32)].join('-');
+}
 
-export async function seedDemoWorkspace(startupId, userId) {
-  const { count, error: countError } = await db.from("prospects").select("id", { count: "exact", head: true }).eq("startup_id", startupId);
-  if (countError) throw countError;
-  if (count > 0) return { seeded: false, reason: "workspace_has_data" };
-
-  const workspace = demo.workspace;
-  const sp = workspace.startup;
-  resultData(await db.from("startups").update({
-    company_name: sp.companyName,
-    product: sp.product,
-    geography: sp.geography,
-    setup_complete: workspace.setupComplete,
-    booking_url: workspace.bookingUrl,
-    ui: {
-      selectedPlan: workspace.selectedPlan,
-      accountCreated: workspace.accountCreated,
-      selectedProspectId: workspace.selectedProspectId,
-      profile: {
-        website: sp.website,
-        problemSolved: sp.problemSolved,
-        documents: sp.documents,
-        trialCompleted: sp.trialCompleted,
-        completedBillingMonths: sp.completedBillingMonths,
-        portfolioUrl: sp.portfolioUrl || ""
-      }
-    }
-  }).eq("id", startupId));
-
-  const existingIcp = resultData(await db.from("icps").select("id").eq("startup_id", startupId)
-    .order("created_at", { ascending: false }).limit(1).maybeSingle());
-  const icp = {
-    name: "Primary ICP",
-    industries: workspace.icp.industries,
-    company_size: workspace.icp.targetCompanySizes.join(", "),
-    geography: workspace.icp.targetLocations.join(", "),
-    roles: workspace.icp.roles,
-    pain_points: workspace.icp.painPoints,
-    exclusions: "",
-    is_approved: workspace.icpApproved,
-    approved_at: workspace.icpApproved ? new Date().toISOString() : null
-  };
-  const savedIcp = existingIcp
-    ? resultData(await db.from("icps").update(icp).eq("id", existingIcp.id).eq("startup_id", startupId).select("id").single())
-    : resultData(await db.from("icps").insert({ ...icp, startup_id: startupId }).select("id").single());
-
-  const sourceProspects = allInitialProspects.map((p) => {
-    const mapped = prospectToDb(p);
-    return {
-      ...mapped,
-      id: p.id,
-      hash: sha({ row: mapped.row, signals: mapped.signals, dm: mapped.dm }),
-    };
-  });
-  const createdProspects = resultData(await db.from("prospects").insert(sourceProspects.map(({ row, id, hash }, index) => ({
-    ...row,
-    startup_id: startupId,
-    icp_id: savedIcp.id,
-    client_ref: String(id),
-    sync_hash: hash,
-    sort_order: index
-  }))).select("id,client_ref"));
-  const prospectIdByRef = new Map(createdProspects.map((row) => [row.client_ref, row.id]));
-
-  const signalRows = [];
-  const decisionMakerRows = [];
-  for (const item of sourceProspects) {
-    const prospectId = prospectIdByRef.get(String(item.id));
-    for (const signal of item.signals) signalRows.push({ ...signal, startup_id: startupId, prospect_id: prospectId });
-    if (item.dm) decisionMakerRows.push({ ...item.dm, startup_id: startupId, prospect_id: prospectId });
+export async function seedDemoWorkspace(startupId) {
+  // Both historical mail-test seeders used this company, with different IDs.
+  const {data:existing} = await db.from('prospects').select('id,source')
+    .eq('startup_id',startupId).eq('company',company).maybeSingle().throwOnError();
+  const prospectId = existing?.id ?? fixtureId(startupId,'prospect');
+  if (!existing) {
+    await db.from('prospects').upsert({id:prospectId,startup_id:startupId,company,
+      source:marker,icp_fit_score:95},{onConflict:'id',ignoreDuplicates:true}).throwOnError();
   }
-  if (signalRows.length) resultData(await db.from("prospect_signals").insert(signalRows));
-  if (decisionMakerRows.length) resultData(await db.from("decision_makers").insert(decisionMakerRows));
-
-  resultData(await db.from("activities").insert(initialActivities.map((item) => ({
-    startup_id: startupId,
-    user_id: userId,
-    title: item.title,
-    detail: item.detail,
-    kind: item.kind,
-    client_ref: String(item.id)
-  }))));
-
-  return { seeded: true, prospects: createdProspects.length, outreach: 0, activities: initialActivities.length };
+  const {data:contacts} = await db.from('decision_makers').select('id,email,is_primary')
+    .eq('startup_id',startupId).eq('prospect_id',prospectId).throwOnError();
+  const match = contacts.find(row=>row.email?.toLowerCase()===email);
+  if (!match && contacts.length) throw new Error('Existing mail-test contact differs. Review the workspace before seeding.');
+  const contactId = match?.id ?? fixtureId(startupId,'contact');
+  if (!match) {
+    await db.from('decision_makers').upsert({id:contactId,startup_id:startupId,prospect_id:prospectId,
+      name:'Naveen',email,is_primary:true},{onConflict:'id',ignoreDuplicates:true}).throwOnError();
+  }
+  return {prospectId,contactId,seeded:!existing || !match};
 }

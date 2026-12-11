@@ -29,13 +29,24 @@ export function createApp(config) {
       },
     },
   }));
+  const adminOrigins=(process.env.ADMIN_CORS_ORIGINS || '').split(',').map(v=>v.trim()).filter(Boolean);
+  app.use('/api/admin',(req,_res,next)=>{
+    const origin=req.get('origin');
+    if (!origin || adminOrigins.includes(origin)) return next();
+    return next(Object.assign(new Error('Administrator origin denied'),{status:403,code:'CORS_ORIGIN_DENIED'}));
+  });
+  app.use((req,_res,next)=>{
+    if (!req.path.startsWith('/api/admin/') && req.path.startsWith('/api/') && adminOrigins.includes(req.get('origin')))
+      return next(Object.assign(new Error('Founder origin required'),{status:403,code:'CORS_ORIGIN_DENIED'}));
+    next();
+  });
   app.use(cors({
     origin(origin, callback) {
-      if (!origin || config.corsOrigins.includes(origin)) return callback(null, true);
+      if (!origin || config.corsOrigins.includes(origin) || adminOrigins.includes(origin)) return callback(null, true);
       // In development, allow localhost/127.0.0.1 (e.g. Scalar docs at :4000, Vite at :5173, etc.)
       if (config.nodeEnv !== 'production') {
         if (/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)) return callback(null, true);
-        if (config.corsOrigins.length === 0) return callback(null, true);
+
       }
       return callback(Object.assign(new Error('Origin not allowed by CORS'), { status: 403, code: 'CORS_ORIGIN_DENIED' }));
     },
@@ -51,7 +62,7 @@ export function createApp(config) {
   const globalLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: Number(process.env.API_RATE_LIMIT || 300), standardHeaders: 'draft-7', legacyHeaders: false, handler: (req, res) => res.status(429).json({ success: false, error: 'Too many requests. Please try again later.', code: 'RATE_LIMITED', requestId: req.id }) });
   const authLimiter = rateLimit({
     // Page bootstrap is a protected read and already uses the global API limit.
-    skip: req => req.method === 'GET' && req.baseUrl === '/api/auth' && req.path === '/me',
+    skip: req => (req.baseUrl === '/api/admin/auth' && req.path !== '/login') || (req.method === 'GET' && req.baseUrl === '/api/auth' && req.path === '/me'),
     windowMs: 15 * 60 * 1000, limit: Number(process.env.AUTH_RATE_LIMIT || 20), standardHeaders: 'draft-7', legacyHeaders: false, handler: (req, res) => res.status(429).json({ success: false, error: 'Too many authentication attempts. Please try again later.', code: 'AUTH_RATE_LIMITED', requestId: req.id }) });
 
   app.get('/favicon.ico', (_req, res) => res.status(204).end());
@@ -72,7 +83,7 @@ export function createApp(config) {
       ]);
       const failed = checks.find((result) => result.error);
       if (failed) throw failed.error;
-      if (checks[8].data !== 10) throw Object.assign(new Error('Unexpected schema version'), { code: 'DATABASE_SCHEMA_OUTDATED' });
+      if (checks[8].data !== 11) throw Object.assign(new Error('Unexpected schema version'), { code: 'DATABASE_SCHEMA_OUTDATED' });
       res.json({ success: true, status: 'ready', dependencies: { supabase: 'connected', schema: 'current' } });
     } catch (error) {
       const schemaError = ['DATABASE_SCHEMA_OUTDATED', 'PGRST200', 'PGRST202', 'PGRST204', 'PGRST205', '42P01'].includes(error?.code);

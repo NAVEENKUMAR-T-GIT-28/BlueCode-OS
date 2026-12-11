@@ -1,3 +1,5 @@
+import {adminRows} from './modules/admin/admin-openapi-schemas.js';
+
 const protectedOp = (summary, tags, responses = {}) => ({
   summary, tags, security: [{ bearerAuth: [] }],
   responses: { '200': { description: 'Successful response' }, '400': { description: 'Validation error' }, '401': { description: 'Authentication required' }, '403': { description: 'Insufficient permissions' }, '500': { description: 'Server error' }, ...responses },
@@ -124,7 +126,7 @@ founderRead('decision-makers','Search tenant contacts',['data','pagination','sum
 founderRead('prospect-reference','Resolve an owned UUID or legacy reference',['id'],[{in:'query',name:'ref',required:true,schema:{type:'string',maxLength:200}}]);
 founderRead('next-best-action','Read persisted recommendation evidence',['eligible','priority','approvalAvailable','featured']);
 founderRead('plans','Read catalog and current plan',['plans','selectedPlan']);
-founderRead('reports','Read report eligibility and period evidence',['eligibility','reportType','period','summary','quota'],[{in:'query',name:'type',schema:{type:'string',enum:['pilot','monthly']}},{in:'query',name:'period',schema:{type:'integer',minimum:1,maximum:90}}]);
+founderRead('reports','Read report eligibility and period evidence',['eligibility','reportType','period','summary','quota','usage'],[{in:'query',name:'type',schema:{type:'string',enum:['pilot','monthly']}},{in:'query',name:'period',schema:{type:'integer',minimum:1,maximum:90}}]);
 founderRead('outreach/approval-status','Founder sample approval workflow availability',['approvalsAvailable','reason']);
 founderRead('settings','Read account, company and preferences',['startup','account','bookingUrl','notificationPreferences','subscription']);
 founderRead('documents','Read attachment metadata',['documents'],[{in:'query',name:'view',schema:{type:'string',enum:['outreach']}}]);
@@ -166,6 +168,61 @@ for(const [path,description] of Object.entries({
   icp:'Founder view returns icp, startup context and document identifiers.'
 })) openApiSpec.paths['/api/'+path].get.description=description;
 
+const adminDirectoryPaths=["users","startups","workspaces","plans","subscriptions","activity","prospect-activity","ai-usage","email-activity","email-campaigns","followups","audit-events","dashboard/recent-activity","providers/hunter/usage","reports/startups","users/{id}/activity","users/{id}/usage","startups/{id}/users","startups/{id}/usage","startups/{id}/subscriptions","email-campaigns/{id}/deliveries"];
+adminDirectoryPaths.push('exports/{dataset}','founder-audit');
+const adminDetailPaths=["users/{id}","startups/{id}","workspaces/{id}","plans/{code}","subscriptions/{id}","email-campaigns/{id}","audit-events/{id}","system/status"];
+adminDetailPaths.push('audit-events/{id}/changes');
+const adminMetricPaths=["dashboard","dashboard/trends","dashboard/feature-usage","activity/summary","activity/features","prospect-activity/summary","prospect-activity/{startupId}","ai-usage/summary","providers","providers/{provider}/summary","email-activity/summary","followups/summary","reports/summary","reports/usage","reports/email","reports/providers","startups/{id}/report"];
+const adminTables={users:'admin_user_directory',startups:'admin_workspace_directory',workspaces:'admin_workspace_directory',plans:'plans',subscriptions:'subscriptions',activity:'activities','prospect-activity':'prospects','ai-usage':'usage_events','email-activity':'mail_messages','email-campaigns':'campaign_templates',deliveries:'campaign_deliveries',followups:'followup_sequences','founder-audit':'audit_events','audit-events':'admin_audit_events'};
+Object.assign(openApiSpec.components.schemas ||= {},adminRows);
+function rowFor(path){
+ const parts=path.split('/');
+ if(path==='dashboard/recent-activity')return 'activities';
+ if(path==='providers/hunter/usage')return 'hunter_requests';
+ if(path.endsWith('/usage'))return 'usage_events';
+ return adminTables[parts.at(-1)]||adminTables[parts[0]];
+}
+const adminPage={type:'object',required:['page','pageSize','total'],properties:{page:{type:'integer'},pageSize:{type:'integer',maximum:100},total:{type:'integer'}}};
+for(const [kind,paths] of [['directory',adminDirectoryPaths],['detail',adminDetailPaths],['metric',adminMetricPaths]]){
+ for(const path of paths){
+  const url='/api/admin/'+path;
+  const operation=adminOp('Read '+path.replaceAll('/',' '));
+  const names=kind==='directory'?['page','pageSize','search','sort','order','status','startupId','planCode','range','dateFrom','dateTo']:kind==='metric'?['startupId','range','dateFrom','dateTo']:[];
+  operation.parameters=names.map(name=>({name,in:'query',description:'Subject to availability on this projection',schema:['page','pageSize'].includes(name)?{type:'integer',minimum:1,...(name==='pageSize'&&{maximum:100})}:{type:'string'}}));
+  const properties={data:kind==='directory'?{type:'array',items:{type:'object'}}:{type:'object'}};
+  const row=rowFor(path);
+  if(row&&kind==='directory')properties.data.items={$ref:'#/components/schemas/'+row};
+  if(row&&kind==='detail')properties.data={allOf:[{$ref:'#/components/schemas/'+row}]};
+  if(kind==='directory')properties.pagination=adminPage;
+  if(kind==='metric')properties.period={type:'object',properties:{since_at:{type:'string',format:'date-time'},until_at:{type:'string',format:'date-time'}}};
+  operation.responses['200'].content={'application/json':{schema:{type:'object',required:['data'],properties}}};
+  (openApiSpec.paths[url]||={}).get=operation;
+ }
+}
+const workspaceCounts = ['registered_workspaces','active_workspaces','suspended_workspaces'];
+for (const [path,fields] of Object.entries({
+ 'users/summary':['registered_founders','active_workspaces','suspended_workspaces','recorded_trials'],
+ 'workspaces/summary':workspaceCounts, 'startups/summary':workspaceCounts,
+ 'subscriptions/summary':['subscription_status_counts'],
+ 'reports/cards':['registered_workspaces','initial_submissions','recorded_cost_inr']
+})) {
+ const op = adminOp('Read '+path.replace('/',' ')+' totals');
+ const properties = Object.fromEntries(fields.map(field=>[field,field==='subscription_status_counts'
+  ? {type:'object',additionalProperties:{type:'integer',minimum:0}}
+  : (field==='recorded_cost_inr'?{type:'number',nullable:true}:{type:'integer'})]));
+ const schema = {type:'object',required:['data'],properties:{data:{type:'object',required:fields,properties}}};
+ if(path==='reports/cards'){
+  const template=openApiSpec.paths['/api/admin/reports/summary'].get;
+  op.parameters=template.parameters.filter(p=>p.name!=='startupId');
+  schema.properties.period=template.responses['200'].content['application/json'].schema.properties.period;
+  schema.required.push('period');
+ }
+ op.responses['200'].content={'application/json':{schema}};
+ openApiSpec.paths['/api/admin/'+path]={get:op};
+}
+openApiSpec.paths['/api/admin/auth/sessions']={get:adminOp('List up to 100 sessions owned by the current operator')};
+openApiSpec.paths['/api/admin/auth/sessions/{id}']={delete:adminOp('Revoke an owned session',{'204':{description:'Revoked'}})};
+
 // A templated segment must have a required parameter at path or operation level.
 for (const [path,item] of Object.entries(openApiSpec.paths)) {
   for (const [,name] of path.matchAll(/\{([^}]+)\}/g)) {
@@ -173,3 +230,5 @@ for (const [path,item] of Object.entries(openApiSpec.paths)) {
     item.parameters=[...(item.parameters||[]),{in:'path',name,required:true,schema:{type:'string'}}];
   }
 }
+
+openApiSpec.paths['/api/reports'].get.description='Eligible reports include workspace usage, public plan allowances and the report period. Locked reports return null summary and usage. Hunter charges use cycle start, mail uses submitted reservations, team size is current.';

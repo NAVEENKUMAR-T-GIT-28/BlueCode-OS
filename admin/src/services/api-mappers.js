@@ -552,3 +552,11 @@ export function mapAuditEvent(raw = {}) {
     level: String(pick(raw, "level", "severity") ?? "Info"),
   };
 }
+
+// Live projections preserve missing observations; no preview defaults apply.
+export function mapOperatingTrend(days){
+ return days.map(({day,recorded_cost_inr,units})=>({label:day,cost:recorded_cost_inr,units}));
+}
+export function mapRecordedFeatures(features){
+ return Object.entries(features).map(([kind,usage])=>({feature:kind.replaceAll('_',' '),usage}));
+}

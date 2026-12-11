@@ -1,3 +1,5 @@
+> Historical preview handoff. The current console uses authenticated HTTP only. See [current Admin deployment guide](../docs/admin/ADMIN_DEPLOYMENT_GUIDE.md).
+
 # BlueCode OS Admin Panel – Frontend Implementation Handoff
 
 ## Scope

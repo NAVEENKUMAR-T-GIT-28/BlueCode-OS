@@ -32,7 +32,8 @@ async function persist(sid, icp, company, contact = null) {
   const {data,error} = await db.rpc("hunter_save",{p_sid:sid,p_icp:icp.id,p_company:company,p_contact:contact});
   if (error?.message === "allowance exhausted") throw new HttpError(429,"Subscription allowance reached for this billing cycle.");
   if (error?.message === "search no longer eligible") throw new HttpError(409,"Search eligibility changed. Refresh your workspace.");
-  return ok({data,error});
+  if (error) throw new HttpError(502,"Hunter returned a result but its save could not be confirmed. Review the recorded request and workspace before repeating the search.");
+  return data;
 }
 
 export async function discoverCompanies(sid, { domain, offset, filters, limit = limits.candidates }) {

@@ -119,8 +119,9 @@ export function mountReads(router,projection){
     const to=d.type==='pilot'?pilotEnd:now;
     const period={from:from===null?null:new Date(from).toISOString(),to:to===null?null:new Date(to).toISOString()};
     const ready=d.type==='pilot'?eligibility.pilotReportReady:eligibility.monthlyReportReady;
-    const [summary,quota]=await Promise.all([ready?db.rpc('founder_report',{p_startup:sid,p_from:period.from,p_to:period.to}).then(ok):null,
-      db.from('plans').select(planFields).eq('code',d.type==='pilot'?'trial':sub?.plan_code??'').maybeSingle().then(ok)]);
-    return {reportType:d.type,period,eligibility,summary,quota,selectedPlan:sub?.plan_code??null};
+    const [summary,quota,usage]=await Promise.all([ready?db.rpc('founder_report',{p_startup:sid,p_from:period.from,p_to:period.to}).then(ok):null,
+      db.from('plans').select(planFields).eq('code',d.type==='pilot'?'trial':sub?.plan_code??'').maybeSingle().then(ok),
+      ready?db.rpc('allowance_usage',{tenant:sid,since_at:period.from,until_at:period.to}).then(ok):null]);
+    return {reportType:d.type,period,eligibility,summary,quota,usage,selectedPlan:sub?.plan_code??null};
   });
 }

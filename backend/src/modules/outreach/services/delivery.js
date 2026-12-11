@@ -52,8 +52,10 @@ export async function send(sid, input, requestKey, parent, outreachId = parent?.
     ok(await db.from('mail_messages').update({ submission: state }).eq('id', id).eq('startup_id', sid));
     throw new HttpError(502, state === 'SEND_FAILED' ? 'Gmail rejected the message.' : 'Submission uncertain. Check Gmail Sent before trying again.');
   }
-  const sent = ok(await db.from('mail_messages').update({ submission: 'SUBMITTED', gmail_id: receipt.id, thread_id: receipt.threadId })
-    .eq('id', id).eq('startup_id', sid).select('id,submission').single());
+  const saved = await db.from('mail_messages').update({ submission: 'SUBMITTED', gmail_id: receipt.id, thread_id: receipt.threadId })
+    .eq('id', id).eq('startup_id', sid).select('id,submission').single();
+  if (saved.error) throw new HttpError(502,'Gmail accepted the message but its receipt could not be saved. Reconcile the reserved message with Gmail Sent before any further delivery.');
+  const sent = saved.data;
   if (!parent && outreachId) scheduleChanges.emit('changed');
   return sent;
 }

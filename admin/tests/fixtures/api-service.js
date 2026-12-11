@@ -37,7 +37,7 @@ import {
   mapSubscription,
   mapUser,
   mapUserActivity,
-} from "./api-mappers.js";
+} from "../../src/services/api-mappers.js";
 import {
   calculateEngagementScore,
   deriveEngagementBehaviors,
@@ -45,7 +45,7 @@ import {
   getEngagementTier,
   getUpgradeOpportunity,
   isInactiveStartup,
-} from "./engagement.js";
+} from "../../src/utils/engagement.js";
 
 /**
  * BlueCode OS - Founder-Only Administration Architecture

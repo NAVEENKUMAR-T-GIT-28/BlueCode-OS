@@ -20,7 +20,7 @@ export async function requireSuperAdmin(req, _res, next) {
   let claims;
   try {
     claims = jwt.verify(header.slice(7).trim(), process.env.ADMIN_JWT_SECRET, { algorithms: ['HS256'], issuer, audience });
-    if (claims.typ !== 'admin' || claims.role !== 'super_admin' || !claims.sub || !claims.jti) throw new Error('Invalid administrator token');
+    if (!Number.isFinite(claims.exp) || claims.typ !== 'admin' || claims.role !== 'super_admin' || !claims.sub || !claims.jti) throw new Error('Invalid administrator token');
   } catch {
     return next(new HttpError(401, 'Administrator session is invalid or expired', undefined, 'ADMIN_AUTH_INVALID'));
   }

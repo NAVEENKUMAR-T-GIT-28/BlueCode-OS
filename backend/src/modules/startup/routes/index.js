@@ -20,7 +20,7 @@ const patchSchema = z.object({
 // sales_objective is fixed by product decision: "Book qualified discovery conversations"
 r.get("/", wrap(async (req, res) => {
   const startup = ok(await db.from("startups").select("*").eq("id", req.user.startupId).single());
-  const sub = ok(await db.from("subscriptions").select("*, plans(*)")
+  const sub = ok(await db.from("subscriptions").select("*, plans(code,name,price_inr,max_users,max_icps,max_prospects,max_qualified_leads,max_dm_searches,max_initial_emails,max_first_follow_ups,max_second_follow_ups,max_emails,duration_days,monthly_template_approvals)")
     .eq("startup_id", req.user.startupId).order("created_at", { ascending: false }).limit(1).maybeSingle());
   res.json({ startup, subscription: sub });
 }));

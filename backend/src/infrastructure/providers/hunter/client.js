@@ -16,8 +16,11 @@ export async function requestHunter(sid, path, params, body) {
   const url = new URL("https://api.hunter.io/v2/" + path);
   url.search = new URLSearchParams(params);
   const attempt = ok(await db.from("hunter_requests").insert({startup_id:sid,operation:path}).select("id").single());
-  const finish = async (status, credits=null) => ok(await db.from("hunter_requests")
-    .update({http_status:status,reported_credits:credits}).eq("id",attempt.id).eq("startup_id",sid));
+  async function finish(status,credits=null) {
+    const result=await db.from("hunter_requests").update({http_status:status,reported_credits:credits})
+      .eq("id",attempt.id).eq("startup_id",sid).select('id').single();
+    if (result.error) throw new HttpError(502,"Hunter accounting requires reconciliation. Check the recorded attempt before repeating the search.");
+  }
   let response;
   try {
     response = await fetch(url, {
@@ -25,9 +28,10 @@ export async function requestHunter(sid, path, params, body) {
       headers: { "X-API-Key": process.env.HUNTER_API_KEY.trim(), "Content-Type": "application/json" },
       body: body && JSON.stringify(body), signal: AbortSignal.timeout(15000)
     });
-  } catch { await finish(0); throw new HttpError(503, "Hunter did not respond. Try again later."); }
+  } catch { await finish(0); throw new HttpError(503, "Hunter did not respond. Check the attempt before repeating the search."); }
   if (!response.ok) {
-    await finish(response.status);
+    const rejected = await response.json().catch(()=>null);
+    await finish(response.status,Number.isFinite(rejected?.meta?.credits_used)?rejected.meta.credits_used:null);
     const messages = { 401: "Hunter credentials require attention.", 403: "Hunter plan does not permit this search.", 429: "Hunter request limit reached.", 451: "Hunter has removed this record." };
     throw new HttpError([429,451].includes(response.status) ? response.status : 502, messages[response.status] || "Hunter search failed.");
   }

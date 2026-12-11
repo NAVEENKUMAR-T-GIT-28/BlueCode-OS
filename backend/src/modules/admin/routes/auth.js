@@ -4,7 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { db } from '../../../infrastructure/database/supabase.js';
 import { HttpError, mapDatabaseError, ok, parse, wrap } from '../../../shared/helpers.js';
-import { adminJwtAudience, adminJwtIssuer, recordAdminAudit, requireSuperAdmin, signAdminToken } from '../../../core/middleware/adminAuth.js';
+import { adminJwtAudience, adminJwtIssuer, requireSuperAdmin, signAdminToken } from '../../../core/middleware/adminAuth.js';
 import jwt from 'jsonwebtoken';
 
 const r = Router();
@@ -27,25 +27,30 @@ r.post('/login', wrap(async (req, res) => {
   const expiresAt = new Date(Date.now() + 8 * 60 * 60 * 1000).toISOString();
   const token = signAdminToken(admin, sessionId);
   const verified = jwt.verify(token, process.env.ADMIN_JWT_SECRET, { algorithms: ['HS256'], issuer: adminJwtIssuer, audience: adminJwtAudience });
-  const updated = await db.from('admin_users').update({ last_login_at: new Date().toISOString() }).eq('id', admin.id);
-  if (updated.error) throw mapDatabaseError(updated.error, 'Administrator sign-in is unavailable');
-  ok(await db.from('admin_sessions').insert({
-    id: sessionId, admin_user_id: admin.id, token_version: admin.token_version,
-    expires_at: expiresAt, ip: req.ip || null, user_agent: req.get('user-agent')?.slice(0, 1000) || null,
-  }), 'Administrator session could not be created');
-  req.admin = { id: admin.id, name: admin.name, email: admin.email, role: admin.role };
-  await recordAdminAudit(req, 'admin.auth.login');
+  const started=ok(await db.rpc('admin_start_session',{operator_id:admin.id,expected_version:admin.token_version,new_session:sessionId,until_at:expiresAt,correlation:req.id}));
+  if(!started)throw new HttpError(401,'Invalid administrator email or password');
   res.json({ token, expiresAt: new Date(verified.exp * 1000).toISOString(), user: { id: admin.id, name: admin.name, email: admin.email, role: admin.role } });
 }));
 
 r.get('/me', requireSuperAdmin, (req, res) => res.json({ user: req.admin }));
 
 r.post('/logout', requireSuperAdmin, wrap(async (req, res) => {
-  const { error } = await db.from('admin_sessions').update({ revoked_at: new Date().toISOString() })
-    .eq('id', req.admin.sessionId).is('revoked_at', null);
-  if (error) throw mapDatabaseError(error, 'Could not end administrator session');
-  await recordAdminAudit(req, 'admin.auth.logout');
+  await endSession(req,req.admin.sessionId);
   res.json({ loggedOut: true });
 }));
 
+r.get('/sessions',requireSuperAdmin,wrap(async(req,res)=>{
+  const data=ok(await db.from('admin_sessions').select('id,created_at,expires_at,revoked_at')
+    .eq('admin_user_id',req.admin.id).order('created_at',{ascending:false}).order('id').limit(100));
+  res.json({data});
+}));
+r.delete('/sessions/:id',requireSuperAdmin,wrap(async(req,res)=>{
+  const id=parse(z.string().uuid(),req.params.id);
+  await endSession(req,id);
+  res.status(204).end();
+}));
+async function endSession(req,id){
+ const ended=ok(await db.rpc('admin_end_session',{operator_id:req.admin.id,calling_session:req.admin.sessionId,target_session:id,correlation:req.id}));
+ if(!ended)throw new HttpError(404,'Active session not found');
+}
 export default r;

@@ -1,5 +1,13 @@
 # BlueCode OS Admin Panel
 
+The standalone Admin frontend uses Express Admin authentication and reads its API base from `VITE_ADMIN_API_URL`. For local development, the default `/api/admin` path goes through Vite to `ADMIN_DEV_API_TARGET`. Run `npm run dev` in this directory with Express running. Use `npm test` for Admin unit, service and fixture regression tests, and `npm run build` for the production build.
+
+[Current source layout and browser checks](../docs/admin/ADMIN_STRUCTURE_STANDARDIZATION.md) · [Deployment settings](../docs/admin/ADMIN_DEPLOYMENT_GUIDE.md)
+
+## Archived December 6 prototype notes
+
+The following sections describe the original preview archive, including its historical paths and demo login.
+
 A standalone React + Vite + Tailwind CSS admin dashboard prototype. It reuses the BlueCode OS wordmark from the supplied frontend reference and keeps all admin modules separate from the founder-facing app.
 
 ## Run locally

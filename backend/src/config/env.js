@@ -5,6 +5,7 @@ export function loadConfig() {
   if (jwtSecret.length < 32) throw new Error('JWT_SECRET must contain at least 32 characters');
   if (/replace-with|change-me|placeholder|your_secret/i.test(jwtSecret)) throw new Error('JWT_SECRET still contains a template value. Set a unique random secret in backend/.env.');
   const adminJwtSecret = process.env.ADMIN_JWT_SECRET.trim();
+  if (adminJwtSecret === jwtSecret) throw new Error('Use separate Founder and Admin signing secrets');
   if (adminJwtSecret.length < 32) throw new Error('ADMIN_JWT_SECRET must contain at least 32 characters');
   if (/replace-with|change-me|placeholder|your_secret/i.test(adminJwtSecret)) throw new Error('ADMIN_JWT_SECRET still contains a template value. Set a separate random secret in backend/.env.');
   if (!['GMAIL_API','AMAZON_SES'].includes(process.env.EMAIL_PROVIDER || 'GMAIL_API')) {

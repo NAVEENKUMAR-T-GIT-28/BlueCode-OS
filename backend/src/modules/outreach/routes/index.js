@@ -2,7 +2,7 @@ import { Router } from "express";
 import { z } from "zod";
 import { db } from "../../../infrastructure/database/supabase.js";
 import { requireAuth } from "../../../core/middleware/auth.js";
-import { wrap, parse, ok, HttpError, findOwned, uuidParams, uuid, logActivity, recordUsage } from "../../../shared/helpers.js";
+import { wrap, parse, ok, HttpError, findOwned, uuidParams, uuid, logActivity } from "../../../shared/helpers.js";
 
 import delivery from "./delivery.js";
 
@@ -56,10 +56,9 @@ r.post("/", wrap(async (req, res) => {
     if (contact.prospect_id !== prospect.id) throw new HttpError(400, "Decision maker must belong to the selected prospect");
   }
   const row = ok(await db.from("outreach").insert({
-    ...d, startup_id: req.user.startupId,
-    draft_generated_at: d.draft_provider ? new Date().toISOString() : null
+    prospect_id: d.prospect_id, decision_maker_id: d.decision_maker_id,
+    subject: d.subject, body: d.body, startup_id: req.user.startupId
   }).select().single());
-  if (d.draft_provider) recordUsage(req.user.startupId, req.user.id, "email_draft");
   logActivity(req.user.startupId, req.user.id, "Outreach draft created", prospect.company, "mail", prospect.id);
   res.status(201).json({ outreach: row });
 }));

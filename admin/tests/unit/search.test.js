@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { adminApi } from "./api-service.js";
-import { filterSearchRecords, getModuleSearchQuery } from "./search.js";
+import { adminApi } from "../fixtures/api-service.js";
+import { filterSearchRecords, getModuleSearchQuery } from "../../src/utils/search.js";
 
 const users = adminApi.listUsers();
 const maya = users.find((user) => user.email === "maya@northstarlabs.io");

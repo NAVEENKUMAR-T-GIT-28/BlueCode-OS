@@ -24,8 +24,6 @@ import PlansPricing from "./pages/PlansPricing";
 import Reports from "./pages/Reports";
 import { FounderForm, RequestState, live } from "./context/FounderContext";
 import { usePrototype } from "./context/PrototypeContext";
-import { StandaloneAdminApp } from "./admin/StandaloneAdminApp.jsx";
-import AdminLoginPage from "./admin/AdminLoginPage.jsx";
 
 const onboardingPaths = [
   "/startup-setup",

@@ -40,11 +40,6 @@ export const logActivity = (startupId, userId, title, detail = "", kind = "mail"
     .insert({ startup_id: startupId, user_id: userId, title, detail, kind, prospect_id: prospectId })
     .then(() => {}, () => {});
 
-export const recordUsage = (startupId, userId, kind, units = 1, costInr = 0) =>
-  db.from("usage_events")
-    .insert({ startup_id: startupId, user_id: userId, kind, units, cost_inr: costInr })
-    .then(() => {}, () => {});
-
 export const uuid = z.string().uuid();
 
 // Public re-export retained for feature route imports.

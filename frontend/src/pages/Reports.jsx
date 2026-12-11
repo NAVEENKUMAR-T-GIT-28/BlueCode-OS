@@ -44,7 +44,7 @@ export default function Reports() {
   const [reportType, setReportType] = useState("pilot");
   const [period, setPeriod] = useState("30");
   const request=useFounderRead("/reports?type="+reportType+"&period="+period);
-  const selectedPlan=request.data?.selectedPlan??mockPlan;
+  const selectedPlan=live ? request.data?.selectedPlan : mockPlan;
   const [isExporting, setIsExporting] = useState(false);
   const reportRef = useRef(null);
   const exportLock = useRef(false);
@@ -137,8 +137,12 @@ export default function Reports() {
     };
   }, [prospects, outreach]);
 
-  const stats=request.data?.summary??mockStats;
+  const stats=live ? request.data?.summary : mockStats;
   const quota = live ? request.data?.quota : (reportType === "pilot" ? SUBSCRIPTION_PLANS.Trial : (SUBSCRIPTION_PLANS[selectedPlan] || SUBSCRIPTION_PLANS.Starter));
+
+  const allowance = key => live
+    ? (request.data?.usage?.[key] ?? '—') + ' / ' + (quota?.[key] ?? '—')
+    : quota?.[key]?.toLocaleString() ?? '—';
 
   const typeTitle =
     reportType === "pilot"
@@ -154,7 +158,7 @@ export default function Reports() {
     reportType === "pilot"
       ? pilotReportReady
         ? "15-day pilot report is available."
-        : "Available after the 15-day pilot is completed."
+        : "Available after a recorded, uncancelled 15-day pilot is complete."
       : monthlyReportReady
         ? "Monthly report is available."
         : "Available after your first paid billing month.";
@@ -289,9 +293,9 @@ function normalizeCaptureColors(doc) {
         <FileBarChart2 size={18} />
 
         <div>
-          <strong>Prototype report preview</strong>
+          <strong>{live ? "Workspace report" : "Prototype report preview"}</strong>
           <p>
-            Figures are derived from illustrative demo records, not live client activity. Both report types are available for review in this demo. Production eligibility will be checked by the backend.
+            {live ? "Figures come from your workspace records. Reports open when their eligibility conditions are met." : "This preview uses illustrative records."}
           </p>
         </div>
 
@@ -424,7 +428,7 @@ function normalizeCaptureColors(doc) {
             <span>
               Plan:{" "}
               <strong>
-                {reportType === "pilot"
+                {live ? quota?.name ?? "Unavailable" : reportType === "pilot"
                   ? "Growth Trial"
                   : selectedPlan || "Not specified"}
               </strong>
@@ -455,9 +459,9 @@ function normalizeCaptureColors(doc) {
 
           <div className="report-kpis">
             <div>
-              <span>Prospects researched</span>
+              <span>Prospects recorded</span>
               <strong>{stats.total}</strong>
-              <small>Illustrative records</small>
+              <small>{live ? "Created in report period" : "Illustrative records"}</small>
             </div>
 
             <div>
@@ -469,13 +473,13 @@ function normalizeCaptureColors(doc) {
             <div>
               <span>Replies classified</span>
               <strong>{stats.replies}</strong>
-              <small>Intent labels in demo</small>
+              <small>Recorded intent labels</small>
             </div>
 
             <div>
               <span>Meetings booked</span>
               <strong>{stats.booked}</strong>
-              <small>Current demo stage</small>
+              <small>Recorded pipeline stage</small>
             </div>
           </div>
 
@@ -483,9 +487,7 @@ function normalizeCaptureColors(doc) {
             The workflow is designed to identify relevant companies,
             surface decision-makers, support founder-approved outreach,
             interpret replies, and recommend the next action most likely
-            to move a prospect toward a meeting. Replace this summary
-            with verified period-over-period results when live
-            integrations are connected.
+            to move a prospect toward a meeting.
           </p>
         </section>
 
@@ -506,7 +508,7 @@ function normalizeCaptureColors(doc) {
               <span>ICP fit rate</span>
               <strong>{pct(stats.qualified, stats.total)}</strong>
               <small>
-                Prospects scoring 70+ / all sample prospects
+                Prospects scoring 70+ / all recorded prospects
               </small>
             </div>
 
@@ -601,7 +603,7 @@ function normalizeCaptureColors(doc) {
             </div>
 
             <div className="report-detail-card">
-              <span>Queued / approved demo items</span>
+              <span>Queued / approved items</span>
               <strong>{stats.queued}</strong>
               <small>
                 Not evidence of a real email send
@@ -635,8 +637,7 @@ function normalizeCaptureColors(doc) {
           <p className="report-small-note">
             Email delivery, bounce rate, reply rate and positive
             reply rate should be calculated only from verified
-            provider events. This prototype does not send email
-            or connect to Hunter.
+            provider events. Submission alone does not verify delivery.
           </p>
         </section>
 
@@ -742,7 +743,7 @@ function normalizeCaptureColors(doc) {
             <div>
               <span>Plan</span>
               <strong>
-                {reportType === "pilot"
+                {live ? quota?.name ?? "Unavailable" : reportType === "pilot"
                   ? "Growth Trial"
                   : selectedPlan || "Not specified"}
               </strong>
@@ -750,44 +751,42 @@ function normalizeCaptureColors(doc) {
 
             <div>
               <span>Team members allowed</span>
-              <strong>{quota?.users ?? "—"}</strong>
+              <strong>{allowance('users')}</strong>
             </div>
 
             <div>
               <span>Prospect research allowance</span>
-              <strong>{quota?.prospects?.toLocaleString() ?? "—"}</strong>
+              <strong>{allowance('prospects')}</strong>
             </div>
 
             <div>
               <span>Qualified lead allowance</span>
-              <strong>{quota?.qualifiedLeads?.toLocaleString() ?? "—"}</strong>
+              <strong>{allowance('qualifiedLeads')}</strong>
             </div>
 
             <div>
               <span>Decision-maker search allowance</span>
-              <strong>{quota?.decisionMakers?.toLocaleString() ?? "—"}</strong>
+              <strong>{allowance('decisionMakers')}</strong>
             </div>
 
             <div>
               <span>Initial email allowance</span>
-              <strong>{quota?.initialEmails?.toLocaleString() ?? "—"}</strong>
+              <strong>{allowance('initialEmails')}</strong>
             </div>
 
             <div>
               <span>First follow-up allowance</span>
-              <strong>{quota?.firstFollowUps?.toLocaleString() ?? "—"}</strong>
+              <strong>{allowance('firstFollowUps')}</strong>
             </div>
 
             <div>
               <span>Second follow-up allowance</span>
-              <strong>{quota?.secondFollowUps?.toLocaleString() ?? "—"}</strong>
+              <strong>{allowance('secondFollowUps')}</strong>
             </div>
           </div>
 
           <p className="report-small-note">
-            Allowances are plan references for this prototype,
-            not live metering. Production reports should show
-            actual usage from server-side records.
+            {live ? "Used / plan allowance. Team size is current. Research, qualified leads and contact searches count charged items in cycles starting in this report period. Email counts include confirmed submissions reserved in the period." : "Illustrative plan allowances."}
           </p>
         </section>
       </article>}

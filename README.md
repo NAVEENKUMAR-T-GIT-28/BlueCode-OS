@@ -21,3 +21,7 @@ Dashboard, company and ICP setup, prospects, prospect intelligence, leads, decis
 The backend stores account, workspace, ICP, prospect, decision-maker, outreach, reply, follow-up, activity, legal acceptance, plan, and usage data in PostgreSQL. Gmail and Hunter operational routes can contact providers when configured. For validation use a disposable database and synthetic providers. See docs/DEVELOPMENT_STATUS.md for release gates.
 
 See [backend/README.md](backend/README.md), [DATABASE_SCHEMA.md](docs/DATABASE_SCHEMA.md), and [FULLSTACK_SETUP.md](docs/FULLSTACK_SETUP.md) for architecture and local setup. Never add secrets to the frontend or commit `.env` files.
+
+## Standalone Admin
+
+[Implementation checkpoint](docs/admin/ADMIN_IMPLEMENTATION_PROGRESS.md) · [Deployment guide](docs/admin/ADMIN_DEPLOYMENT_GUIDE.md) · [Validation](docs/admin/ADMIN_VALIDATION_REPORT.md)

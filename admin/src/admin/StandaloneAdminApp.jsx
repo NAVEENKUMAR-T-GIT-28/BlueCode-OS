@@ -1,71 +1,32 @@
-import { useEffect, useState } from "react";
-import { AdminApp } from "./AdminApp.jsx";
-import { AdminLoginPage } from "./AdminLoginPage.jsx";
+import {useEffect,useState} from 'react';
+import {AdminLoginPage} from './AdminLoginPage.jsx';
+import {AdminApp} from './AdminApp.jsx';
+import {api,session} from '../services/api.js';
 
-const DEMO_SESSION_KEY = "bluecode_admin_demo_session";
-
-const moduleByPath = {
-  "/": "dashboard",
-  "/users": "users",
-  "/startups": "startups",
-  "/workspace": "workspace",
-  "/document-acceptance": "document-acceptance",
-  "/document-acceptance/report": "document-acceptance-report",
-  "/clickthrough": "document-acceptance",
-  "/activity": "activity",
-  "/ai-usage": "ai-usage",
-  "/prospects": "prospects",
-  "/email": "email",
-  "/subscriptions": "subscriptions",
-  "/apis": "apis",
-  "/analytics": "analytics",
-  "/support": "support",
-};
-
-export function StandaloneAdminApp() {
-  const [module, setModule] = useState(() => moduleByPath[window.location.pathname] || "dashboard");
-  const [isDemoAuthenticated, setIsDemoAuthenticated] = useState(
-    () => sessionStorage.getItem(DEMO_SESSION_KEY) === "true",
-  );
-
-  useEffect(() => {
-    const syncRoute = () => {
-      setModule(moduleByPath[window.location.pathname] || "dashboard");
-    };
-    if (isDemoAuthenticated && window.location.pathname === "/login") {
-      window.history.replaceState({}, "", "/");
-      setModule("dashboard");
-    }
-    window.addEventListener("popstate", syncRoute);
-    return () => window.removeEventListener("popstate", syncRoute);
-  }, [isDemoAuthenticated]);
-
-  const onNavigate = (path) => {
-    const pathname = String(path || "/").split("?")[0];
-    window.history.pushState({}, "", path);
-    setModule(moduleByPath[pathname] || "dashboard");
-    window.scrollTo({ top: 0, behavior: "auto" });
-  };
-
-  const onLogout = () => {
-    sessionStorage.removeItem(DEMO_SESSION_KEY);
-    window.history.pushState({}, "", "/login");
-    setModule("dashboard");
-    setIsDemoAuthenticated(false);
-  };
-
-  const handleSignIn = async () => {
-    await new Promise((resolve) => setTimeout(resolve, 350));
-    sessionStorage.setItem(DEMO_SESSION_KEY, "true");
-    window.history.pushState({}, "", "/");
-    setModule("dashboard");
-    setIsDemoAuthenticated(true);
-    return { ok: true };
-  };
-
-  if (!isDemoAuthenticated) {
-    return <AdminLoginPage onSignIn={handleSignIn} />;
+export function StandaloneAdminApp(){
+ const [user,setUser]=useState(null),[checking,setChecking]=useState(true),[error,setError]=useState(''),[retry,setRetry]=useState(0);
+ useEffect(()=>{
+  const controller=new AbortController();
+  const ended=()=>{session.clear();setUser(null);setError('');history.replaceState({},'','/login');};
+  window.addEventListener('admin-session-ended',ended);
+  async function check(){
+   setChecking(true);setError('');
+   try{if(session.get()){const result=await api.auth.me({},controller.signal);if(!controller.signal.aborted){if(location.pathname==='/login')history.replaceState({},'','/');setUser(result.user);}}}
+   catch(e){if(!controller.signal.aborted&&session.get())setError(e.message);}
+   finally{if(!controller.signal.aborted)setChecking(false);}
   }
-
-  return <AdminApp module={module} onNavigate={onNavigate} onLogout={onLogout} />;
+  check();return()=>{controller.abort();window.removeEventListener('admin-session-ended',ended);};
+ },[retry]);
+ async function signIn(credentials){
+  try{const result=await api.login(credentials);session.set(result.token);
+   const me=await api.auth.me();history.replaceState({},'','/');setUser(me.user);return {ok:true};}
+  catch(e){session.clear();return {ok:false,message:e.message};}
+ }
+ async function logout(){
+  try{await api.logout();session.clear();setUser(null);history.replaceState({},'','/login');}
+  catch(e){setError(e.message);}
+ }
+ if(checking)return <p role="status">Checking administrator session…</p>;
+ if(error)return <p role="alert">{error} <button onClick={()=>setRetry(v=>v+1)}>Retry</button></p>;
+ return user?<AdminApp user={user} onLogout={logout}/>:<AdminLoginPage onSignIn={signIn}/>;
 }

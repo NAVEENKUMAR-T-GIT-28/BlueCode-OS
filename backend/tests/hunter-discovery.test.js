@@ -45,3 +45,24 @@ test('approved ICP discovers a company and retrieves its highest-confidence matc
   assert.equal(saved[1].p_company.score,100);
   assert.equal(saved[1].p_contact.email,person.value);
 });
+
+test('Hunter records reported credits on rejection and never redispatches after a receipt write failure', async t=>{
+  const {requestHunter}=await import('../src/infrastructure/providers/hunter/client.js');
+  let dispatches=0;
+  const updates=[];
+  t.mock.method(globalThis,'fetch',async(input,init)=>{
+    if(new URL(input).hostname==='api.hunter.io'){
+      dispatches++;
+      return dispatches===1 ? Response.json({meta:{credits_used:0}},{status:429}) : Response.json({data:[]});
+    }
+    if(init.method==='PATCH'){
+      updates.push(JSON.parse(init.body));
+      if(updates.length===2) return Response.json({message:'synthetic receipt failure'},{status:400});
+    }
+    return Response.json({id:1});
+  });
+  await assert.rejects(requestHunter('workspace','discover',{},{}),{status:429});
+  await assert.rejects(requestHunter('workspace','discover',{},{}),/requires reconciliation/);
+  assert.deepEqual(updates,[{http_status:429,reported_credits:0},{http_status:200,reported_credits:null}]);
+  assert.equal(dispatches,2);
+});

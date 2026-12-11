@@ -76,12 +76,11 @@ r.delete("/follow-ups/:id", requireAuth, wrap(async (req, res) => {
 // Usage vs plan limits (tracked only; not enforced in this MVP)
 r.get("/usage", requireAuth, wrap(async (req, res) => {
   const sid = req.user.startupId;
-  const sub = ok(await db.from("subscriptions").select("*, plans(*)").eq("startup_id", sid)
+  const sub = ok(await db.from("subscriptions").select("*, plans(code,name,price_inr,max_users,max_icps,max_prospects,max_qualified_leads,max_dm_searches,max_initial_emails,max_first_follow_ups,max_second_follow_ups,max_emails,duration_days,monthly_template_approvals)").eq("startup_id", sid)
     .order("created_at", { ascending: false }).limit(1).maybeSingle());
   const totals=ok(await db.rpc("founder_usage",{p_startup:sid,p_since:sub?.started_at??new Date(0).toISOString(),p_until:null}));
   const used=Object.fromEntries(totals.map(row=>[row.kind,Number(row.units)]));
-  const cost=totals.reduce((sum,row)=>sum+Number(row.cost),0);
-  res.json({ subscription: sub, used, estimatedCostInr: Math.round(cost * 100) / 100 });
+  res.json({ subscription: sub, used });
 }));
 
 export default r;

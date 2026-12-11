@@ -29,9 +29,11 @@ def exercise():
  def b64(raw):return base64.urlsafe_b64encode(raw).rstrip(b'=')
  msg=b64(b'{"alg":"HS256","typ":"JWT"}')+b'.'+b64(b'{"role":"service_role"}')
  service=(msg+b'.'+b64(hmac.digest(secret.encode(),msg,'sha256'))).decode()
+ request_counts=[]
  class Proxy(BaseHTTPRequestHandler):
   def forward(self):
    if not self.path.startswith('/rest/v1/'):return self.send_error(404)
+   request_counts.append(self.command)
    payload=self.rfile.read(int(self.headers['Content-Length'])) if self.headers.get('Content-Length') else None
    req=http.Request(f'http://127.0.0.1:{rp}'+self.path[8:],data=payload,method=self.command,headers={k:v for k,v in self.headers.items() if k.lower() not in ('host','connection')})
    try:r=http.urlopen(req,timeout=6)
@@ -66,7 +68,8 @@ def exercise():
   start([os.environ.get('POSTGREST_BIN','postgrest')],{'PGRST_DB_URI':f'postgresql://fixture_owner:{password}@127.0.0.1:{port}/canonical','PGRST_DB_SCHEMAS':'public','PGRST_DB_ANON_ROLE':'anon','PGRST_JWT_SECRET':secret,'PGRST_SERVER_PORT':str(rp),'PGRST_SERVER_HOST':'127.0.0.1'})
   ready(f'http://127.0.0.1:{rp}/')
   proxy=ThreadingHTTPServer(('127.0.0.1',proxyport),Proxy);threading.Thread(target=proxy.serve_forever,daemon=True).start();stack.callback(proxy.shutdown)
-  testenv={'API_RATE_LIMIT':'1500','SUPABASE_URL':f'http://127.0.0.1:{proxyport}','SUPABASE_SERVICE_ROLE_KEY':service,'JWT_SECRET':secret,'RUN_DB_INTEGRATION':'true','NODE_ENV':'test'}
+  admin_port=portnum();admin_secret=secrets.token_hex(32)
+  testenv={'ADMIN_JWT_SECRET':admin_secret,'ADMIN_CORS_ORIGINS':f'http://127.0.0.1:{admin_port}','API_RATE_LIMIT':'1500','SUPABASE_URL':f'http://127.0.0.1:{proxyport}','SUPABASE_SERVICE_ROLE_KEY':service,'JWT_SECRET':secret,'RUN_DB_INTEGRATION':'true','NODE_ENV':'test'}
   start(['node','--input-type=module','-e',"import {createApp} from './src/app.js';createApp({nodeEnv:'test',corsOrigins:[]}).listen("+str(ap)+",'127.0.0.1')"],testenv,root/'backend')
   ready(f'http://127.0.0.1:{ap}/api/health'); ready(f'http://127.0.0.1:{ap}/api/ready')
   r=subprocess.run(['node','--test','tests/*.test.js'],cwd=root/'backend',env={**env,**testenv},capture_output=True,text=True,encoding='utf8',timeout=40);(out/'backend-tests.txt').write_text(r.stdout+r.stderr,encoding='utf8');assert r.returncode==0,'Database regression failed'
@@ -114,9 +117,33 @@ def exercise():
   subprocess.run(['node','node_modules/vite/bin/vite.js','build','--outDir',str(built)],cwd=root/'frontend',env={**env,'VITE_API_URL':f'http://127.0.0.1:{ap}/api','VITE_USE_MOCK':'false'},stdout=subprocess.DEVNULL,check=True)
   start(['node','node_modules/vite/bin/vite.js','preview','--outDir',str(built),'--host','127.0.0.1','--port',str(vp),'--strictPort'],{'VITE_API_URL':f'http://127.0.0.1:{ap}/api','VITE_USE_MOCK':'false'},root/'frontend')
   ready(f'http://127.0.0.1:{vp}/')
-  browser_checks(stack,start,vp,ap,users,pw,req)
+  import sys
+  sys.dont_write_bytecode=True
+  sql('canonical',"insert into campaign_templates(startup_id,founder_id,cycle,subject,body) select startup_id,id,now(),'Synthetic campaign','Fixture' from users limit 1")
+  sql('canonical',"insert into usage_events(startup_id,kind,units,cost_inr,created_at) select s.id,'email_draft',i,i*0.05,now()-i*interval '1 day' from startups s cross join generate_series(1,7) i")
+  from validate_admin import verify_admin
+  admin_pw=secrets.token_hex(18)
+  digest=run(['node','-e',"process.stdout.write(require('./backend/node_modules/bcryptjs').hashSync(process.argv[1],4))",admin_pw])
+  sql('canonical',"insert into admin_users(name,email,password_hash) values('Synthetic Admin','admin@example.test','"+digest+"')")
+  verify_admin(req,sql,users,admin_pw,admin_secret,out,ap,request_counts)
+  admin_env={'VITE_ADMIN_API_URL':f'http://127.0.0.1:{ap}/api/admin'}
+  admin_build=base/'admin-dist'
+  subprocess.run(['node','node_modules/vite/bin/vite.js','build','--outDir',str(admin_build)],cwd=root/'admin',env={**env,**admin_env},stdout=subprocess.DEVNULL,check=True)
+  start(['node','node_modules/vite/bin/vite.js','preview','--outDir',str(admin_build),'--host','127.0.0.1','--port',str(admin_port),'--strictPort'],admin_env,root/'admin')
+  ready(f'http://127.0.0.1:{admin_port}/')
+  browser_checks(stack,start,vp,ap,users,pw,req,admin_port,admin_pw)
+  subprocess.run(['node','tests/db03-disposable.mjs'],cwd=root/'backend',env={**env,**testenv},check=True,timeout=40)
+  # Run the actual seed CLI twice, with only the disposable service credentials.
+  seedenv={**env,**testenv,'DOTENV_CONFIG_PATH':str(base/'no-dotenv'),'DEMO_USER_EMAIL':'db02@example.test','DEMO_USER_PASSWORD':secrets.token_hex(16),
+           'ADMIN_USER_EMAIL':'db02-admin@example.test','ADMIN_USER_PASSWORD':secrets.token_hex(16)}
+  for _ in range(2):
+   subprocess.run(['node','scripts/seed-demo.js'],cwd=root/'backend',env=seedenv,check=True,timeout=30)
+  seed_sid=sql('canonical',"select startup_id from users where email='db02@example.test'")
+  assert sql('canonical',"select count(*) from prospects where startup_id='"+seed_sid+"'")=='1'
+  assert sql('canonical',"select count(*) from usage_events where startup_id='"+seed_sid+"'")=='0'
+  print('Repeated development seed CLI passed.',flush=True)
 
-def browser_checks(stack,start,vp,ap,users,pw,req):
+def browser_checks(stack,start,vp,ap,users,pw,req,admin_port,admin_pw):
  import websocket
  dp=portnum(); origin=f'http://127.0.0.1:{vp}'; api=f'http://127.0.0.1:{ap}/api/'
  chrome=Path(os.environ['ProgramFiles'])/'Google/Chrome/Application/chrome.exe'
@@ -137,6 +164,8 @@ def browser_checks(stack,start,vp,ap,users,pw,req):
    if event=='Network.responseReceived' and p['requestId'] in requests:requests[p['requestId']]['status']=p['response']['status']
    if event=='Network.loadingFinished' and p['requestId'] in requests:
     evidence.append({**requests.pop(p['requestId']),'bytes':p['encodedDataLength']})
+   if event=='Network.loadingFailed' and p['requestId'] in requests:
+    evidence.append({**requests.pop(p['requestId']),'cancelled':bool(p.get('canceled')),'error':p['errorText']})
    if m.get('id')==seq:return m.get('result',{})
  def js(expr):return call('Runtime.evaluate',{'expression':expr,'awaitPromise':True,'returnByValue':True}).get('result',{}).get('value')
  def until(expr):
@@ -181,6 +210,38 @@ def browser_checks(stack,start,vp,ap,users,pw,req):
   js("localStorage.setItem('bluecode_access_token','x.eyJleHAiOjF9.x');window.dispatchEvent(new StorageEvent('storage',{key:'bluecode_access_token'}))")
   until("location.pathname==='/login' && !localStorage.getItem('bluecode_access_token')")
   assert not any(e['path'].startswith('workspace') for e in evidence)
+  admin_origin=f'http://127.0.0.1:{admin_port}'
+  call('Page.navigate',{'url':admin_origin+'/login'})
+  until("location.origin==="+json.dumps(admin_origin)+" && !!document.querySelector('input[type=password]')")
+  js("(()=>{let set=(el,v)=>{Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(el,v);el.dispatchEvent(new Event('input',{bubbles:true}))};set(document.querySelector('input[type=email]'),'admin@example.test');set(document.querySelector('input[type=password]'),"+json.dumps(admin_pw)+");document.querySelector('form').requestSubmit()})()")
+  until("!!document.querySelector('.admin-nav')")
+  import runpy
+  verify_ui=runpy.run_path(str(root/'admin/tests/e2e/verify_recovered_ui.py'))['verify']
+  verify_ui(call,js,until,out)
+  token=users[0][1]
+  sid=sql('canonical',"select startup_id from users where email='"+users[0][3]+"'")
+  assert req('reports?type=monthly',token=token)['usage'] is None
+  sql('canonical',"update subscriptions set started_at=current_date-20,ends_at=current_date-5,status='expired' where startup_id='"+sid+"' and plan_code='trial'")
+  req('reports',token=token,status=403)
+  sql('canonical',"insert into subscriptions(startup_id,plan_code,status,started_at,ends_at) values('"+sid+"','growth','active',current_date-5,current_date+25)")
+  sql('canonical',"insert into hunter_allowances values ('"+sid+"',current_date-20,'prospect','test-item'),('"+sid+"',current_date-20,'contact','test-item'),('"+sid+"',current_date-20,'lead','test-item')")
+  for key in ['outreach:db03fixture','followup:db03fixture:1','followup:db03fixture:2']:
+   sql('canonical',"insert into mail_messages(startup_id,request_key,sender,recipient,subject,submission,created_at) values('"+sid+"','"+key+"','a','b','fixture','SUBMITTED',current_date-10)")
+  report=req('reports',token=token)
+  assert report['eligibility']['pilotReportReady'] and report['quota']['code']=='trial'
+  assert report['usage']==dict(users=1,prospects=1,qualifiedLeads=1,decisionMakers=1,initialEmails=1,firstFollowUps=1,secondFollowUps=1),report['usage']
+  assert 'cost' not in json.dumps(report).lower() and 'cost' not in json.dumps(req('usage',token=token)).lower()
+  assert req('reports',token=users[1][1])['usage'] is None
+  print('Eligible pilot allowances, locked monthly report and Founder cost exclusion passed',flush=True)
+  call('Page.navigate',{'url':origin+'/login'})
+  until("location.origin==="+json.dumps(origin)+" && !!document.querySelector('form')")
+  js("localStorage.setItem('bluecode_access_token',"+json.dumps(token)+");location.assign('/reports')")
+  until("document.querySelector('.report-usage-grid')?.innerText.includes('1 / ')")
+  cells=js("Array.from(document.querySelectorAll('.report-usage-grid strong')).map(e=>e.textContent)")
+  assert cells==[report['quota']['name']]+[f"{report['usage'][k]} / {report['quota'][k]}" for k in ('users','prospects','qualifiedLeads','decisionMakers','initialEmails','firstFollowUps','secondFollowUps')],cells
+  js("document.querySelector('.report-usage-section').scrollIntoView({block:'center'})")
+  (out/'founder-db03-section07.png').write_bytes(base64.b64decode(call('Page.captureScreenshot',{'format':'png'})['data']))
+  print('Recovered Admin pages, controls and session transitions passed',flush=True)
   print('Browser logout/login, targeted page requests and isolation passed',flush=True)
  finally:
   (out/'browser-network.json').write_text(json.dumps(evidence,indent=2))
@@ -224,15 +285,26 @@ def verify_phase2_upgrade():
  else:raise AssertionError('Conflicting catalog accepted')
  assert sql(db,"select price_inr from plans where code='testing'")=='1'
  sql(db,"update plans set price_inr=0 where code='testing'")
+ retirement=(upgrades/'20261211_retire_mock_testing.sql').read_text()
+ sql(db,"insert into subscriptions(startup_id,plan_code) select id,'testing' from startups where company_name='Upgrade A'")
+ try:sql(db,retirement)
+ except RuntimeError as error:assert 'Referenced Testing Plan' in str(error)
+ else:raise AssertionError('Referenced testing assignment removed')
+ assert sql(db,"select count(*) from subscriptions where plan_code='testing'")=='1'
+ # End the deliberate synthetic conflict to rehearse the eligible upgrade path.
+ sql(db,"update subscriptions set plan_code='trial' where plan_code='testing'")
+ sql(db,"insert into usage_events(startup_id,kind,units) select id,'ai_evaluation',4 from startups where company_name='Upgrade A'")
+ for name in ['20261211_retire_mock_testing.sql','20261211_admin.sql','20261211_db03_usage.sql']:
+  sql(db,(upgrades/name).read_text())
+ assert sql(db,"select count(*) from usage_accounting where kind='ai_evaluation' and units=4 and cost_inr is null and outcome='confirmed'")=='1'
  for fixture in sorted((root/'backend/tests').glob('founder-*.sql')):
   sql(db,fixture.read_text(encoding='utf8'))
  def dump(name):
   lines=run(['pg_dump',*conn,'--schema-only','--schema=public','-d',name]).splitlines()
   return [line for line in lines if not line.startswith((chr(92)+'restrict ',chr(92)+'unrestrict '))]
  assert dump(db)==dump('canonical'),'Fresh and upgraded schema or grants differ'
- assert sql(db,'select count(*) from admin_mock_datasets')=='0'
- assert sql(db,"select count(*) from pg_depend where refclassid='pg_class'::regclass and refobjid='public.admin_mock_datasets'::regclass and deptype='n'")=='0'
- (out/'upgrade.txt').write_text('Passed populated baseline migration, mismatch rollback, delivery tenant derivation, preflight execution, repeated Testing seed, conflict rollback, four existing plans unchanged, SQL fixtures on both install paths and public schema/ACL parity. Synthetic mock table empty with zero normal incoming dependencies. pg_cron excluded.',encoding='utf8')
+ assert sql(db,"select to_regclass('public.admin_mock_datasets') is null")=='t'
+ (out/'upgrade.txt').write_text('Passed populated baseline migration, mismatch rollback, delivery tenant derivation, preflight execution, repeated Testing seed, conflict rollback, four existing plans unchanged, SQL fixtures on both install paths and public schema/ACL parity. Referenced Testing Plan retirement rejected; eligible retirement and Admin upgrade passed. pg_cron excluded.',encoding='utf8')
 
 try:
  sql('postgres','create role anon; create role authenticated; create role service_role bypassrls; create database unused;' .replace(' create database unused;',''))
@@ -247,9 +319,9 @@ try:
  for p in sorted((root/'backend/tests').glob('founder-*.sql')):
   sql(db,p.read_text(encoding='utf8'))
   print(db,p.name,'passed',flush=True)
- assert sql(db,'select bluecode_schema_version()')=='10'
- assert sql(db,"select count(*) from plans where code in ('trial','starter','growth','pro','testing')")=='5'
- print('Fresh schema readiness 10, five required plans',flush=True)
+ assert sql(db,'select bluecode_schema_version()')=='11'
+ assert sql(db,"select count(*) from plans where code in ('trial','starter','growth','pro')")=='4'
+ print('Fresh schema readiness 11, four required plans',flush=True)
  if os.environ.get('RUN_PHASE2_UPGRADE')=='1': verify_phase2_upgrade()
  def records(q):
   return json.loads(sql('canonical','select coalesce(json_agg(x),\'[]\') from ('+q+') x'))

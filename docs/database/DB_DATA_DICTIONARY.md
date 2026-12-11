@@ -996,12 +996,14 @@ Metered units and cost. Ownership: startup_id.
 | user_id | uuid | yes | — |
 | kind | text | no | — |
 | units | integer | no | 1 |
-| cost_inr | numeric(10,2) | no | 0 |
+| cost_inr | numeric(10,2) | yes | NULL (unknown) |
 | created_at | timestamp with time zone | no | now() |
+| operation_key | text | yes | NULL for historical writers |
+| outcome | text | no | confirmed (legacy insert default) |
 
 RLS enabled: True. Policies: [].
 
-- usage_events_cost_inr_not_null — NOT NULL cost_inr
+- Unique (startup_id, operation_key). New keyed operations start pending with zero units. A trigger enforces transitions and immutable known costs. See [field mapping](DB03_USAGE_FIELD_MAPPING.md).
 - usage_events_created_at_not_null — NOT NULL created_at
 - usage_events_id_not_null — NOT NULL id
 - usage_events_kind_check — CHECK ((kind = ANY (ARRAY['ai_prospect'::text, 'dm_search'::text, 'email_draft'::text, 'ai_evaluation'::text, 'email_sent'::text, 'follow_up'::text])))
@@ -1010,7 +1012,7 @@ RLS enabled: True. Policies: [].
 - usage_events_startup_id_fkey — FOREIGN KEY (startup_id) REFERENCES startups(id) ON DELETE CASCADE
 - usage_events_startup_id_not_null — NOT NULL startup_id
 - usage_events_units_not_null — NOT NULL units
-- usage_events_user_id_fkey — FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE SET NULL
+- usage_events_user_id_fkey — FOREIGN KEY (user_id, startup_id) REFERENCES users(id, startup_id) ON DELETE SET NULL (user_id)
 - CREATE UNIQUE INDEX usage_events_pkey ON public.usage_events USING btree (id)
 - CREATE INDEX usage_startup_kind_idx ON public.usage_events USING btree (startup_id, kind, created_at)
 

@@ -58,7 +58,7 @@ begin
     raise exception 'Expected check_violation: update usage_events set cost_inr=-1 where startup_id=a';
   exception when check_violation then null; end;
   begin
-    update plans set max_icps=-1 where code='testing';
+    update plans set max_icps=-1 where code='starter';
     raise exception 'Expected negative plan limit rejection';
   exception when check_violation then null; end;
   delete from decision_makers where id=good;
