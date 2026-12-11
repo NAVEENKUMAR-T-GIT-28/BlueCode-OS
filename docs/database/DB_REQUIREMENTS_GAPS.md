@@ -1,0 +1,13 @@
+# Decisions before Admin implementation
+
+Phase 2 resolves the missing Testing catalog entry, hardcoded Admin assignment validator and nonnegative entitlement constraints. Remaining policy decisions are in [product decisions](DB_PRODUCT_DECISIONS.md). The table below records baseline findings.
+| Area | Finding | Decision or acceptance criterion |
+|---|---|---|
+| Testing Plan | Seed installs trial, starter, growth and pro. A development account is not a fifth catalog entry. Admin plan validation assumes four codes. | Supply Testing code, limits, price, visibility, eligibility and transition rules before exposing it. Validate assignable codes against the catalog. |
+| Lifecycle | Authentication picks the latest created subscription, without a tie-breaker. It rejects expired trials but an active row with a past end date is treated differently. No single-current constraint prevents overlaps. | Decide scheduled changes, expiration and renewal semantics; use the same resolver for auth, quota and Admin. |
+| Limits | Most entitlement columns lack a nonnegative check. Template approvals already have one. One approved ICP is a physical constraint independent of plan limits. | Confirm whether any negative sentinel or tier-dependent multiple approvals are supported before changing constraints. |
+| Periods and retries | Usage events lack a universal operation key. Lower-bound-only windows can admit future events. Hunter allowance cycles and calendar summaries can differ. | Define resource-specific period, retry identity and time zone. Exercise both boundaries and concurrent retries before relying on totals. |
+| Revenue and credits | Admin overview derives an estimate from catalog pricing and uses search units for credits. Provider-reported credits are recorded separately. | Label estimates; only publish realized revenue from payment evidence. Reconcile requests with allowance periods and distinguish unavailable values from zero. |
+| Legal | Registration API checks four consents; privileged registration also supports an empty list for development seeding. Version strings lack a corresponding immutable content record. | Approve authoritative content, publication, evidence retention and seed-only exception before introducing legal_document_versions. Keep historical text unknown where unavailable. |
+| Data lifetime | Expiring a Hunter prospect may cascade into operational records. | Decide preservation of customer history and suppression lifetime before changing deletion semantics. |
+| Platform reporting | Bounded row retrieval in Admin overview can truncate totals. Privileged mutations and audit writes can diverge. | Specify metric source, time window, paging and transactional audit contract before migrating the Admin UI. |

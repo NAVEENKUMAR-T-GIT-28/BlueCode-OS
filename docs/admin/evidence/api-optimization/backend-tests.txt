@@ -1,0 +1,38 @@
+✔ startup summary lists mounted routes including both tracking URL prefixes (20.6272ms)
+✔ application imports and composes every module without startup import errors (386.4979ms)
+✔ database unique violations map to HTTP 409 (2.8377ms)
+✔ missing database rows map to HTTP 404 (0.6377ms)
+✔ database connectivity failures map to HTTP 503 (0.1925ms)
+✔ shared helper re-exports HttpError for all feature modules (0.1155ms)
+✔ worker handles missing connection without sending (17.9279ms)
+✔ worker handles gmail unavailable without sending (9.0297ms)
+✔ worker handles unsubscribed without sending (8.9909ms)
+✔ worker handles suppressed without sending (2.6185ms)
+✔ worker handles bounce without sending (4.0874ms)
+✔ worker refreshes credentials and sends an approved stage within the original thread (7.7924ms)
+✔ worker recovers the Gmail receipt after a database write failure without resending (11.9688ms)
+✔ approval reuses the first check and only the final deadline reads the thread again (10.0932ms)
+✔ original submission waits, requires review, sends once and finishes after the final check (9.5409ms)
+✔ a reply stops stage 1 (0.5956ms)
+✔ a reply stops stage 2 (0.3872ms)
+✔ a reply stops stage 3 (0.2464ms)
+✔ paused sequences do no work (0.3613ms)
+✔ cancelled sequences do no work (0.2364ms)
+✔ replied sequences do no work (0.1974ms)
+✔ completed_no_reply sequences do no work (0.1987ms)
+✔ a failed Gmail check leaves the persisted stage retryable (1.8966ms)
+✔ permanent ineligibility cancels a scheduled send (0.5145ms)
+✔ unapproved draft expires at the final deadline after exactly two checks (0.5242ms)
+✔ approved ICP discovers a company and retrieves its highest-confidence matching personal contact (46.2065ms)
+✔ OpenAPI spec exposes core MVP API groups and bearer auth (3.108ms)
+✔ Outreach owns Gmail submission, manual tracking, and previously mailed links (565.8686ms)
+✔ founder can load workspace separately and resolve outreach against the prospect list (417.7529ms)
+✔ tenant-scoped repository helper cannot return another startup record (540.6853ms)
+ℹ tests 30
+ℹ suites 0
+ℹ pass 30
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1826.7486

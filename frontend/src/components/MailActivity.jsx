@@ -1,0 +1,70 @@
+import { Check, Clock, Mail, MousePointer2, Reply, AlertCircle } from "lucide-react";
+import { post } from "../api";
+import "./MailActivity.css";
+
+const types = {
+  CREATED: ["Draft created", Clock], GENERATED: ["Draft generated", Mail],
+  APPROVED: ["Draft approved", Check], SENT: ["Email sent", Mail],
+  SUBMITTED: ["Submitted to Gmail", Check], SENDING: ["Sending", Clock],
+  OPENED: ["Email opened", Mail], CLICKED: ["Link clicked", MousePointer2],
+  REPLIED: ["Reply received", Reply], BOUNCED: ["Email bounced", AlertCircle],
+  ADDRESS_NOT_FOUND: ["Address not found", AlertCircle], SEND_FAILED: ["Send failed", AlertCircle],
+  DELIVERY_UNKNOWN: ["Delivery uncertain", AlertCircle],
+};
+
+function ReplyText({ text }) {
+  const quote = text.search(/(?:^|\s)On [^\n]{5,250}?wrote:\s*(?:>|\n)|(?:^|\n)>/i);
+  if (quote < 0) return <p>{text}</p>;
+  return <><p>{text.slice(0, quote).trim()}</p><details><summary>Quoted email</summary><p>{text.slice(quote).trim()}</p></details></>;
+}
+
+export default function MailActivity({ record, connected, busy, dirty, refresh, run }) {
+  const replies = new Map(record.outreach_replies.filter(r => r.provider_message_id).map(r => [r.provider_message_id, r]));
+  const events = [
+    { kind:"CREATED", at:record.created_at }, { kind:"GENERATED", at:record.draft_generated_at },
+    { kind:"APPROVED", at:record.approved_at }, { kind:"SENT", at:record.sent_at },
+  ];
+  const matched = new Set();
+  for (const message of record.mail_messages) {
+    events.push({ key:message.id, kind:message.submission, at:message.created_at, text:message.subject });
+    for (const o of message.mail_observations) {
+      const reply = o.kind === "REPLIED" && replies.get(o.event_key);
+      if (reply) matched.add(reply.id);
+      events.push({ key:message.id + o.event_key, kind:o.kind, at:o.observed_at,
+        text:reply?.body || o.excerpt, eventKey:o.event_key, message });
+    }
+  }
+  for (const r of record.outreach_replies) {
+    if (!matched.has(r.id)) events.push({ key:r.id, kind:"REPLIED", at:r.received_at, text:r.body });
+  }
+  const timeline = events.filter(e => e.at).sort((a,b) => Date.parse(a.at) - Date.parse(b.at));
+  return <section className="mail-activity" aria-label="Mail activity">
+    <header><h3>Mail activity</h3><button className="button button-secondary" disabled={busy || dirty} onClick={refresh}>Refresh history</button></header>
+    <ol>{timeline.map(({ key, kind, at, text, message, eventKey }) => {
+      const [label, Icon] = types[kind] || [kind, Mail];
+      return <li key={key || kind}><span className="activity-icon"><Icon size={15} aria-hidden="true"/></span>
+        <div className="activity-entry"><header><strong>{label}</strong><time dateTime={at}>{new Date(at).toLocaleString()}</time></header>
+          {text && (kind === "REPLIED" ? <ReplyText text={text}/> : <p>{text}</p>)}
+          {kind === "REPLIED" && message?.thread_id && <details><summary>Reply to {message.recipient}</summary>
+            <form onSubmit={e => {
+        e.preventDefault();
+        const form = e.currentTarget;
+        const replyBody = form.elements.reply.value.trim();
+        if (!replyBody || !window.confirm("Send reply to " + message.recipient + "?")) return;
+        form.dataset.requestId ||= crypto.randomUUID();
+        run(async () => {
+          const result = await post("/outreach/messages/" + message.id + "/sync", {action:"reply", eventKey:eventKey, body:replyBody, requestId:form.dataset.requestId, confirm:true});
+          if (result.message.submission === "SUBMITTED") { form.reset(); delete form.dataset.requestId; }
+          return result;
+        });
+      }}><label>Message<textarea className="input" name="reply" required maxLength={10000}/></label>
+        <button className="button button-secondary" disabled={busy || !connected}>Send reply</button></form>
+          </details>}
+        </div></li>;
+    })}</ol>
+    {record.mail_messages.filter(m => m.thread_id).map(m => <footer key={m.id}>
+      <div><strong>{m.subject}</strong><small>{m.links?.length || 0} tracked {m.links?.length === 1 ? "link" : "links"}</small></div>
+      <button className="button button-secondary" aria-label={"Sync Gmail thread for " + m.subject} disabled={busy || !connected}
+        onClick={() => run(() => post("/outreach/messages/" + m.id + "/sync", {}))}>Sync Gmail thread</button></footer>)}
+  </section>;
+}

@@ -1,0 +1,3899 @@
+[
+  {
+    "name": "activities",
+    "rls": true,
+    "columns": [
+      {
+        "name": "id",
+        "type": "bigint",
+        "required": true
+      },
+      {
+        "name": "startup_id",
+        "type": "uuid",
+        "required": true
+      },
+      {
+        "name": "user_id",
+        "type": "uuid",
+        "required": false
+      },
+      {
+        "name": "title",
+        "type": "text",
+        "required": true
+      },
+      {
+        "name": "detail",
+        "type": "text",
+        "required": true
+      },
+      {
+        "name": "kind",
+        "type": "text",
+        "required": true
+      },
+      {
+        "name": "prospect_id",
+        "type": "uuid",
+        "required": false
+      },
+      {
+        "name": "created_at",
+        "type": "timestamp with time zone",
+        "required": true
+      },
+      {
+        "name": "client_ref",
+        "type": "text",
+        "required": false
+      }
+    ],
+    "constraints": [
+      {
+        "name": "activities_created_at_not_null",
+        "kind": "n",
+        "definition": "NOT NULL created_at"
+      },
+      {
+        "name": "activities_detail_not_null",
+        "kind": "n",
+        "definition": "NOT NULL detail"
+      },
+      {
+        "name": "activities_id_not_null",
+        "kind": "n",
+        "definition": "NOT NULL id"
+      },
+      {
+        "name": "activities_kind_not_null",
+        "kind": "n",
+        "definition": "NOT NULL kind"
+      },
+      {
+        "name": "activities_pkey",
+        "kind": "p",
+        "definition": "PRIMARY KEY (id)"
+      },
+      {
+        "name": "activities_startup_id_fkey",
+        "kind": "f",
+        "definition": "FOREIGN KEY (startup_id) REFERENCES startups(id) ON DELETE CASCADE"
+      },
+      {
+        "name": "activities_startup_id_not_null",
+        "kind": "n",
+        "definition": "NOT NULL startup_id"
+      },
+      {
+        "name": "activities_title_not_null",
+        "kind": "n",
+        "definition": "NOT NULL title"
+      },
+      {
+        "name": "activities_user_id_fkey",
+        "kind": "f",
+        "definition": "FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE SET NULL"
+      }
+    ],
+    "indexes": [
+      {
+        "name": "activities_client_ref_key",
+        "definition": "CREATE UNIQUE INDEX activities_client_ref_key ON public.activities USING btree (startup_id, client_ref) WHERE (client_ref IS NOT NULL)"
+      },
+      {
+        "name": "activities_feed_idx",
+        "definition": "CREATE INDEX activities_feed_idx ON public.activities USING btree (startup_id, created_at DESC)"
+      },
+      {
+        "name": "activities_pkey",
+        "definition": "CREATE UNIQUE INDEX activities_pkey ON public.activities USING btree (id)"
+      }
+    ],
+    "policies": []
+  },
+  {
+    "name": "admin_audit_events",
+    "rls": true,
+    "columns": [
+      {
+        "name": "id",
+        "type": "bigint",
+        "required": true
+      },
+      {
+        "name": "admin_user_id",
+        "type": "uuid",
+        "required": false
+      },
+      {
+        "name": "action",
+        "type": "text",
+        "required": true
+      },
+      {
+        "name": "resource_type",
+        "type": "text",
+        "required": false
+      },
+      {
+        "name": "resource_id",
+        "type": "text",
+        "required": false
+      },
+      {
+        "name": "details",
+        "type": "jsonb",
+        "required": true
+      },
+      {
+        "name": "ip",
+        "type": "inet",
+        "required": false
+      },
+      {
+        "name": "user_agent",
+        "type": "text",
+        "required": false
+      },
+      {
+        "name": "created_at",
+        "type": "timestamp with time zone",
+        "required": true
+      }
+    ],
+    "constraints": [
+      {
+        "name": "admin_audit_events_action_not_null",
+        "kind": "n",
+        "definition": "NOT NULL action"
+      },
+      {
+        "name": "admin_audit_events_admin_user_id_fkey",
+        "kind": "f",
+        "definition": "FOREIGN KEY (admin_user_id) REFERENCES admin_users(id) ON DELETE SET NULL"
+      },
+      {
+        "name": "admin_audit_events_created_at_not_null",
+        "kind": "n",
+        "definition": "NOT NULL created_at"
+      },
+      {
+        "name": "admin_audit_events_details_not_null",
+        "kind": "n",
+        "definition": "NOT NULL details"
+      },
+      {
+        "name": "admin_audit_events_id_not_null",
+        "kind": "n",
+        "definition": "NOT NULL id"
+      },
+      {
+        "name": "admin_audit_events_pkey",
+        "kind": "p",
+        "definition": "PRIMARY KEY (id)"
+      }
+    ],
+    "indexes": [
+      {
+        "name": "admin_audit_events_created_idx",
+        "definition": "CREATE INDEX admin_audit_events_created_idx ON public.admin_audit_events USING btree (created_at DESC)"
+      },
+      {
+        "name": "admin_audit_events_pkey",
+        "definition": "CREATE UNIQUE INDEX admin_audit_events_pkey ON public.admin_audit_events USING btree (id)"
+      },
+      {
+        "name": "admin_audit_events_user_idx",
+        "definition": "CREATE INDEX admin_audit_events_user_idx ON public.admin_audit_events USING btree (admin_user_id, created_at DESC)"
+      }
+    ],
+    "policies": []
+  },
+  {
+    "name": "admin_mock_datasets",
+    "rls": true,
+    "columns": [
+      {
+        "name": "dataset_key",
+        "type": "text",
+        "required": true
+      },
+      {
+        "name": "payload",
+        "type": "jsonb",
+        "required": true
+      },
+      {
+        "name": "updated_at",
+        "type": "timestamp with time zone",
+        "required": true
+      }
+    ],
+    "constraints": [
+      {
+        "name": "admin_mock_datasets_dataset_key_not_null",
+        "kind": "n",
+        "definition": "NOT NULL dataset_key"
+      },
+      {
+        "name": "admin_mock_datasets_payload_not_null",
+        "kind": "n",
+        "definition": "NOT NULL payload"
+      },
+      {
+        "name": "admin_mock_datasets_pkey",
+        "kind": "p",
+        "definition": "PRIMARY KEY (dataset_key)"
+      },
+      {
+        "name": "admin_mock_datasets_updated_at_not_null",
+        "kind": "n",
+        "definition": "NOT NULL updated_at"
+      }
+    ],
+    "indexes": [
+      {
+        "name": "admin_mock_datasets_pkey",
+        "definition": "CREATE UNIQUE INDEX admin_mock_datasets_pkey ON public.admin_mock_datasets USING btree (dataset_key)"
+      }
+    ],
+    "policies": []
+  },
+  {
+    "name": "admin_sessions",
+    "rls": true,
+    "columns": [
+      {
+        "name": "id",
+        "type": "uuid",
+        "required": true
+      },
+      {
+        "name": "admin_user_id",
+        "type": "uuid",
+        "required": true
+      },
+      {
+        "name": "token_version",
+        "type": "integer",
+        "required": true
+      },
+      {
+        "name": "expires_at",
+        "type": "timestamp with time zone",
+        "required": true
+      },
+      {
+        "name": "revoked_at",
+        "type": "timestamp with time zone",
+        "required": false
+      },
+      {
+        "name": "ip",
+        "type": "inet",
+        "required": false
+      },
+      {
+        "name": "user_agent",
+        "type": "text",
+        "required": false
+      },
+      {
+        "name": "created_at",
+        "type": "timestamp with time zone",
+        "required": true
+      }
+    ],
+    "constraints": [
+      {
+        "name": "admin_sessions_admin_user_id_fkey",
+        "kind": "f",
+        "definition": "FOREIGN KEY (admin_user_id) REFERENCES admin_users(id) ON DELETE CASCADE"
+      },
+      {
+        "name": "admin_sessions_admin_user_id_not_null",
+        "kind": "n",
+        "definition": "NOT NULL admin_user_id"
+      },
+      {
+        "name": "admin_sessions_created_at_not_null",
+        "kind": "n",
+        "definition": "NOT NULL created_at"
+      },
+      {
+        "name": "admin_sessions_expires_at_not_null",
+        "kind": "n",
+        "definition": "NOT NULL expires_at"
+      },
+      {
+        "name": "admin_sessions_id_not_null",
+        "kind": "n",
+        "definition": "NOT NULL id"
+      },
+      {
+        "name": "admin_sessions_pkey",
+        "kind": "p",
+        "definition": "PRIMARY KEY (id)"
+      },
+      {
+        "name": "admin_sessions_token_version_not_null",
+        "kind": "n",
+        "definition": "NOT NULL token_version"
+      }
+    ],
+    "indexes": [
+      {
+        "name": "admin_sessions_pkey",
+        "definition": "CREATE UNIQUE INDEX admin_sessions_pkey ON public.admin_sessions USING btree (id)"
+      },
+      {
+        "name": "admin_sessions_user_expiry_idx",
+        "definition": "CREATE INDEX admin_sessions_user_expiry_idx ON public.admin_sessions USING btree (admin_user_id, expires_at DESC)"
+      }
+    ],
+    "policies": []
+  },
+  {
+    "name": "admin_users",
+    "rls": true,
+    "columns": [
+      {
+        "name": "id",
+        "type": "uuid",
+        "required": true
+      },
+      {
+        "name": "name",
+        "type": "text",
+        "required": true
+      },
+      {
+        "name": "email",
+        "type": "text",
+        "required": true
+      },
+      {
+        "name": "password_hash",
+        "type": "text",
+        "required": true
+      },
+      {
+        "name": "role",
+        "type": "text",
+        "required": true
+      },
+      {
+        "name": "is_active",
+        "type": "boolean",
+        "required": true
+      },
+      {
+        "name": "token_version",
+        "type": "integer",
+        "required": true
+      },
+      {
+        "name": "last_login_at",
+        "type": "timestamp with time zone",
+        "required": false
+      },
+      {
+        "name": "created_at",
+        "type": "timestamp with time zone",
+        "required": true
+      },
+      {
+        "name": "updated_at",
+        "type": "timestamp with time zone",
+        "required": true
+      }
+    ],
+    "constraints": [
+      {
+        "name": "admin_users_created_at_not_null",
+        "kind": "n",
+        "definition": "NOT NULL created_at"
+      },
+      {
+        "name": "admin_users_email_not_null",
+        "kind": "n",
+        "definition": "NOT NULL email"
+      },
+      {
+        "name": "admin_users_id_not_null",
+        "kind": "n",
+        "definition": "NOT NULL id"
+      },
+      {
+        "name": "admin_users_is_active_not_null",
+        "kind": "n",
+        "definition": "NOT NULL is_active"
+      },
+      {
+        "name": "admin_users_name_not_null",
+        "kind": "n",
+        "definition": "NOT NULL name"
+      },
+      {
+        "name": "admin_users_password_hash_not_null",
+        "kind": "n",
+        "definition": "NOT NULL password_hash"
+      },
+      {
+        "name": "admin_users_pkey",
+        "kind": "p",
+        "definition": "PRIMARY KEY (id)"
+      },
+      {
+        "name": "admin_users_role_check",
+        "kind": "c",
+        "definition": "CHECK ((role = 'super_admin'::text))"
+      },
+      {
+        "name": "admin_users_role_not_null",
+        "kind": "n",
+        "definition": "NOT NULL role"
+      },
+      {
+        "name": "admin_users_token_version_not_null",
+        "kind": "n",
+        "definition": "NOT NULL token_version"
+      },
+      {
+        "name": "admin_users_updated_at_not_null",
+        "kind": "n",
+        "definition": "NOT NULL updated_at"
+      }
+    ],
+    "indexes": [
+      {
+        "name": "admin_users_email_key",
+        "definition": "CREATE UNIQUE INDEX admin_users_email_key ON public.admin_users USING btree (lower(email))"
+      },
+      {
+        "name": "admin_users_pkey",
+        "definition": "CREATE UNIQUE INDEX admin_users_pkey ON public.admin_users USING btree (id)"
+      }
+    ],
+    "policies": []
+  },
+  {
+    "name": "audit_events",
+    "rls": true,
+    "columns": [
+      {
+        "name": "id",
+        "type": "bigint",
+        "required": true
+      },
+      {
+        "name": "startup_id",
+        "type": "uuid",
+        "required": false
+      },
+      {
+        "name": "user_id",
+        "type": "uuid",
+        "required": false
+      },
+      {
+        "name": "action",
+        "type": "text",
+        "required": true
+      },
+      {
+        "name": "meta",
+        "type": "jsonb",
+        "required": true
+      },
+      {
+        "name": "created_at",
+        "type": "timestamp with time zone",
+        "required": true
+      }
+    ],
+    "constraints": [
+      {
+        "name": "audit_events_action_not_null",
+        "kind": "n",
+        "definition": "NOT NULL action"
+      },
+      {
+        "name": "audit_events_created_at_not_null",
+        "kind": "n",
+        "definition": "NOT NULL created_at"
+      },
+      {
+        "name": "audit_events_id_not_null",
+        "kind": "n",
+        "definition": "NOT NULL id"
+      },
+      {
+        "name": "audit_events_meta_not_null",
+        "kind": "n",
+        "definition": "NOT NULL meta"
+      },
+      {
+        "name": "audit_events_pkey",
+        "kind": "p",
+        "definition": "PRIMARY KEY (id)"
+      },
+      {
+        "name": "audit_events_startup_id_fkey",
+        "kind": "f",
+        "definition": "FOREIGN KEY (startup_id) REFERENCES startups(id) ON DELETE SET NULL"
+      },
+      {
+        "name": "audit_events_user_id_fkey",
+        "kind": "f",
+        "definition": "FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE SET NULL"
+      }
+    ],
+    "indexes": [
+      {
+        "name": "audit_events_pkey",
+        "definition": "CREATE UNIQUE INDEX audit_events_pkey ON public.audit_events USING btree (id)"
+      }
+    ],
+    "policies": []
+  },
+  {
+    "name": "campaign_deliveries",
+    "rls": true,
+    "columns": [
+      {
+        "name": "id",
+        "type": "uuid",
+        "required": true
+      },
+      {
+        "name": "template_id",
+        "type": "uuid",
+        "required": true
+      },
+      {
+        "name": "prospect_id",
+        "type": "uuid",
+        "required": true
+      },
+      {
+        "name": "created_at",
+        "type": "timestamp with time zone",
+        "required": true
+      },
+      {
+        "name": "status",
+        "type": "text",
+        "required": true
+      },
+      {
+        "name": "provider_id",
+        "type": "text",
+        "required": false
+      }
+    ],
+    "constraints": [
+      {
+        "name": "campaign_deliveries_created_at_not_null",
+        "kind": "n",
+        "definition": "NOT NULL created_at"
+      },
+      {
+        "name": "campaign_deliveries_id_not_null",
+        "kind": "n",
+        "definition": "NOT NULL id"
+      },
+      {
+        "name": "campaign_deliveries_pkey",
+        "kind": "p",
+        "definition": "PRIMARY KEY (id)"
+      },
+      {
+        "name": "campaign_deliveries_prospect_id_fkey",
+        "kind": "f",
+        "definition": "FOREIGN KEY (prospect_id) REFERENCES prospects(id) ON DELETE CASCADE"
+      },
+      {
+        "name": "campaign_deliveries_prospect_id_not_null",
+        "kind": "n",
+        "definition": "NOT NULL prospect_id"
+      },
+      {
+        "name": "campaign_deliveries_status_not_null",
+        "kind": "n",
+        "definition": "NOT NULL status"
+      },
+      {
+        "name": "campaign_deliveries_template_id_fkey",
+        "kind": "f",
+        "definition": "FOREIGN KEY (template_id) REFERENCES campaign_templates(id) ON DELETE CASCADE"
+      },
+      {
+        "name": "campaign_deliveries_template_id_not_null",
+        "kind": "n",
+        "definition": "NOT NULL template_id"
+      },
+      {
+        "name": "campaign_deliveries_template_id_prospect_id_key",
+        "kind": "u",
+        "definition": "UNIQUE (template_id, prospect_id)"
+      }
+    ],
+    "indexes": [
+      {
+        "name": "campaign_deliveries_pkey",
+        "definition": "CREATE UNIQUE INDEX campaign_deliveries_pkey ON public.campaign_deliveries USING btree (id)"
+      },
+      {
+        "name": "campaign_deliveries_template_id_prospect_id_key",
+        "definition": "CREATE UNIQUE INDEX campaign_deliveries_template_id_prospect_id_key ON public.campaign_deliveries USING btree (template_id, prospect_id)"
+      }
+    ],
+    "policies": []
+  },
+  {
+    "name": "campaign_senders",
+    "rls": true,
+    "columns": [
+      {
+        "name": "startup_id",
+        "type": "uuid",
+        "required": true
+      },
+      {
+        "name": "address",
+        "type": "text",
+        "required": true
+      }
+    ],
+    "constraints": [
+      {
+        "name": "campaign_senders_address_not_null",
+        "kind": "n",
+        "definition": "NOT NULL address"
+      },
+      {
+        "name": "campaign_senders_pkey",
+        "kind": "p",
+        "definition": "PRIMARY KEY (startup_id)"
+      },
+      {
+        "name": "campaign_senders_startup_id_fkey",
+        "kind": "f",
+        "definition": "FOREIGN KEY (startup_id) REFERENCES startups(id) ON DELETE CASCADE"
+      },
+      {
+        "name": "campaign_senders_startup_id_not_null",
+        "kind": "n",
+        "definition": "NOT NULL startup_id"
+      }
+    ],
+    "indexes": [
+      {
+        "name": "campaign_senders_pkey",
+        "definition": "CREATE UNIQUE INDEX campaign_senders_pkey ON public.campaign_senders USING btree (startup_id)"
+      }
+    ],
+    "policies": []
+  },
+  {
+    "name": "campaign_templates",
+    "rls": true,
+    "columns": [
+      {
+        "name": "id",
+        "type": "uuid",
+        "required": true
+      },
+      {
+        "name": "startup_id",
+        "type": "uuid",
+        "required": true
+      },
+      {
+        "name": "founder_id",
+        "type": "uuid",
+        "required": true
+      },
+      {
+        "name": "cycle",
+        "type": "timestamp with time zone",
+        "required": true
+      },
+      {
+        "name": "subject",
+        "type": "text",
+        "required": true
+      },
+      {
+        "name": "body",
+        "type": "text",
+        "required": true
+      },
+      {
+        "name": "approved_at",
+        "type": "timestamp with time zone",
+        "required": true
+      }
+    ],
+    "constraints": [
+      {
+        "name": "campaign_templates_approved_at_not_null",
+        "kind": "n",
+        "definition": "NOT NULL approved_at"
+      },
+      {
+        "name": "campaign_templates_body_not_null",
+        "kind": "n",
+        "definition": "NOT NULL body"
+      },
+      {
+        "name": "campaign_templates_cycle_not_null",
+        "kind": "n",
+        "definition": "NOT NULL cycle"
+      },
+      {
+        "name": "campaign_templates_founder_id_fkey",
+        "kind": "f",
+        "definition": "FOREIGN KEY (founder_id) REFERENCES users(id)"
+      },
+      {
+        "name": "campaign_templates_founder_id_not_null",
+        "kind": "n",
+        "definition": "NOT NULL founder_id"
+      },
+      {
+        "name": "campaign_templates_id_not_null",
+        "kind": "n",
+        "definition": "NOT NULL id"
+      },
+      {
+        "name": "campaign_templates_pkey",
+        "kind": "p",
+        "definition": "PRIMARY KEY (id)"
+      },
+      {
+        "name": "campaign_templates_startup_id_fkey",
+        "kind": "f",
+        "definition": "FOREIGN KEY (startup_id) REFERENCES startups(id) ON DELETE CASCADE"
+      },
+      {
+        "name": "campaign_templates_startup_id_not_null",
+        "kind": "n",
+        "definition": "NOT NULL startup_id"
+      },
+      {
+        "name": "campaign_templates_subject_not_null",
+        "kind": "n",
+        "definition": "NOT NULL subject"
+      }
+    ],
+    "indexes": [
+      {
+        "name": "campaign_templates_pkey",
+        "definition": "CREATE UNIQUE INDEX campaign_templates_pkey ON public.campaign_templates USING btree (id)"
+      }
+    ],
+    "policies": []
+  },
+  {
+    "name": "decision_makers",
+    "rls": true,
+    "columns": [
+      {
+        "name": "id",
+        "type": "uuid",
+        "required": true
+      },
+      {
+        "name": "startup_id",
+        "type": "uuid",
+        "required": true
+      },
+      {
+        "name": "prospect_id",
+        "type": "uuid",
+        "required": true
+      },
+      {
+        "name": "first_name",
+        "type": "text",
+        "required": false
+      },
+      {
+        "name": "last_name",
+        "type": "text",
+        "required": false
+      },
+      {
+        "name": "name",
+        "type": "text",
+        "required": true
+      },
+      {
+        "name": "email",
+        "type": "text",
+        "required": false
+      },
+      {
+        "name": "position",
+        "type": "text",
+        "required": false
+      },
+      {
+        "name": "department",
+        "type": "text",
+        "required": false
+      },
+      {
+        "name": "seniority",
+        "type": "text",
+        "required": false
+      },
+      {
+        "name": "is_decision_maker",
+        "type": "boolean",
+        "required": true
+      },
+      {
+        "name": "is_primary",
+        "type": "boolean",
+        "required": true
+      },
+      {
+        "name": "confidence",
+        "type": "integer",
+        "required": false
+      },
+      {
+        "name": "verification",
+        "type": "text",
+        "required": false
+      },
+      {
+        "name": "provenance",
+        "type": "text",
+        "required": false
+      },
+      {
+        "name": "sources",
+        "type": "jsonb",
+        "required": true
+      },
+      {
+        "name": "data_expires_at",
+        "type": "timestamp with time zone",
+        "required": false
+      },
+      {
+        "name": "created_at",
+        "type": "timestamp with time zone",
+        "required": true
+      }
+    ],
+    "constraints": [
+      {
+        "name": "decision_makers_confidence_check",
+        "kind": "c",
+        "definition": "CHECK (((confidence >= 0) AND (confidence <= 100)))"
+      },
+      {
+        "name": "decision_makers_created_at_not_null",
+        "kind": "n",
+        "definition": "NOT NULL created_at"
+      },
+      {
+        "name": "decision_makers_id_not_null",
+        "kind": "n",
+        "definition": "NOT NULL id"
+      },
+      {
+        "name": "decision_makers_id_startup_id_key",
+        "kind": "u",
+        "definition": "UNIQUE (id, startup_id)"
+      },
+      {
+        "name": "decision_makers_is_decision_maker_not_null",
+        "kind": "n",
+        "definition": "NOT NULL is_decision_maker"
+      },
+      {
+        "name": "decision_makers_is_primary_not_null",
+        "kind": "n",
+        "definition": "NOT NULL is_primary"
+      },
+      {
+        "name": "decision_makers_name_not_null",
+        "kind": "n",
+        "definition": "NOT NULL name"
+      },
+      {
+        "name": "decision_makers_pkey",
+        "kind": "p",
+        "definition": "PRIMARY KEY (id)"
+      },
+      {
+        "name": "decision_makers_prospect_id_not_null",
+        "kind": "n",
+        "definition": "NOT NULL prospect_id"
+      },
+      {
+        "name": "decision_makers_prospect_id_startup_id_fkey",
+        "kind": "f",
+        "definition": "FOREIGN KEY (prospect_id, startup_id) REFERENCES prospects(id, startup_id) ON DELETE CASCADE"
+      },
+      {
+        "name": "decision_makers_sources_not_null",
+        "kind": "n",
+        "definition": "NOT NULL sources"
+      },
+      {
+        "name": "decision_makers_startup_id_not_null",
+        "kind": "n",
+        "definition": "NOT NULL startup_id"
+      }
+    ],
+    "indexes": [
+      {
+        "name": "decision_makers_id_startup_id_key",
+        "definition": "CREATE UNIQUE INDEX decision_makers_id_startup_id_key ON public.decision_makers USING btree (id, startup_id)"
+      },
+      {
+        "name": "decision_makers_pkey",
+        "definition": "CREATE UNIQUE INDEX decision_makers_pkey ON public.decision_makers USING btree (id)"
+      },
+      {
+        "name": "decision_makers_tenant_idx",
+        "definition": "CREATE INDEX decision_makers_tenant_idx ON public.decision_makers USING btree (startup_id, prospect_id)"
+      },
+      {
+        "name": "dm_email_key",
+        "definition": "CREATE UNIQUE INDEX dm_email_key ON public.decision_makers USING btree (prospect_id, lower(email)) WHERE (email IS NOT NULL)"
+      },
+      {
+        "name": "dm_one_primary_idx",
+        "definition": "CREATE UNIQUE INDEX dm_one_primary_idx ON public.decision_makers USING btree (prospect_id) WHERE is_primary"
+      },
+      {
+        "name": "dm_prospect_idx",
+        "definition": "CREATE INDEX dm_prospect_idx ON public.decision_makers USING btree (prospect_id)"
+      }
+    ],
+    "policies": []
+  },
+  {
+    "name": "documents",
+    "rls": true,
+    "columns": [
+      {
+        "name": "id",
+        "type": "uuid",
+        "required": true
+      },
+      {
+        "name": "startup_id",
+        "type": "uuid",
+        "required": true
+      },
+      {
+        "name": "client_ref",
+        "type": "text",
+        "required": true
+      },
+      {
+        "name": "name",
+        "type": "text",
+        "required": true
+      },
+      {
+        "name": "category",
+        "type": "text",
+        "required": true
+      },
+      {
+        "name": "mime_type",
+        "type": "text",
+        "required": true
+      },
+      {
+        "name": "size_bytes",
+        "type": "bigint",
+        "required": true
+      },
+      {
+        "name": "content_data",
+        "type": "text",
+        "required": true
+      },
+      {
+        "name": "uploaded_at",
+        "type": "timestamp with time zone",
+        "required": true
+      },
+      {
+        "name": "created_at",
+        "type": "timestamp with time zone",
+        "required": true
+      },
+      {
+        "name": "updated_at",
+        "type": "timestamp with time zone",
+        "required": true
+      }
+    ],
+    "constraints": [
+      {
+        "name": "documents_category_not_null",
+        "kind": "n",
+        "definition": "NOT NULL category"
+      },
+      {
+        "name": "documents_client_ref_not_null",
+        "kind": "n",
+        "definition": "NOT NULL client_ref"
+      },
+      {
+        "name": "documents_content_data_not_null",
+        "kind": "n",
+        "definition": "NOT NULL content_data"
+      },
+      {
+        "name": "documents_created_at_not_null",
+        "kind": "n",
+        "definition": "NOT NULL created_at"
+      },
+      {
+        "name": "documents_id_not_null",
+        "kind": "n",
+        "definition": "NOT NULL id"
+      },
+      {
+        "name": "documents_mime_type_not_null",
+        "kind": "n",
+        "definition": "NOT NULL mime_type"
+      },
+      {
+        "name": "documents_name_not_null",
+        "kind": "n",
+        "definition": "NOT NULL name"
+      },
+      {
+        "name": "documents_pkey",
+        "kind": "p",
+        "definition": "PRIMARY KEY (id)"
+      },
+      {
+        "name": "documents_size_bytes_check",
+        "kind": "c",
+        "definition": "CHECK (((size_bytes >= 0) AND (size_bytes <= 1048576)))"
+      },
+      {
+        "name": "documents_size_bytes_not_null",
+        "kind": "n",
+        "definition": "NOT NULL size_bytes"
+      },
+      {
+        "name": "documents_startup_id_client_ref_key",
+        "kind": "u",
+        "definition": "UNIQUE (startup_id, client_ref)"
+      },
+      {
+        "name": "documents_startup_id_fkey",
+        "kind": "f",
+        "definition": "FOREIGN KEY (startup_id) REFERENCES startups(id) ON DELETE CASCADE"
+      },
+      {
+        "name": "documents_startup_id_not_null",
+        "kind": "n",
+        "definition": "NOT NULL startup_id"
+      },
+      {
+        "name": "documents_updated_at_not_null",
+        "kind": "n",
+        "definition": "NOT NULL updated_at"
+      },
+      {
+        "name": "documents_uploaded_at_not_null",
+        "kind": "n",
+        "definition": "NOT NULL uploaded_at"
+      }
+    ],
+    "indexes": [
+      {
+        "name": "documents_pkey",
+        "definition": "CREATE UNIQUE INDEX documents_pkey ON public.documents USING btree (id)"
+      },
+      {
+        "name": "documents_startup_id_client_ref_key",
+        "definition": "CREATE UNIQUE INDEX documents_startup_id_client_ref_key ON public.documents USING btree (startup_id, client_ref)"
+      },
+      {
+        "name": "documents_startup_order_idx",
+        "definition": "CREATE INDEX documents_startup_order_idx ON public.documents USING btree (startup_id, uploaded_at, id)"
+      }
+    ],
+    "policies": []
+  },
+  {
+    "name": "email_events",
+    "rls": true,
+    "columns": [
+      {
+        "name": "id",
+        "type": "bigint",
+        "required": true
+      },
+      {
+        "name": "startup_id",
+        "type": "uuid",
+        "required": true
+      },
+      {
+        "name": "outreach_id",
+        "type": "uuid",
+        "required": true
+      },
+      {
+        "name": "event_type",
+        "type": "text",
+        "required": true
+      },
+      {
+        "name": "provider_id",
+        "type": "text",
+        "required": false
+      },
+      {
+        "name": "occurred_at",
+        "type": "timestamp with time zone",
+        "required": true
+      },
+      {
+        "name": "raw",
+        "type": "jsonb",
+        "required": false
+      }
+    ],
+    "constraints": [
+      {
+        "name": "email_events_event_type_check",
+        "kind": "c",
+        "definition": "CHECK ((event_type = ANY (ARRAY['sent'::text, 'delivered'::text, 'open'::text, 'click'::text, 'bounce'::text, 'complaint'::text, 'reply'::text])))"
+      },
+      {
+        "name": "email_events_event_type_not_null",
+        "kind": "n",
+        "definition": "NOT NULL event_type"
+      },
+      {
+        "name": "email_events_id_not_null",
+        "kind": "n",
+        "definition": "NOT NULL id"
+      },
+      {
+        "name": "email_events_occurred_at_not_null",
+        "kind": "n",
+        "definition": "NOT NULL occurred_at"
+      },
+      {
+        "name": "email_events_outreach_id_not_null",
+        "kind": "n",
+        "definition": "NOT NULL outreach_id"
+      },
+      {
+        "name": "email_events_outreach_id_startup_id_fkey",
+        "kind": "f",
+        "definition": "FOREIGN KEY (outreach_id, startup_id) REFERENCES outreach(id, startup_id) ON DELETE CASCADE"
+      },
+      {
+        "name": "email_events_pkey",
+        "kind": "p",
+        "definition": "PRIMARY KEY (id)"
+      },
+      {
+        "name": "email_events_startup_id_not_null",
+        "kind": "n",
+        "definition": "NOT NULL startup_id"
+      }
+    ],
+    "indexes": [
+      {
+        "name": "email_events_idem_key",
+        "definition": "CREATE UNIQUE INDEX email_events_idem_key ON public.email_events USING btree (provider_id, event_type) WHERE (provider_id IS NOT NULL)"
+      },
+      {
+        "name": "email_events_pkey",
+        "definition": "CREATE UNIQUE INDEX email_events_pkey ON public.email_events USING btree (id)"
+      }
+    ],
+    "policies": []
+  },
+  {
+    "name": "follow_ups",
+    "rls": true,
+    "columns": [
+      {
+        "name": "id",
+        "type": "uuid",
+        "required": true
+      },
+      {
+        "name": "startup_id",
+        "type": "uuid",
+        "required": true
+      },
+      {
+        "name": "outreach_id",
+        "type": "uuid",
+        "required": true
+      },
+      {
+        "name": "sequence_no",
+        "type": "integer",
+        "required": true
+      },
+      {
+        "name": "subject",
+        "type": "text",
+        "required": false
+      },
+      {
+        "name": "body",
+        "type": "text",
+        "required": false
+      },
+      {
+        "name": "status",
+        "type": "text",
+        "required": true
+      },
+      {
+        "name": "due_at",
+        "type": "timestamp with time zone",
+        "required": false
+      },
+      {
+        "name": "completed_at",
+        "type": "timestamp with time zone",
+        "required": false
+      },
+      {
+        "name": "created_at",
+        "type": "timestamp with time zone",
+        "required": true
+      }
+    ],
+    "constraints": [
+      {
+        "name": "follow_ups_created_at_not_null",
+        "kind": "n",
+        "definition": "NOT NULL created_at"
+      },
+      {
+        "name": "follow_ups_id_not_null",
+        "kind": "n",
+        "definition": "NOT NULL id"
+      },
+      {
+        "name": "follow_ups_outreach_id_not_null",
+        "kind": "n",
+        "definition": "NOT NULL outreach_id"
+      },
+      {
+        "name": "follow_ups_outreach_id_sequence_no_key",
+        "kind": "u",
+        "definition": "UNIQUE (outreach_id, sequence_no)"
+      },
+      {
+        "name": "follow_ups_outreach_id_startup_id_fkey",
+        "kind": "f",
+        "definition": "FOREIGN KEY (outreach_id, startup_id) REFERENCES outreach(id, startup_id) ON DELETE CASCADE"
+      },
+      {
+        "name": "follow_ups_pkey",
+        "kind": "p",
+        "definition": "PRIMARY KEY (id)"
+      },
+      {
+        "name": "follow_ups_sequence_no_check",
+        "kind": "c",
+        "definition": "CHECK ((sequence_no = ANY (ARRAY[1, 2])))"
+      },
+      {
+        "name": "follow_ups_sequence_no_not_null",
+        "kind": "n",
+        "definition": "NOT NULL sequence_no"
+      },
+      {
+        "name": "follow_ups_startup_id_not_null",
+        "kind": "n",
+        "definition": "NOT NULL startup_id"
+      },
+      {
+        "name": "follow_ups_status_check",
+        "kind": "c",
+        "definition": "CHECK ((status = ANY (ARRAY['pending'::text, 'recorded'::text, 'sent'::text, 'cancelled'::text])))"
+      },
+      {
+        "name": "follow_ups_status_not_null",
+        "kind": "n",
+        "definition": "NOT NULL status"
+      }
+    ],
+    "indexes": [
+      {
+        "name": "follow_ups_outreach_id_sequence_no_key",
+        "definition": "CREATE UNIQUE INDEX follow_ups_outreach_id_sequence_no_key ON public.follow_ups USING btree (outreach_id, sequence_no)"
+      },
+      {
+        "name": "follow_ups_pkey",
+        "definition": "CREATE UNIQUE INDEX follow_ups_pkey ON public.follow_ups USING btree (id)"
+      },
+      {
+        "name": "followups_due_idx",
+        "definition": "CREATE INDEX followups_due_idx ON public.follow_ups USING btree (startup_id, status, due_at)"
+      }
+    ],
+    "policies": []
+  },
+  {
+    "name": "followup_sequences",
+    "rls": true,
+    "columns": [
+      {
+        "name": "id",
+        "type": "uuid",
+        "required": true
+      },
+      {
+        "name": "startup_id",
+        "type": "uuid",
+        "required": true
+      },
+      {
+        "name": "outreach_id",
+        "type": "uuid",
+        "required": true
+      },
+      {
+        "name": "original_id",
+        "type": "uuid",
+        "required": true
+      },
+      {
+        "name": "original_sent_at",
+        "type": "timestamp with time zone",
+        "required": true
+      },
+      {
+        "name": "stage",
+        "type": "smallint",
+        "required": true
+      },
+      {
+        "name": "status",
+        "type": "text",
+        "required": true
+      },
+      {
+        "name": "approved",
+        "type": "boolean",
+        "required": true
+      },
+      {
+        "name": "first_body",
+        "type": "text",
+        "required": true
+      },
+      {
+        "name": "final_body",
+        "type": "text",
+        "required": true
+      },
+      {
+        "name": "first_sent_at",
+        "type": "timestamp with time zone",
+        "required": false
+      },
+      {
+        "name": "second_sent_at",
+        "type": "timestamp with time zone",
+        "required": false
+      },
+      {
+        "name": "next_at",
+        "type": "timestamp with time zone",
+        "required": false
+      },
+      {
+        "name": "retry_at",
+        "type": "timestamp with time zone",
+        "required": false
+      },
+      {
+        "name": "lease_until",
+        "type": "timestamp with time zone",
+        "required": false
+      },
+      {
+        "name": "lease_id",
+        "type": "uuid",
+        "required": false
+      },
+      {
+        "name": "available_at",
+        "type": "timestamp with time zone",
+        "required": false
+      },
+      {
+        "name": "last_error",
+        "type": "text",
+        "required": false
+      },
+      {
+        "name": "history",
+        "type": "jsonb",
+        "required": true
+      },
+      {
+        "name": "review_until",
+        "type": "timestamp with time zone",
+        "required": false
+      },
+      {
+        "name": "parent_message_header",
+        "type": "text",
+        "required": false
+      }
+    ],
+    "constraints": [
+      {
+        "name": "followup_sequences_approved_not_null",
+        "kind": "n",
+        "definition": "NOT NULL approved"
+      },
+      {
+        "name": "followup_sequences_final_body_not_null",
+        "kind": "n",
+        "definition": "NOT NULL final_body"
+      },
+      {
+        "name": "followup_sequences_first_body_not_null",
+        "kind": "n",
+        "definition": "NOT NULL first_body"
+      },
+      {
+        "name": "followup_sequences_history_not_null",
+        "kind": "n",
+        "definition": "NOT NULL history"
+      },
+      {
+        "name": "followup_sequences_id_not_null",
+        "kind": "n",
+        "definition": "NOT NULL id"
+      },
+      {
+        "name": "followup_sequences_original_id_fkey",
+        "kind": "f",
+        "definition": "FOREIGN KEY (original_id) REFERENCES mail_messages(id) ON DELETE CASCADE"
+      },
+      {
+        "name": "followup_sequences_original_id_not_null",
+        "kind": "n",
+        "definition": "NOT NULL original_id"
+      },
+      {
+        "name": "followup_sequences_original_sent_at_not_null",
+        "kind": "n",
+        "definition": "NOT NULL original_sent_at"
+      },
+      {
+        "name": "followup_sequences_outreach_id_key",
+        "kind": "u",
+        "definition": "UNIQUE (outreach_id)"
+      },
+      {
+        "name": "followup_sequences_outreach_id_not_null",
+        "kind": "n",
+        "definition": "NOT NULL outreach_id"
+      },
+      {
+        "name": "followup_sequences_outreach_id_startup_id_fkey",
+        "kind": "f",
+        "definition": "FOREIGN KEY (outreach_id, startup_id) REFERENCES outreach(id, startup_id) ON DELETE CASCADE"
+      },
+      {
+        "name": "followup_sequences_pkey",
+        "kind": "p",
+        "definition": "PRIMARY KEY (id)"
+      },
+      {
+        "name": "followup_sequences_stage_check",
+        "kind": "c",
+        "definition": "CHECK (((stage >= 1) AND (stage <= 3)))"
+      },
+      {
+        "name": "followup_sequences_stage_not_null",
+        "kind": "n",
+        "definition": "NOT NULL stage"
+      },
+      {
+        "name": "followup_sequences_startup_id_not_null",
+        "kind": "n",
+        "definition": "NOT NULL startup_id"
+      },
+      {
+        "name": "followup_sequences_status_check",
+        "kind": "c",
+        "definition": "CHECK ((status = ANY (ARRAY['new'::text, 'waiting'::text, 'due'::text, 'paused'::text, 'cancelled'::text, 'replied'::text, 'completed_no_reply'::text])))"
+      },
+      {
+        "name": "followup_sequences_status_not_null",
+        "kind": "n",
+        "definition": "NOT NULL status"
+      }
+    ],
+    "indexes": [
+      {
+        "name": "followup_sequences_deadline",
+        "definition": "CREATE INDEX followup_sequences_deadline ON public.followup_sequences USING btree (available_at) WHERE (status = ANY (ARRAY['new'::text, 'waiting'::text, 'due'::text]))"
+      },
+      {
+        "name": "followup_sequences_outreach_id_key",
+        "definition": "CREATE UNIQUE INDEX followup_sequences_outreach_id_key ON public.followup_sequences USING btree (outreach_id)"
+      },
+      {
+        "name": "followup_sequences_pkey",
+        "definition": "CREATE UNIQUE INDEX followup_sequences_pkey ON public.followup_sequences USING btree (id)"
+      },
+      {
+        "name": "followup_sequences_queue",
+        "definition": "CREATE INDEX followup_sequences_queue ON public.followup_sequences USING btree (startup_id, stage, status, next_at)"
+      },
+      {
+        "name": "followup_sequences_work",
+        "definition": "CREATE INDEX followup_sequences_work ON public.followup_sequences USING btree (next_at) WHERE (status = ANY (ARRAY['new'::text, 'waiting'::text, 'due'::text]))"
+      }
+    ],
+    "policies": []
+  },
+  {
+    "name": "hunter_allowances",
+    "rls": true,
+    "columns": [
+      {
+        "name": "startup_id",
+        "type": "uuid",
+        "required": true
+      },
+      {
+        "name": "cycle",
+        "type": "timestamp with time zone",
+        "required": true
+      },
+      {
+        "name": "kind",
+        "type": "text",
+        "required": true
+      },
+      {
+        "name": "item_hash",
+        "type": "text",
+        "required": true
+      }
+    ],
+    "constraints": [
+      {
+        "name": "hunter_allowances_cycle_not_null",
+        "kind": "n",
+        "definition": "NOT NULL cycle"
+      },
+      {
+        "name": "hunter_allowances_item_hash_not_null",
+        "kind": "n",
+        "definition": "NOT NULL item_hash"
+      },
+      {
+        "name": "hunter_allowances_kind_not_null",
+        "kind": "n",
+        "definition": "NOT NULL kind"
+      },
+      {
+        "name": "hunter_allowances_pkey",
+        "kind": "p",
+        "definition": "PRIMARY KEY (startup_id, cycle, kind, item_hash)"
+      },
+      {
+        "name": "hunter_allowances_startup_id_fkey",
+        "kind": "f",
+        "definition": "FOREIGN KEY (startup_id) REFERENCES startups(id) ON DELETE CASCADE"
+      },
+      {
+        "name": "hunter_allowances_startup_id_not_null",
+        "kind": "n",
+        "definition": "NOT NULL startup_id"
+      }
+    ],
+    "indexes": [
+      {
+        "name": "hunter_allowances_pkey",
+        "definition": "CREATE UNIQUE INDEX hunter_allowances_pkey ON public.hunter_allowances USING btree (startup_id, cycle, kind, item_hash)"
+      }
+    ],
+    "policies": []
+  },
+  {
+    "name": "hunter_requests",
+    "rls": true,
+    "columns": [
+      {
+        "name": "id",
+        "type": "bigint",
+        "required": true
+      },
+      {
+        "name": "startup_id",
+        "type": "uuid",
+        "required": true
+      },
+      {
+        "name": "operation",
+        "type": "text",
+        "required": true
+      },
+      {
+        "name": "requested_at",
+        "type": "timestamp with time zone",
+        "required": true
+      },
+      {
+        "name": "http_status",
+        "type": "integer",
+        "required": false
+      },
+      {
+        "name": "reported_credits",
+        "type": "numeric",
+        "required": false
+      }
+    ],
+    "constraints": [
+      {
+        "name": "hunter_requests_id_not_null",
+        "kind": "n",
+        "definition": "NOT NULL id"
+      },
+      {
+        "name": "hunter_requests_operation_not_null",
+        "kind": "n",
+        "definition": "NOT NULL operation"
+      },
+      {
+        "name": "hunter_requests_pkey",
+        "kind": "p",
+        "definition": "PRIMARY KEY (id)"
+      },
+      {
+        "name": "hunter_requests_requested_at_not_null",
+        "kind": "n",
+        "definition": "NOT NULL requested_at"
+      },
+      {
+        "name": "hunter_requests_startup_id_fkey",
+        "kind": "f",
+        "definition": "FOREIGN KEY (startup_id) REFERENCES startups(id) ON DELETE CASCADE"
+      },
+      {
+        "name": "hunter_requests_startup_id_not_null",
+        "kind": "n",
+        "definition": "NOT NULL startup_id"
+      }
+    ],
+    "indexes": [
+      {
+        "name": "hunter_requests_pkey",
+        "definition": "CREATE UNIQUE INDEX hunter_requests_pkey ON public.hunter_requests USING btree (id)"
+      }
+    ],
+    "policies": []
+  },
+  {
+    "name": "hunter_suppressions",
+    "rls": true,
+    "columns": [
+      {
+        "name": "domain",
+        "type": "text",
+        "required": true
+      }
+    ],
+    "constraints": [
+      {
+        "name": "hunter_suppressions_domain_not_null",
+        "kind": "n",
+        "definition": "NOT NULL domain"
+      },
+      {
+        "name": "hunter_suppressions_pkey",
+        "kind": "p",
+        "definition": "PRIMARY KEY (domain)"
+      }
+    ],
+    "indexes": [
+      {
+        "name": "hunter_suppressions_pkey",
+        "definition": "CREATE UNIQUE INDEX hunter_suppressions_pkey ON public.hunter_suppressions USING btree (domain)"
+      }
+    ],
+    "policies": []
+  },
+  {
+    "name": "icps",
+    "rls": true,
+    "columns": [
+      {
+        "name": "id",
+        "type": "uuid",
+        "required": true
+      },
+      {
+        "name": "startup_id",
+        "type": "uuid",
+        "required": true
+      },
+      {
+        "name": "name",
+        "type": "text",
+        "required": true
+      },
+      {
+        "name": "industries",
+        "type": "text[]",
+        "required": true
+      },
+      {
+        "name": "company_size",
+        "type": "text",
+        "required": true
+      },
+      {
+        "name": "geography",
+        "type": "text",
+        "required": true
+      },
+      {
+        "name": "roles",
+        "type": "text[]",
+        "required": true
+      },
+      {
+        "name": "pain_points",
+        "type": "text",
+        "required": true
+      },
+      {
+        "name": "exclusions",
+        "type": "text",
+        "required": true
+      },
+      {
+        "name": "objective",
+        "type": "text",
+        "required": true
+      },
+      {
+        "name": "is_approved",
+        "type": "boolean",
+        "required": true
+      },
+      {
+        "name": "approved_at",
+        "type": "timestamp with time zone",
+        "required": false
+      },
+      {
+        "name": "created_at",
+        "type": "timestamp with time zone",
+        "required": true
+      },
+      {
+        "name": "updated_at",
+        "type": "timestamp with time zone",
+        "required": true
+      },
+      {
+        "name": "target_company_types",
+        "type": "text",
+        "required": false
+      }
+    ],
+    "constraints": [
+      {
+        "name": "icps_company_size_not_null",
+        "kind": "n",
+        "definition": "NOT NULL company_size"
+      },
+      {
+        "name": "icps_created_at_not_null",
+        "kind": "n",
+        "definition": "NOT NULL created_at"
+      },
+      {
+        "name": "icps_exclusions_not_null",
+        "kind": "n",
+        "definition": "NOT NULL exclusions"
+      },
+      {
+        "name": "icps_geography_not_null",
+        "kind": "n",
+        "definition": "NOT NULL geography"
+      },
+      {
+        "name": "icps_id_not_null",
+        "kind": "n",
+        "definition": "NOT NULL id"
+      },
+      {
+        "name": "icps_id_startup_id_key",
+        "kind": "u",
+        "definition": "UNIQUE (id, startup_id)"
+      },
+      {
+        "name": "icps_industries_not_null",
+        "kind": "n",
+        "definition": "NOT NULL industries"
+      },
+      {
+        "name": "icps_is_approved_not_null",
+        "kind": "n",
+        "definition": "NOT NULL is_approved"
+      },
+      {
+        "name": "icps_name_not_null",
+        "kind": "n",
+        "definition": "NOT NULL name"
+      },
+      {
+        "name": "icps_objective_check",
+        "kind": "c",
+        "definition": "CHECK ((objective = 'Book qualified discovery conversations'::text))"
+      },
+      {
+        "name": "icps_objective_not_null",
+        "kind": "n",
+        "definition": "NOT NULL objective"
+      },
+      {
+        "name": "icps_pain_points_not_null",
+        "kind": "n",
+        "definition": "NOT NULL pain_points"
+      },
+      {
+        "name": "icps_pkey",
+        "kind": "p",
+        "definition": "PRIMARY KEY (id)"
+      },
+      {
+        "name": "icps_roles_not_null",
+        "kind": "n",
+        "definition": "NOT NULL roles"
+      },
+      {
+        "name": "icps_startup_id_fkey",
+        "kind": "f",
+        "definition": "FOREIGN KEY (startup_id) REFERENCES startups(id) ON DELETE CASCADE"
+      },
+      {
+        "name": "icps_startup_id_not_null",
+        "kind": "n",
+        "definition": "NOT NULL startup_id"
+      },
+      {
+        "name": "icps_updated_at_not_null",
+        "kind": "n",
+        "definition": "NOT NULL updated_at"
+      }
+    ],
+    "indexes": [
+      {
+        "name": "icps_id_startup_id_key",
+        "definition": "CREATE UNIQUE INDEX icps_id_startup_id_key ON public.icps USING btree (id, startup_id)"
+      },
+      {
+        "name": "icps_one_active_idx",
+        "definition": "CREATE UNIQUE INDEX icps_one_active_idx ON public.icps USING btree (startup_id) WHERE is_approved"
+      },
+      {
+        "name": "icps_pkey",
+        "definition": "CREATE UNIQUE INDEX icps_pkey ON public.icps USING btree (id)"
+      },
+      {
+        "name": "icps_startup_idx",
+        "definition": "CREATE INDEX icps_startup_idx ON public.icps USING btree (startup_id)"
+      }
+    ],
+    "policies": []
+  },
+  {
+    "name": "legal_acceptances",
+    "rls": true,
+    "columns": [
+      {
+        "name": "id",
+        "type": "uuid",
+        "required": true
+      },
+      {
+        "name": "startup_id",
+        "type": "uuid",
+        "required": true
+      },
+      {
+        "name": "user_id",
+        "type": "uuid",
+        "required": true
+      },
+      {
+        "name": "document_id",
+        "type": "text",
+        "required": true
+      },
+      {
+        "name": "document_title",
+        "type": "text",
+        "required": true
+      },
+      {
+        "name": "document_version",
+        "type": "text",
+        "required": true
+      },
+      {
+        "name": "accepted",
+        "type": "boolean",
+        "required": true
+      },
+      {
+        "name": "opened_at",
+        "type": "timestamp with time zone",
+        "required": false
+      },
+      {
+        "name": "read_at",
+        "type": "timestamp with time zone",
+        "required": false
+      },
+      {
+        "name": "accepted_at",
+        "type": "timestamp with time zone",
+        "required": true
+      },
+      {
+        "name": "ip",
+        "type": "inet",
+        "required": false
+      },
+      {
+        "name": "user_agent",
+        "type": "text",
+        "required": false
+      },
+      {
+        "name": "session_id",
+        "type": "uuid",
+        "required": true
+      },
+      {
+        "name": "created_at",
+        "type": "timestamp with time zone",
+        "required": true
+      }
+    ],
+    "constraints": [
+      {
+        "name": "legal_acceptances_accepted_at_not_null",
+        "kind": "n",
+        "definition": "NOT NULL accepted_at"
+      },
+      {
+        "name": "legal_acceptances_accepted_check",
+        "kind": "c",
+        "definition": "CHECK (accepted)"
+      },
+      {
+        "name": "legal_acceptances_accepted_not_null",
+        "kind": "n",
+        "definition": "NOT NULL accepted"
+      },
+      {
+        "name": "legal_acceptances_created_at_not_null",
+        "kind": "n",
+        "definition": "NOT NULL created_at"
+      },
+      {
+        "name": "legal_acceptances_document_id_check",
+        "kind": "c",
+        "definition": "CHECK ((document_id = ANY (ARRAY['terms'::text, 'privacy'::text, 'ai'::text, 'email'::text])))"
+      },
+      {
+        "name": "legal_acceptances_document_id_not_null",
+        "kind": "n",
+        "definition": "NOT NULL document_id"
+      },
+      {
+        "name": "legal_acceptances_document_title_not_null",
+        "kind": "n",
+        "definition": "NOT NULL document_title"
+      },
+      {
+        "name": "legal_acceptances_document_version_not_null",
+        "kind": "n",
+        "definition": "NOT NULL document_version"
+      },
+      {
+        "name": "legal_acceptances_id_not_null",
+        "kind": "n",
+        "definition": "NOT NULL id"
+      },
+      {
+        "name": "legal_acceptances_pkey",
+        "kind": "p",
+        "definition": "PRIMARY KEY (id)"
+      },
+      {
+        "name": "legal_acceptances_session_id_not_null",
+        "kind": "n",
+        "definition": "NOT NULL session_id"
+      },
+      {
+        "name": "legal_acceptances_startup_id_fkey",
+        "kind": "f",
+        "definition": "FOREIGN KEY (startup_id) REFERENCES startups(id) ON DELETE CASCADE"
+      },
+      {
+        "name": "legal_acceptances_startup_id_not_null",
+        "kind": "n",
+        "definition": "NOT NULL startup_id"
+      },
+      {
+        "name": "legal_acceptances_user_id_document_id_document_version_sess_key",
+        "kind": "u",
+        "definition": "UNIQUE (user_id, document_id, document_version, session_id)"
+      },
+      {
+        "name": "legal_acceptances_user_id_fkey",
+        "kind": "f",
+        "definition": "FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE"
+      },
+      {
+        "name": "legal_acceptances_user_id_not_null",
+        "kind": "n",
+        "definition": "NOT NULL user_id"
+      }
+    ],
+    "indexes": [
+      {
+        "name": "legal_acceptances_pkey",
+        "definition": "CREATE UNIQUE INDEX legal_acceptances_pkey ON public.legal_acceptances USING btree (id)"
+      },
+      {
+        "name": "legal_acceptances_startup_idx",
+        "definition": "CREATE INDEX legal_acceptances_startup_idx ON public.legal_acceptances USING btree (startup_id, accepted_at DESC)"
+      },
+      {
+        "name": "legal_acceptances_user_id_document_id_document_version_sess_key",
+        "definition": "CREATE UNIQUE INDEX legal_acceptances_user_id_document_id_document_version_sess_key ON public.legal_acceptances USING btree (user_id, document_id, document_version, session_id)"
+      }
+    ],
+    "policies": []
+  },
+  {
+    "name": "mail_messages",
+    "rls": true,
+    "columns": [
+      {
+        "name": "id",
+        "type": "uuid",
+        "required": true
+      },
+      {
+        "name": "startup_id",
+        "type": "uuid",
+        "required": true
+      },
+      {
+        "name": "request_key",
+        "type": "text",
+        "required": true
+      },
+      {
+        "name": "outreach_id",
+        "type": "uuid",
+        "required": false
+      },
+      {
+        "name": "sender",
+        "type": "text",
+        "required": true
+      },
+      {
+        "name": "recipient",
+        "type": "text",
+        "required": true
+      },
+      {
+        "name": "subject",
+        "type": "text",
+        "required": true
+      },
+      {
+        "name": "gmail_id",
+        "type": "text",
+        "required": false
+      },
+      {
+        "name": "thread_id",
+        "type": "text",
+        "required": false
+      },
+      {
+        "name": "next_check_at",
+        "type": "timestamp with time zone",
+        "required": true
+      },
+      {
+        "name": "tracking_token",
+        "type": "uuid",
+        "required": true
+      },
+      {
+        "name": "links",
+        "type": "jsonb",
+        "required": true
+      },
+      {
+        "name": "submission",
+        "type": "text",
+        "required": true
+      },
+      {
+        "name": "created_at",
+        "type": "timestamp with time zone",
+        "required": true
+      }
+    ],
+    "constraints": [
+      {
+        "name": "mail_messages_created_at_not_null",
+        "kind": "n",
+        "definition": "NOT NULL created_at"
+      },
+      {
+        "name": "mail_messages_id_not_null",
+        "kind": "n",
+        "definition": "NOT NULL id"
+      },
+      {
+        "name": "mail_messages_links_not_null",
+        "kind": "n",
+        "definition": "NOT NULL links"
+      },
+      {
+        "name": "mail_messages_next_check_at_not_null",
+        "kind": "n",
+        "definition": "NOT NULL next_check_at"
+      },
+      {
+        "name": "mail_messages_outreach_id_startup_id_fkey",
+        "kind": "f",
+        "definition": "FOREIGN KEY (outreach_id, startup_id) REFERENCES outreach(id, startup_id) ON DELETE SET NULL (outreach_id)"
+      },
+      {
+        "name": "mail_messages_pkey",
+        "kind": "p",
+        "definition": "PRIMARY KEY (id)"
+      },
+      {
+        "name": "mail_messages_recipient_not_null",
+        "kind": "n",
+        "definition": "NOT NULL recipient"
+      },
+      {
+        "name": "mail_messages_request_key_not_null",
+        "kind": "n",
+        "definition": "NOT NULL request_key"
+      },
+      {
+        "name": "mail_messages_sender_not_null",
+        "kind": "n",
+        "definition": "NOT NULL sender"
+      },
+      {
+        "name": "mail_messages_startup_id_fkey",
+        "kind": "f",
+        "definition": "FOREIGN KEY (startup_id) REFERENCES startups(id) ON DELETE CASCADE"
+      },
+      {
+        "name": "mail_messages_startup_id_not_null",
+        "kind": "n",
+        "definition": "NOT NULL startup_id"
+      },
+      {
+        "name": "mail_messages_startup_id_request_key_key",
+        "kind": "u",
+        "definition": "UNIQUE (startup_id, request_key)"
+      },
+      {
+        "name": "mail_messages_subject_not_null",
+        "kind": "n",
+        "definition": "NOT NULL subject"
+      },
+      {
+        "name": "mail_messages_submission_check",
+        "kind": "c",
+        "definition": "CHECK ((submission = ANY (ARRAY['SENDING'::text, 'SUBMITTED'::text, 'SEND_FAILED'::text, 'DELIVERY_UNKNOWN'::text])))"
+      },
+      {
+        "name": "mail_messages_submission_not_null",
+        "kind": "n",
+        "definition": "NOT NULL submission"
+      },
+      {
+        "name": "mail_messages_tracking_token_key",
+        "kind": "u",
+        "definition": "UNIQUE (tracking_token)"
+      },
+      {
+        "name": "mail_messages_tracking_token_not_null",
+        "kind": "n",
+        "definition": "NOT NULL tracking_token"
+      }
+    ],
+    "indexes": [
+      {
+        "name": "mail_messages_due",
+        "definition": "CREATE INDEX mail_messages_due ON public.mail_messages USING btree (next_check_at) WHERE (thread_id IS NOT NULL)"
+      },
+      {
+        "name": "mail_messages_pkey",
+        "definition": "CREATE UNIQUE INDEX mail_messages_pkey ON public.mail_messages USING btree (id)"
+      },
+      {
+        "name": "mail_messages_recent",
+        "definition": "CREATE INDEX mail_messages_recent ON public.mail_messages USING btree (startup_id, created_at DESC)"
+      },
+      {
+        "name": "mail_messages_startup_id_request_key_key",
+        "definition": "CREATE UNIQUE INDEX mail_messages_startup_id_request_key_key ON public.mail_messages USING btree (startup_id, request_key)"
+      },
+      {
+        "name": "mail_messages_tracking_token_key",
+        "definition": "CREATE UNIQUE INDEX mail_messages_tracking_token_key ON public.mail_messages USING btree (tracking_token)"
+      }
+    ],
+    "policies": []
+  },
+  {
+    "name": "mail_observations",
+    "rls": true,
+    "columns": [
+      {
+        "name": "message_id",
+        "type": "uuid",
+        "required": true
+      },
+      {
+        "name": "event_key",
+        "type": "text",
+        "required": true
+      },
+      {
+        "name": "kind",
+        "type": "text",
+        "required": true
+      },
+      {
+        "name": "excerpt",
+        "type": "text",
+        "required": false
+      },
+      {
+        "name": "reply_header",
+        "type": "text",
+        "required": false
+      },
+      {
+        "name": "provider_message_id",
+        "type": "text",
+        "required": false
+      },
+      {
+        "name": "observed_at",
+        "type": "timestamp with time zone",
+        "required": true
+      }
+    ],
+    "constraints": [
+      {
+        "name": "mail_observations_event_key_not_null",
+        "kind": "n",
+        "definition": "NOT NULL event_key"
+      },
+      {
+        "name": "mail_observations_kind_check",
+        "kind": "c",
+        "definition": "CHECK ((kind = ANY (ARRAY['OPENED'::text, 'CLICKED'::text, 'REPLIED'::text, 'BOUNCED'::text, 'ADDRESS_NOT_FOUND'::text])))"
+      },
+      {
+        "name": "mail_observations_kind_not_null",
+        "kind": "n",
+        "definition": "NOT NULL kind"
+      },
+      {
+        "name": "mail_observations_message_id_fkey",
+        "kind": "f",
+        "definition": "FOREIGN KEY (message_id) REFERENCES mail_messages(id) ON DELETE CASCADE"
+      },
+      {
+        "name": "mail_observations_message_id_not_null",
+        "kind": "n",
+        "definition": "NOT NULL message_id"
+      },
+      {
+        "name": "mail_observations_observed_at_not_null",
+        "kind": "n",
+        "definition": "NOT NULL observed_at"
+      },
+      {
+        "name": "mail_observations_pkey",
+        "kind": "p",
+        "definition": "PRIMARY KEY (message_id, event_key)"
+      }
+    ],
+    "indexes": [
+      {
+        "name": "mail_observations_pkey",
+        "definition": "CREATE UNIQUE INDEX mail_observations_pkey ON public.mail_observations USING btree (message_id, event_key)"
+      }
+    ],
+    "policies": []
+  },
+  {
+    "name": "mailbox_connections",
+    "rls": true,
+    "columns": [
+      {
+        "name": "startup_id",
+        "type": "uuid",
+        "required": true
+      },
+      {
+        "name": "provider",
+        "type": "text",
+        "required": true
+      },
+      {
+        "name": "connected",
+        "type": "boolean",
+        "required": true
+      },
+      {
+        "name": "email",
+        "type": "text",
+        "required": false
+      },
+      {
+        "name": "updated_at",
+        "type": "timestamp with time zone",
+        "required": true
+      },
+      {
+        "name": "gmail_refresh_cipher",
+        "type": "text",
+        "required": false
+      }
+    ],
+    "constraints": [
+      {
+        "name": "mailbox_connections_connected_not_null",
+        "kind": "n",
+        "definition": "NOT NULL connected"
+      },
+      {
+        "name": "mailbox_connections_pkey",
+        "kind": "p",
+        "definition": "PRIMARY KEY (startup_id, provider)"
+      },
+      {
+        "name": "mailbox_connections_provider_check",
+        "kind": "c",
+        "definition": "CHECK ((provider = ANY (ARRAY['google'::text, 'microsoft'::text])))"
+      },
+      {
+        "name": "mailbox_connections_provider_not_null",
+        "kind": "n",
+        "definition": "NOT NULL provider"
+      },
+      {
+        "name": "mailbox_connections_startup_id_fkey",
+        "kind": "f",
+        "definition": "FOREIGN KEY (startup_id) REFERENCES startups(id) ON DELETE CASCADE"
+      },
+      {
+        "name": "mailbox_connections_startup_id_not_null",
+        "kind": "n",
+        "definition": "NOT NULL startup_id"
+      },
+      {
+        "name": "mailbox_connections_updated_at_not_null",
+        "kind": "n",
+        "definition": "NOT NULL updated_at"
+      }
+    ],
+    "indexes": [
+      {
+        "name": "mailbox_connections_pkey",
+        "definition": "CREATE UNIQUE INDEX mailbox_connections_pkey ON public.mailbox_connections USING btree (startup_id, provider)"
+      }
+    ],
+    "policies": []
+  },
+  {
+    "name": "outreach",
+    "rls": true,
+    "columns": [
+      {
+        "name": "id",
+        "type": "uuid",
+        "required": true
+      },
+      {
+        "name": "startup_id",
+        "type": "uuid",
+        "required": true
+      },
+      {
+        "name": "prospect_id",
+        "type": "uuid",
+        "required": true
+      },
+      {
+        "name": "decision_maker_id",
+        "type": "uuid",
+        "required": false
+      },
+      {
+        "name": "subject",
+        "type": "text",
+        "required": true
+      },
+      {
+        "name": "body",
+        "type": "text",
+        "required": true
+      },
+      {
+        "name": "status",
+        "type": "text",
+        "required": true
+      },
+      {
+        "name": "approved_at",
+        "type": "timestamp with time zone",
+        "required": false
+      },
+      {
+        "name": "sent_at",
+        "type": "timestamp with time zone",
+        "required": false
+      },
+      {
+        "name": "draft_provider",
+        "type": "text",
+        "required": false
+      },
+      {
+        "name": "draft_model",
+        "type": "text",
+        "required": false
+      },
+      {
+        "name": "draft_generated_at",
+        "type": "timestamp with time zone",
+        "required": false
+      },
+      {
+        "name": "created_at",
+        "type": "timestamp with time zone",
+        "required": true
+      },
+      {
+        "name": "updated_at",
+        "type": "timestamp with time zone",
+        "required": true
+      },
+      {
+        "name": "client_ref",
+        "type": "text",
+        "required": false
+      },
+      {
+        "name": "ui",
+        "type": "jsonb",
+        "required": true
+      },
+      {
+        "name": "sync_hash",
+        "type": "text",
+        "required": false
+      },
+      {
+        "name": "sort_order",
+        "type": "bigint",
+        "required": true
+      }
+    ],
+    "constraints": [
+      {
+        "name": "outreach_body_not_null",
+        "kind": "n",
+        "definition": "NOT NULL body"
+      },
+      {
+        "name": "outreach_created_at_not_null",
+        "kind": "n",
+        "definition": "NOT NULL created_at"
+      },
+      {
+        "name": "outreach_decision_maker_id_startup_id_fkey",
+        "kind": "f",
+        "definition": "FOREIGN KEY (decision_maker_id, startup_id) REFERENCES decision_makers(id, startup_id) ON DELETE SET NULL (decision_maker_id)"
+      },
+      {
+        "name": "outreach_id_not_null",
+        "kind": "n",
+        "definition": "NOT NULL id"
+      },
+      {
+        "name": "outreach_id_startup_id_key",
+        "kind": "u",
+        "definition": "UNIQUE (id, startup_id)"
+      },
+      {
+        "name": "outreach_pkey",
+        "kind": "p",
+        "definition": "PRIMARY KEY (id)"
+      },
+      {
+        "name": "outreach_prospect_id_not_null",
+        "kind": "n",
+        "definition": "NOT NULL prospect_id"
+      },
+      {
+        "name": "outreach_prospect_id_startup_id_fkey",
+        "kind": "f",
+        "definition": "FOREIGN KEY (prospect_id, startup_id) REFERENCES prospects(id, startup_id) ON DELETE CASCADE"
+      },
+      {
+        "name": "outreach_sort_order_not_null",
+        "kind": "n",
+        "definition": "NOT NULL sort_order"
+      },
+      {
+        "name": "outreach_startup_id_not_null",
+        "kind": "n",
+        "definition": "NOT NULL startup_id"
+      },
+      {
+        "name": "outreach_status_not_null",
+        "kind": "n",
+        "definition": "NOT NULL status"
+      },
+      {
+        "name": "outreach_subject_not_null",
+        "kind": "n",
+        "definition": "NOT NULL subject"
+      },
+      {
+        "name": "outreach_ui_not_null",
+        "kind": "n",
+        "definition": "NOT NULL ui"
+      },
+      {
+        "name": "outreach_updated_at_not_null",
+        "kind": "n",
+        "definition": "NOT NULL updated_at"
+      }
+    ],
+    "indexes": [
+      {
+        "name": "outreach_client_ref_key",
+        "definition": "CREATE UNIQUE INDEX outreach_client_ref_key ON public.outreach USING btree (startup_id, client_ref) WHERE (client_ref IS NOT NULL)"
+      },
+      {
+        "name": "outreach_id_startup_id_key",
+        "definition": "CREATE UNIQUE INDEX outreach_id_startup_id_key ON public.outreach USING btree (id, startup_id)"
+      },
+      {
+        "name": "outreach_pkey",
+        "definition": "CREATE UNIQUE INDEX outreach_pkey ON public.outreach USING btree (id)"
+      },
+      {
+        "name": "outreach_prospect_idx",
+        "definition": "CREATE INDEX outreach_prospect_idx ON public.outreach USING btree (startup_id, prospect_id)"
+      },
+      {
+        "name": "outreach_status_idx",
+        "definition": "CREATE INDEX outreach_status_idx ON public.outreach USING btree (startup_id, status)"
+      }
+    ],
+    "policies": []
+  },
+  {
+    "name": "outreach_replies",
+    "rls": true,
+    "columns": [
+      {
+        "name": "id",
+        "type": "uuid",
+        "required": true
+      },
+      {
+        "name": "startup_id",
+        "type": "uuid",
+        "required": true
+      },
+      {
+        "name": "outreach_id",
+        "type": "uuid",
+        "required": true
+      },
+      {
+        "name": "body",
+        "type": "text",
+        "required": true
+      },
+      {
+        "name": "intent",
+        "type": "text",
+        "required": true
+      },
+      {
+        "name": "intent_reason",
+        "type": "text",
+        "required": false
+      },
+      {
+        "name": "intent_source",
+        "type": "text",
+        "required": false
+      },
+      {
+        "name": "received_at",
+        "type": "timestamp with time zone",
+        "required": true
+      },
+      {
+        "name": "response_subject",
+        "type": "text",
+        "required": false
+      },
+      {
+        "name": "response_body",
+        "type": "text",
+        "required": false
+      },
+      {
+        "name": "response_saved",
+        "type": "boolean",
+        "required": true
+      },
+      {
+        "name": "created_at",
+        "type": "timestamp with time zone",
+        "required": true
+      },
+      {
+        "name": "provider_message_id",
+        "type": "text",
+        "required": false
+      }
+    ],
+    "constraints": [
+      {
+        "name": "outreach_replies_body_not_null",
+        "kind": "n",
+        "definition": "NOT NULL body"
+      },
+      {
+        "name": "outreach_replies_created_at_not_null",
+        "kind": "n",
+        "definition": "NOT NULL created_at"
+      },
+      {
+        "name": "outreach_replies_id_not_null",
+        "kind": "n",
+        "definition": "NOT NULL id"
+      },
+      {
+        "name": "outreach_replies_intent_check",
+        "kind": "c",
+        "definition": "CHECK ((intent = ANY (ARRAY['positive'::text, 'neutral'::text, 'negative'::text, 'unknown'::text])))"
+      },
+      {
+        "name": "outreach_replies_intent_not_null",
+        "kind": "n",
+        "definition": "NOT NULL intent"
+      },
+      {
+        "name": "outreach_replies_outreach_id_not_null",
+        "kind": "n",
+        "definition": "NOT NULL outreach_id"
+      },
+      {
+        "name": "outreach_replies_outreach_id_startup_id_fkey",
+        "kind": "f",
+        "definition": "FOREIGN KEY (outreach_id, startup_id) REFERENCES outreach(id, startup_id) ON DELETE CASCADE"
+      },
+      {
+        "name": "outreach_replies_pkey",
+        "kind": "p",
+        "definition": "PRIMARY KEY (id)"
+      },
+      {
+        "name": "outreach_replies_received_at_not_null",
+        "kind": "n",
+        "definition": "NOT NULL received_at"
+      },
+      {
+        "name": "outreach_replies_response_saved_not_null",
+        "kind": "n",
+        "definition": "NOT NULL response_saved"
+      },
+      {
+        "name": "outreach_replies_startup_id_not_null",
+        "kind": "n",
+        "definition": "NOT NULL startup_id"
+      }
+    ],
+    "indexes": [
+      {
+        "name": "outreach_replies_pkey",
+        "definition": "CREATE UNIQUE INDEX outreach_replies_pkey ON public.outreach_replies USING btree (id)"
+      },
+      {
+        "name": "outreach_replies_provider_message_key",
+        "definition": "CREATE UNIQUE INDEX outreach_replies_provider_message_key ON public.outreach_replies USING btree (startup_id, provider_message_id)"
+      },
+      {
+        "name": "replies_outreach_idx",
+        "definition": "CREATE INDEX replies_outreach_idx ON public.outreach_replies USING btree (outreach_id, received_at DESC)"
+      }
+    ],
+    "policies": []
+  },
+  {
+    "name": "plans",
+    "rls": true,
+    "columns": [
+      {
+        "name": "code",
+        "type": "text",
+        "required": true
+      },
+      {
+        "name": "name",
+        "type": "text",
+        "required": true
+      },
+      {
+        "name": "price_inr",
+        "type": "integer",
+        "required": true
+      },
+      {
+        "name": "max_users",
+        "type": "integer",
+        "required": true
+      },
+      {
+        "name": "max_icps",
+        "type": "integer",
+        "required": true
+      },
+      {
+        "name": "max_prospects",
+        "type": "integer",
+        "required": true
+      },
+      {
+        "name": "max_qualified_leads",
+        "type": "integer",
+        "required": true
+      },
+      {
+        "name": "max_dm_searches",
+        "type": "integer",
+        "required": true
+      },
+      {
+        "name": "max_initial_emails",
+        "type": "integer",
+        "required": true
+      },
+      {
+        "name": "max_first_follow_ups",
+        "type": "integer",
+        "required": true
+      },
+      {
+        "name": "max_second_follow_ups",
+        "type": "integer",
+        "required": true
+      },
+      {
+        "name": "max_emails",
+        "type": "integer",
+        "required": true
+      },
+      {
+        "name": "api_cost_cap_inr",
+        "type": "integer",
+        "required": true
+      },
+      {
+        "name": "duration_days",
+        "type": "integer",
+        "required": false
+      },
+      {
+        "name": "monthly_template_approvals",
+        "type": "integer",
+        "required": true
+      }
+    ],
+    "constraints": [
+      {
+        "name": "plans_api_cost_cap_inr_not_null",
+        "kind": "n",
+        "definition": "NOT NULL api_cost_cap_inr"
+      },
+      {
+        "name": "plans_code_not_null",
+        "kind": "n",
+        "definition": "NOT NULL code"
+      },
+      {
+        "name": "plans_max_dm_searches_not_null",
+        "kind": "n",
+        "definition": "NOT NULL max_dm_searches"
+      },
+      {
+        "name": "plans_max_emails_not_null",
+        "kind": "n",
+        "definition": "NOT NULL max_emails"
+      },
+      {
+        "name": "plans_max_first_follow_ups_not_null",
+        "kind": "n",
+        "definition": "NOT NULL max_first_follow_ups"
+      },
+      {
+        "name": "plans_max_icps_not_null",
+        "kind": "n",
+        "definition": "NOT NULL max_icps"
+      },
+      {
+        "name": "plans_max_initial_emails_not_null",
+        "kind": "n",
+        "definition": "NOT NULL max_initial_emails"
+      },
+      {
+        "name": "plans_max_prospects_not_null",
+        "kind": "n",
+        "definition": "NOT NULL max_prospects"
+      },
+      {
+        "name": "plans_max_qualified_leads_not_null",
+        "kind": "n",
+        "definition": "NOT NULL max_qualified_leads"
+      },
+      {
+        "name": "plans_max_second_follow_ups_not_null",
+        "kind": "n",
+        "definition": "NOT NULL max_second_follow_ups"
+      },
+      {
+        "name": "plans_max_users_not_null",
+        "kind": "n",
+        "definition": "NOT NULL max_users"
+      },
+      {
+        "name": "plans_monthly_template_approvals_check",
+        "kind": "c",
+        "definition": "CHECK ((monthly_template_approvals >= 0))"
+      },
+      {
+        "name": "plans_monthly_template_approvals_not_null",
+        "kind": "n",
+        "definition": "NOT NULL monthly_template_approvals"
+      },
+      {
+        "name": "plans_name_not_null",
+        "kind": "n",
+        "definition": "NOT NULL name"
+      },
+      {
+        "name": "plans_pkey",
+        "kind": "p",
+        "definition": "PRIMARY KEY (code)"
+      },
+      {
+        "name": "plans_price_inr_not_null",
+        "kind": "n",
+        "definition": "NOT NULL price_inr"
+      }
+    ],
+    "indexes": [
+      {
+        "name": "plans_pkey",
+        "definition": "CREATE UNIQUE INDEX plans_pkey ON public.plans USING btree (code)"
+      }
+    ],
+    "policies": []
+  },
+  {
+    "name": "prospect_signals",
+    "rls": true,
+    "columns": [
+      {
+        "name": "id",
+        "type": "uuid",
+        "required": true
+      },
+      {
+        "name": "startup_id",
+        "type": "uuid",
+        "required": true
+      },
+      {
+        "name": "prospect_id",
+        "type": "uuid",
+        "required": true
+      },
+      {
+        "name": "signal_type",
+        "type": "text",
+        "required": true
+      },
+      {
+        "name": "description",
+        "type": "text",
+        "required": true
+      },
+      {
+        "name": "evidence",
+        "type": "text",
+        "required": false
+      },
+      {
+        "name": "evidence_url",
+        "type": "text",
+        "required": false
+      },
+      {
+        "name": "confidence",
+        "type": "text",
+        "required": false
+      },
+      {
+        "name": "observed_at",
+        "type": "timestamp with time zone",
+        "required": false
+      },
+      {
+        "name": "created_at",
+        "type": "timestamp with time zone",
+        "required": true
+      }
+    ],
+    "constraints": [
+      {
+        "name": "prospect_signals_confidence_check",
+        "kind": "c",
+        "definition": "CHECK ((confidence = ANY (ARRAY['verified'::text, 'likely'::text, 'unverified'::text])))"
+      },
+      {
+        "name": "prospect_signals_created_at_not_null",
+        "kind": "n",
+        "definition": "NOT NULL created_at"
+      },
+      {
+        "name": "prospect_signals_description_not_null",
+        "kind": "n",
+        "definition": "NOT NULL description"
+      },
+      {
+        "name": "prospect_signals_id_not_null",
+        "kind": "n",
+        "definition": "NOT NULL id"
+      },
+      {
+        "name": "prospect_signals_pkey",
+        "kind": "p",
+        "definition": "PRIMARY KEY (id)"
+      },
+      {
+        "name": "prospect_signals_prospect_id_not_null",
+        "kind": "n",
+        "definition": "NOT NULL prospect_id"
+      },
+      {
+        "name": "prospect_signals_prospect_id_startup_id_fkey",
+        "kind": "f",
+        "definition": "FOREIGN KEY (prospect_id, startup_id) REFERENCES prospects(id, startup_id) ON DELETE CASCADE"
+      },
+      {
+        "name": "prospect_signals_signal_type_check",
+        "kind": "c",
+        "definition": "CHECK ((signal_type = ANY (ARRAY['trigger'::text, 'buying_signal'::text, 'intent'::text])))"
+      },
+      {
+        "name": "prospect_signals_signal_type_not_null",
+        "kind": "n",
+        "definition": "NOT NULL signal_type"
+      },
+      {
+        "name": "prospect_signals_startup_id_not_null",
+        "kind": "n",
+        "definition": "NOT NULL startup_id"
+      }
+    ],
+    "indexes": [
+      {
+        "name": "prospect_signals_pkey",
+        "definition": "CREATE UNIQUE INDEX prospect_signals_pkey ON public.prospect_signals USING btree (id)"
+      },
+      {
+        "name": "prospect_signals_tenant_idx",
+        "definition": "CREATE INDEX prospect_signals_tenant_idx ON public.prospect_signals USING btree (startup_id, prospect_id)"
+      },
+      {
+        "name": "signals_prospect_idx",
+        "definition": "CREATE INDEX signals_prospect_idx ON public.prospect_signals USING btree (prospect_id, signal_type)"
+      }
+    ],
+    "policies": []
+  },
+  {
+    "name": "prospects",
+    "rls": true,
+    "columns": [
+      {
+        "name": "id",
+        "type": "uuid",
+        "required": true
+      },
+      {
+        "name": "startup_id",
+        "type": "uuid",
+        "required": true
+      },
+      {
+        "name": "icp_id",
+        "type": "uuid",
+        "required": false
+      },
+      {
+        "name": "company",
+        "type": "text",
+        "required": true
+      },
+      {
+        "name": "domain",
+        "type": "text",
+        "required": false
+      },
+      {
+        "name": "website",
+        "type": "text",
+        "required": false
+      },
+      {
+        "name": "industry",
+        "type": "text",
+        "required": false
+      },
+      {
+        "name": "location",
+        "type": "text",
+        "required": false
+      },
+      {
+        "name": "company_size",
+        "type": "text",
+        "required": false
+      },
+      {
+        "name": "description",
+        "type": "text",
+        "required": false
+      },
+      {
+        "name": "source",
+        "type": "text",
+        "required": true
+      },
+      {
+        "name": "icp_fit_score",
+        "type": "integer",
+        "required": false
+      },
+      {
+        "name": "priority",
+        "type": "text",
+        "required": false
+      },
+      {
+        "name": "score_source",
+        "type": "text",
+        "required": false
+      },
+      {
+        "name": "icp_evaluated",
+        "type": "boolean",
+        "required": true
+      },
+      {
+        "name": "fit_reasons",
+        "type": "text[]",
+        "required": true
+      },
+      {
+        "name": "evaluation",
+        "type": "jsonb",
+        "required": false
+      },
+      {
+        "name": "pipeline_status",
+        "type": "text",
+        "required": true
+      },
+      {
+        "name": "status_changed_at",
+        "type": "timestamp with time zone",
+        "required": true
+      },
+      {
+        "name": "why_now",
+        "type": "text",
+        "required": false
+      },
+      {
+        "name": "data_expires_at",
+        "type": "timestamp with time zone",
+        "required": false
+      },
+      {
+        "name": "created_at",
+        "type": "timestamp with time zone",
+        "required": true
+      },
+      {
+        "name": "updated_at",
+        "type": "timestamp with time zone",
+        "required": true
+      },
+      {
+        "name": "client_ref",
+        "type": "text",
+        "required": false
+      },
+      {
+        "name": "ui",
+        "type": "jsonb",
+        "required": true
+      },
+      {
+        "name": "sync_hash",
+        "type": "text",
+        "required": false
+      },
+      {
+        "name": "sort_order",
+        "type": "bigint",
+        "required": true
+      }
+    ],
+    "constraints": [
+      {
+        "name": "prospects_company_not_null",
+        "kind": "n",
+        "definition": "NOT NULL company"
+      },
+      {
+        "name": "prospects_created_at_not_null",
+        "kind": "n",
+        "definition": "NOT NULL created_at"
+      },
+      {
+        "name": "prospects_fit_reasons_not_null",
+        "kind": "n",
+        "definition": "NOT NULL fit_reasons"
+      },
+      {
+        "name": "prospects_icp_evaluated_not_null",
+        "kind": "n",
+        "definition": "NOT NULL icp_evaluated"
+      },
+      {
+        "name": "prospects_icp_fit_score_check",
+        "kind": "c",
+        "definition": "CHECK (((icp_fit_score >= 0) AND (icp_fit_score <= 100)))"
+      },
+      {
+        "name": "prospects_icp_id_startup_id_fkey",
+        "kind": "f",
+        "definition": "FOREIGN KEY (icp_id, startup_id) REFERENCES icps(id, startup_id) ON DELETE SET NULL (icp_id)"
+      },
+      {
+        "name": "prospects_id_not_null",
+        "kind": "n",
+        "definition": "NOT NULL id"
+      },
+      {
+        "name": "prospects_id_startup_id_key",
+        "kind": "u",
+        "definition": "UNIQUE (id, startup_id)"
+      },
+      {
+        "name": "prospects_pipeline_status_not_null",
+        "kind": "n",
+        "definition": "NOT NULL pipeline_status"
+      },
+      {
+        "name": "prospects_pkey",
+        "kind": "p",
+        "definition": "PRIMARY KEY (id)"
+      },
+      {
+        "name": "prospects_sort_order_not_null",
+        "kind": "n",
+        "definition": "NOT NULL sort_order"
+      },
+      {
+        "name": "prospects_source_not_null",
+        "kind": "n",
+        "definition": "NOT NULL source"
+      },
+      {
+        "name": "prospects_startup_id_fkey",
+        "kind": "f",
+        "definition": "FOREIGN KEY (startup_id) REFERENCES startups(id) ON DELETE CASCADE"
+      },
+      {
+        "name": "prospects_startup_id_not_null",
+        "kind": "n",
+        "definition": "NOT NULL startup_id"
+      },
+      {
+        "name": "prospects_status_changed_at_not_null",
+        "kind": "n",
+        "definition": "NOT NULL status_changed_at"
+      },
+      {
+        "name": "prospects_ui_not_null",
+        "kind": "n",
+        "definition": "NOT NULL ui"
+      },
+      {
+        "name": "prospects_updated_at_not_null",
+        "kind": "n",
+        "definition": "NOT NULL updated_at"
+      }
+    ],
+    "indexes": [
+      {
+        "name": "prospects_client_ref_key",
+        "definition": "CREATE UNIQUE INDEX prospects_client_ref_key ON public.prospects USING btree (startup_id, client_ref) WHERE (client_ref IS NOT NULL)"
+      },
+      {
+        "name": "prospects_domain_key",
+        "definition": "CREATE UNIQUE INDEX prospects_domain_key ON public.prospects USING btree (startup_id, lower(domain)) WHERE (domain IS NOT NULL)"
+      },
+      {
+        "name": "prospects_expiry_idx",
+        "definition": "CREATE INDEX prospects_expiry_idx ON public.prospects USING btree (data_expires_at)"
+      },
+      {
+        "name": "prospects_id_startup_id_key",
+        "definition": "CREATE UNIQUE INDEX prospects_id_startup_id_key ON public.prospects USING btree (id, startup_id)"
+      },
+      {
+        "name": "prospects_pkey",
+        "definition": "CREATE UNIQUE INDEX prospects_pkey ON public.prospects USING btree (id)"
+      },
+      {
+        "name": "prospects_rank_idx",
+        "definition": "CREATE INDEX prospects_rank_idx ON public.prospects USING btree (startup_id, icp_fit_score DESC)"
+      },
+      {
+        "name": "prospects_status_idx",
+        "definition": "CREATE INDEX prospects_status_idx ON public.prospects USING btree (startup_id, pipeline_status)"
+      }
+    ],
+    "policies": []
+  },
+  {
+    "name": "startups",
+    "rls": true,
+    "columns": [
+      {
+        "name": "id",
+        "type": "uuid",
+        "required": true
+      },
+      {
+        "name": "company_name",
+        "type": "text",
+        "required": true
+      },
+      {
+        "name": "product",
+        "type": "text",
+        "required": true
+      },
+      {
+        "name": "geography",
+        "type": "text",
+        "required": true
+      },
+      {
+        "name": "customers",
+        "type": "text",
+        "required": true
+      },
+      {
+        "name": "sales_objective",
+        "type": "text",
+        "required": true
+      },
+      {
+        "name": "booking_url",
+        "type": "text",
+        "required": false
+      },
+      {
+        "name": "setup_complete",
+        "type": "boolean",
+        "required": true
+      },
+      {
+        "name": "status",
+        "type": "text",
+        "required": true
+      },
+      {
+        "name": "created_at",
+        "type": "timestamp with time zone",
+        "required": true
+      },
+      {
+        "name": "updated_at",
+        "type": "timestamp with time zone",
+        "required": true
+      },
+      {
+        "name": "ui",
+        "type": "jsonb",
+        "required": true
+      },
+      {
+        "name": "industry",
+        "type": "text",
+        "required": false
+      },
+      {
+        "name": "custom_industry",
+        "type": "text",
+        "required": false
+      },
+      {
+        "name": "company_size",
+        "type": "text",
+        "required": false
+      },
+      {
+        "name": "country",
+        "type": "text",
+        "required": false
+      },
+      {
+        "name": "business_address",
+        "type": "text",
+        "required": false
+      },
+      {
+        "name": "website",
+        "type": "text",
+        "required": false
+      },
+      {
+        "name": "problem_solved",
+        "type": "text",
+        "required": false
+      },
+      {
+        "name": "portfolio_url",
+        "type": "text",
+        "required": false
+      },
+      {
+        "name": "portfolio_link_name",
+        "type": "text",
+        "required": false
+      },
+      {
+        "name": "sender_email",
+        "type": "text",
+        "required": false
+      },
+      {
+        "name": "sending_domain",
+        "type": "text",
+        "required": false
+      }
+    ],
+    "constraints": [
+      {
+        "name": "startups_booking_url_check",
+        "kind": "c",
+        "definition": "CHECK (((booking_url IS NULL) OR (booking_url ~* '^https://\\S+$'::text)))"
+      },
+      {
+        "name": "startups_company_name_not_null",
+        "kind": "n",
+        "definition": "NOT NULL company_name"
+      },
+      {
+        "name": "startups_created_at_not_null",
+        "kind": "n",
+        "definition": "NOT NULL created_at"
+      },
+      {
+        "name": "startups_customers_not_null",
+        "kind": "n",
+        "definition": "NOT NULL customers"
+      },
+      {
+        "name": "startups_geography_not_null",
+        "kind": "n",
+        "definition": "NOT NULL geography"
+      },
+      {
+        "name": "startups_id_not_null",
+        "kind": "n",
+        "definition": "NOT NULL id"
+      },
+      {
+        "name": "startups_pkey",
+        "kind": "p",
+        "definition": "PRIMARY KEY (id)"
+      },
+      {
+        "name": "startups_product_not_null",
+        "kind": "n",
+        "definition": "NOT NULL product"
+      },
+      {
+        "name": "startups_sales_objective_check",
+        "kind": "c",
+        "definition": "CHECK ((sales_objective = 'Book qualified discovery conversations'::text))"
+      },
+      {
+        "name": "startups_sales_objective_not_null",
+        "kind": "n",
+        "definition": "NOT NULL sales_objective"
+      },
+      {
+        "name": "startups_setup_complete_not_null",
+        "kind": "n",
+        "definition": "NOT NULL setup_complete"
+      },
+      {
+        "name": "startups_status_check",
+        "kind": "c",
+        "definition": "CHECK ((status = ANY (ARRAY['active'::text, 'suspended'::text])))"
+      },
+      {
+        "name": "startups_status_not_null",
+        "kind": "n",
+        "definition": "NOT NULL status"
+      },
+      {
+        "name": "startups_ui_not_null",
+        "kind": "n",
+        "definition": "NOT NULL ui"
+      },
+      {
+        "name": "startups_updated_at_not_null",
+        "kind": "n",
+        "definition": "NOT NULL updated_at"
+      }
+    ],
+    "indexes": [
+      {
+        "name": "startups_pkey",
+        "definition": "CREATE UNIQUE INDEX startups_pkey ON public.startups USING btree (id)"
+      }
+    ],
+    "policies": []
+  },
+  {
+    "name": "subscriptions",
+    "rls": true,
+    "columns": [
+      {
+        "name": "id",
+        "type": "uuid",
+        "required": true
+      },
+      {
+        "name": "startup_id",
+        "type": "uuid",
+        "required": true
+      },
+      {
+        "name": "plan_code",
+        "type": "text",
+        "required": true
+      },
+      {
+        "name": "status",
+        "type": "text",
+        "required": true
+      },
+      {
+        "name": "started_at",
+        "type": "timestamp with time zone",
+        "required": true
+      },
+      {
+        "name": "ends_at",
+        "type": "timestamp with time zone",
+        "required": false
+      },
+      {
+        "name": "created_at",
+        "type": "timestamp with time zone",
+        "required": true
+      }
+    ],
+    "constraints": [
+      {
+        "name": "subscriptions_created_at_not_null",
+        "kind": "n",
+        "definition": "NOT NULL created_at"
+      },
+      {
+        "name": "subscriptions_id_not_null",
+        "kind": "n",
+        "definition": "NOT NULL id"
+      },
+      {
+        "name": "subscriptions_pkey",
+        "kind": "p",
+        "definition": "PRIMARY KEY (id)"
+      },
+      {
+        "name": "subscriptions_plan_code_fkey",
+        "kind": "f",
+        "definition": "FOREIGN KEY (plan_code) REFERENCES plans(code)"
+      },
+      {
+        "name": "subscriptions_plan_code_not_null",
+        "kind": "n",
+        "definition": "NOT NULL plan_code"
+      },
+      {
+        "name": "subscriptions_started_at_not_null",
+        "kind": "n",
+        "definition": "NOT NULL started_at"
+      },
+      {
+        "name": "subscriptions_startup_id_fkey",
+        "kind": "f",
+        "definition": "FOREIGN KEY (startup_id) REFERENCES startups(id) ON DELETE CASCADE"
+      },
+      {
+        "name": "subscriptions_startup_id_not_null",
+        "kind": "n",
+        "definition": "NOT NULL startup_id"
+      },
+      {
+        "name": "subscriptions_status_check",
+        "kind": "c",
+        "definition": "CHECK ((status = ANY (ARRAY['trialing'::text, 'active'::text, 'expired'::text, 'cancelled'::text])))"
+      },
+      {
+        "name": "subscriptions_status_not_null",
+        "kind": "n",
+        "definition": "NOT NULL status"
+      }
+    ],
+    "indexes": [
+      {
+        "name": "subscriptions_pkey",
+        "definition": "CREATE UNIQUE INDEX subscriptions_pkey ON public.subscriptions USING btree (id)"
+      },
+      {
+        "name": "subscriptions_startup_idx",
+        "definition": "CREATE INDEX subscriptions_startup_idx ON public.subscriptions USING btree (startup_id, status)"
+      }
+    ],
+    "policies": []
+  },
+  {
+    "name": "usage_events",
+    "rls": true,
+    "columns": [
+      {
+        "name": "id",
+        "type": "bigint",
+        "required": true
+      },
+      {
+        "name": "startup_id",
+        "type": "uuid",
+        "required": true
+      },
+      {
+        "name": "user_id",
+        "type": "uuid",
+        "required": false
+      },
+      {
+        "name": "kind",
+        "type": "text",
+        "required": true
+      },
+      {
+        "name": "units",
+        "type": "integer",
+        "required": true
+      },
+      {
+        "name": "cost_inr",
+        "type": "numeric(10,2)",
+        "required": true
+      },
+      {
+        "name": "created_at",
+        "type": "timestamp with time zone",
+        "required": true
+      }
+    ],
+    "constraints": [
+      {
+        "name": "usage_events_cost_inr_not_null",
+        "kind": "n",
+        "definition": "NOT NULL cost_inr"
+      },
+      {
+        "name": "usage_events_created_at_not_null",
+        "kind": "n",
+        "definition": "NOT NULL created_at"
+      },
+      {
+        "name": "usage_events_id_not_null",
+        "kind": "n",
+        "definition": "NOT NULL id"
+      },
+      {
+        "name": "usage_events_kind_check",
+        "kind": "c",
+        "definition": "CHECK ((kind = ANY (ARRAY['ai_prospect'::text, 'dm_search'::text, 'email_draft'::text, 'ai_evaluation'::text, 'email_sent'::text, 'follow_up'::text])))"
+      },
+      {
+        "name": "usage_events_kind_not_null",
+        "kind": "n",
+        "definition": "NOT NULL kind"
+      },
+      {
+        "name": "usage_events_pkey",
+        "kind": "p",
+        "definition": "PRIMARY KEY (id)"
+      },
+      {
+        "name": "usage_events_startup_id_fkey",
+        "kind": "f",
+        "definition": "FOREIGN KEY (startup_id) REFERENCES startups(id) ON DELETE CASCADE"
+      },
+      {
+        "name": "usage_events_startup_id_not_null",
+        "kind": "n",
+        "definition": "NOT NULL startup_id"
+      },
+      {
+        "name": "usage_events_units_not_null",
+        "kind": "n",
+        "definition": "NOT NULL units"
+      },
+      {
+        "name": "usage_events_user_id_fkey",
+        "kind": "f",
+        "definition": "FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE SET NULL"
+      }
+    ],
+    "indexes": [
+      {
+        "name": "usage_events_pkey",
+        "definition": "CREATE UNIQUE INDEX usage_events_pkey ON public.usage_events USING btree (id)"
+      },
+      {
+        "name": "usage_startup_kind_idx",
+        "definition": "CREATE INDEX usage_startup_kind_idx ON public.usage_events USING btree (startup_id, kind, created_at)"
+      }
+    ],
+    "policies": []
+  },
+  {
+    "name": "users",
+    "rls": true,
+    "columns": [
+      {
+        "name": "id",
+        "type": "uuid",
+        "required": true
+      },
+      {
+        "name": "startup_id",
+        "type": "uuid",
+        "required": true
+      },
+      {
+        "name": "name",
+        "type": "text",
+        "required": true
+      },
+      {
+        "name": "email",
+        "type": "text",
+        "required": true
+      },
+      {
+        "name": "password_hash",
+        "type": "text",
+        "required": true
+      },
+      {
+        "name": "role",
+        "type": "text",
+        "required": true
+      },
+      {
+        "name": "last_login_at",
+        "type": "timestamp with time zone",
+        "required": false
+      },
+      {
+        "name": "created_at",
+        "type": "timestamp with time zone",
+        "required": true
+      },
+      {
+        "name": "designation",
+        "type": "text",
+        "required": false
+      },
+      {
+        "name": "mobile_number",
+        "type": "text",
+        "required": false
+      },
+      {
+        "name": "contact_email",
+        "type": "text",
+        "required": false
+      },
+      {
+        "name": "notification_preferences",
+        "type": "jsonb",
+        "required": true
+      }
+    ],
+    "constraints": [
+      {
+        "name": "users_created_at_not_null",
+        "kind": "n",
+        "definition": "NOT NULL created_at"
+      },
+      {
+        "name": "users_email_not_null",
+        "kind": "n",
+        "definition": "NOT NULL email"
+      },
+      {
+        "name": "users_id_not_null",
+        "kind": "n",
+        "definition": "NOT NULL id"
+      },
+      {
+        "name": "users_name_not_null",
+        "kind": "n",
+        "definition": "NOT NULL name"
+      },
+      {
+        "name": "users_notification_preferences_not_null",
+        "kind": "n",
+        "definition": "NOT NULL notification_preferences"
+      },
+      {
+        "name": "users_password_hash_not_null",
+        "kind": "n",
+        "definition": "NOT NULL password_hash"
+      },
+      {
+        "name": "users_pkey",
+        "kind": "p",
+        "definition": "PRIMARY KEY (id)"
+      },
+      {
+        "name": "users_role_check",
+        "kind": "c",
+        "definition": "CHECK ((role = ANY (ARRAY['owner'::text, 'member'::text])))"
+      },
+      {
+        "name": "users_role_not_null",
+        "kind": "n",
+        "definition": "NOT NULL role"
+      },
+      {
+        "name": "users_startup_id_fkey",
+        "kind": "f",
+        "definition": "FOREIGN KEY (startup_id) REFERENCES startups(id) ON DELETE CASCADE"
+      },
+      {
+        "name": "users_startup_id_not_null",
+        "kind": "n",
+        "definition": "NOT NULL startup_id"
+      }
+    ],
+    "indexes": [
+      {
+        "name": "users_email_key",
+        "definition": "CREATE UNIQUE INDEX users_email_key ON public.users USING btree (lower(email))"
+      },
+      {
+        "name": "users_one_user_per_startup_key",
+        "definition": "CREATE UNIQUE INDEX users_one_user_per_startup_key ON public.users USING btree (startup_id)"
+      },
+      {
+        "name": "users_pkey",
+        "definition": "CREATE UNIQUE INDEX users_pkey ON public.users USING btree (id)"
+      }
+    ],
+    "policies": []
+  }
+]

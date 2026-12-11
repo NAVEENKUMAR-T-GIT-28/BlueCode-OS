@@ -1,0 +1,7 @@
+# December 5 review corrections
+- Removed all public policy DOCX downloads and client imports; shared legal viewer restricts normal copy, selection, context menu and drag in both footer and registration. Not DRM; browser source/screenshots remain possible.
+- Added supplied Document 1 purpose below version. Original consent metadata retained for compatibility; before live integration, legal owner/backend must reconcile the revised document version and SHA-256 with the authoritative legal source. Do not treat demo consent as production evidence.
+- Both report types available in mock mode. Replaced overlay-based export with searchable, paginated jsPDF text export; visual PDF layout differs from on-screen report. Errors inline; lock released in finally. Growth Trial uses trial/Growth allowances.
+- Named optional link always visible; retains portfolioUrl for compatibility and adds portfolioLinkName. Existing upload categories retained. Settings and Outreach reflect name.
+- Founder sample approvals expanded by default in Outreach. Existing demo approval gate retained, with required-count check. No real sending.
+- Tests: node tests/corrections.mjs and node tests/mock-smoke.mjs, each run three times. Source assertions and mocked PDF pagination are not browser E2E or actual PDF generation. npm dependencies unavailable in environment (offline cache missing, online install timed out); run npm ci and npm run build locally and test both report downloads and switching before deployment.

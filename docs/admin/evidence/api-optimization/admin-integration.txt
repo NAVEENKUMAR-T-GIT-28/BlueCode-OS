@@ -1,0 +1,1 @@
+Passed login, credential rejection, JWT and session checks, realm and origin isolation, safe projections, workspace aliases, 1205-row counts, stable pages, UTC boundaries, atomic mutations and forced audit rollback.

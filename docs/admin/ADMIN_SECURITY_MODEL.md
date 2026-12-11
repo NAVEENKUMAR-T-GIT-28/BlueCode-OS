@@ -1,0 +1,6 @@
+# Admin security
+Use separate high-entropy signing secrets, issuers and audiences. Super Admin is a database role. Requests verify HS256, expiration, administrator identity, token version, enabled account, session ownership, expiry and revocation. The login path is rate-limited and returns generic credential failures. No registration or impersonation endpoint is mounted.
+
+The Admin token is held in sessionStorage on the Admin origin. JavaScript on that origin can access it; deployment must restrict scripts and use HTTPS. No cross-origin cookie or shared-domain session is used. The browser client omits credentials and sends the bearer only to the configured Admin API. ADMIN_CORS_ORIGINS is separate from Founder CORS_ORIGINS. Origin checks supplement authentication; server-to-server clients still require a valid bearer.
+
+Login, session revocation, startup status changes and subscription mutations record privileged audit evidence in the same database transaction. The resource RPC locks and verifies the operator and session, locks the target and records limited before/after values. Export requires authentication, server-side filters and successful audit insertion. Session listings and revocations are scoped to the operator. The audit detail projection allows only status, plan code and end date from stored change metadata.
