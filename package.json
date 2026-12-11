@@ -1,0 +1,11 @@
+{
+  "name": "bluecode-os",
+  "version": "1.0.0",
+  "private": true,
+  "description": "BlueCode OS - AI Sales Copilot & Founder Workspace",
+  "scripts": {
+    "dev": "npm --prefix backend run dev",
+    "dev:frontend": "npm --prefix frontend run dev",
+    "seed:demo": "npm --prefix backend run seed:demo"
+  }
+}

@@ -1,7 +1,6 @@
 node_modules/
 dist/
 .env
-.env.local
-.env.*.local
-*.tsbuildinfo
+.env.*
+!.env.example
 .DS_Store

@@ -1,0 +1,313 @@
+
+import { useState } from "react";
+import {
+  ArrowUpRight,
+  Building2,
+  CalendarDays,
+  CheckCircle2,
+  Link2,
+  Save,
+  ShieldCheck,
+  Users,
+  LockKeyhole,
+  Mail,
+  Search,
+  Sparkles,
+} from "lucide-react";
+
+import { usePrototype } from "../context/PrototypeContext";
+import { PageHeader, Pill } from "../components/UI";
+
+
+
+import {PhoneField,CompanyFields} from "../components/ProfileFields";
+import {validPhone,splitPhone} from "../lib/profileFields";
+
+export default function SettingsPage() {
+  const {
+    startup,
+    updateStartup,
+    bookingUrl,
+    updateBookingUrl,
+    account,
+    updateAccount,
+    notificationPreferences,
+    updateNotificationPreferences,
+    saveForm, saveStatus,
+  } = usePrototype();
+
+  const [company, setCompany] = useState({ ...startup });
+  const [management,setManagement]=useState(null);
+  const [managementResult,setManagementResult]=useState("");
+  const [user, setUser] = useState({ ...account, designation:account.designation||startup.designation||"", mobileNumber:account.mobileNumber||startup.mobileNumber||"", contactEmail:account.contactEmail||startup.contactEmail||account.email||"" });
+  const [link, setLink] = useState(bookingUrl);
+  const [saved, setSaved] = useState(false);
+  const [linkError, setLinkError] = useState("");
+  const [preferences, setPreferences] = useState({campaignCompletion:true,subscriptionReminders:true,...notificationPreferences});
+  const demo = import.meta.env.VITE_USE_MOCK === "true";
+  const validLink = (value) => {
+    try {
+      const url = new URL(value);
+      return url.protocol === "https:";
+    } catch {
+      return false;
+    }
+  };
+
+  const save = async () => {
+    if (!user.name?.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(user.contactEmail || user.email || "")) { setLinkError("Enter a founder name and valid contact email."); return; }
+    if (company.industry === "Other" && !company.customIndustry?.trim()) {setLinkError("Specify your industry.");return;}
+    if (!validPhone(user.mobileNumber,company.country)) {setLinkError("Enter a valid mobile number.");return;}
+    if (!validLink(link)) {
+      setLinkError(
+        "Enter a complete HTTPS booking URL before saving."
+      );
+      return;
+    }
+
+    setLinkError("");
+    if((company.portfolioUrl || company.portfolioLinkName) && (!(company.portfolioLinkName ?? (company.portfolioUrl ? "Portfolio" : "")).trim() || !/^https?:\/\/[^\s]+$/i.test(company.portfolioUrl || ""))){setLinkError("Enter a link name and a valid HTTP or HTTPS URL.");return;}
+    if(!demo){
+      try {await saveForm({company,user,bookingUrl:link,preferences});}
+      catch(error){setLinkError(error.message);return;}
+    } else {
+    updateStartup({...company,industry:company.industry === "Other" ? company.customIndustry.trim() : company.industry});
+    updateAccount(user);
+    updateBookingUrl(link);
+    updateNotificationPreferences(preferences);
+    }
+
+    setSaved(true);
+    setTimeout(() => setSaved(false), 2200);
+  };
+
+  return (
+    <div className="account-settings-page">
+      <PageHeader
+        eyebrow="WORKSPACE CONFIGURATION"
+        title="Account settings"
+        description="Manage your personal profile, company information, notifications and integrations."
+        action={
+          <button
+            className="button button-primary"
+            onClick={save}
+          >
+            <Save size={16} />
+            Save settings
+          </button>
+        }
+      />
+
+      {linkError && <p className="auth-error" role="alert">{linkError}</p>}
+      {saved && (
+        <div className="save-success">
+          <CheckCircle2 size={17} />
+          {saveStatus === "Saved" ? "Settings saved." : saveStatus || "Saving settings…"}
+        </div>
+      )}
+
+      <div className="settings-layout">
+        <div className="settings-main">
+          {/* Founder Profile */}
+          <section className="panel settings-panel">
+            <div className="settings-section-title">
+              <div className="section-icon">
+                <Users size={19} />
+              </div>
+
+              <div>
+                <h2>Personal profile</h2>
+                <p>
+                  Basic details shown in your workspace.
+                </p>
+              </div>
+            </div>
+
+            <div className="form-grid" style={{marginTop:16}}>{[['name','Founder name','text'],['designation','Designation','text'],['contactEmail','Contact email','email']].map(([key,label,type])=><div className="form-field" key={key}><label>{label}</label><input className="input" type={type} value={user[key]||''} onChange={e=>setUser(v=>({...v,[key]:e.target.value}))}/></div>)}<PhoneField value={user.mobileNumber} country={company.country} onChange={v=>setUser(u=>({...u,mobileNumber:v}))}/></div>
+
+          </section>
+
+          {/* Company Profile */}
+          <section className="panel settings-panel">
+            <div className="settings-section-title">
+              <div className="section-icon">
+                <Building2 size={19} />
+              </div>
+
+              <div>
+                <h2>Company information</h2>
+                <p>
+                  Startup context for prospect research and
+                  personalization.
+                </p>
+              </div>
+            </div>
+
+            <div className="form-grid" style={{marginTop:16}}>{[['companyName','Company name','text'],['website','Company website','url']].map(([key,label,type])=><div className="form-field" key={key}><label>{label}</label><input className="input" type={type} value={company[key]||''} onChange={e=>setCompany(v=>({...v,[key]:e.target.value}))}/></div>)}<CompanyFields data={company} update={(key,value)=>setCompany(v=>({...v,[key]:value}))}/></div>
+            <div className="form-grid" style={{marginTop:20}}>
+              <div className="form-field">
+                <label>Target geography</label>
+                <select
+                  className="input"
+                  value={company.geography || "India"}
+                  onChange={(e) =>
+                    setCompany((s) => ({
+                      ...s,
+                      geography: e.target.value,
+                    }))
+                  }
+                >
+                  <option>India</option>
+                  <option>India and Southeast Asia</option>
+                  <option>North America</option>
+                  <option>United Kingdom</option>
+                  <option>Global</option>
+                </select>
+              </div>
+
+              <div className="form-field full-field">
+                <label>Product description</label>
+                <textarea
+                  className="input textarea"
+                  rows={3}
+                  value={company.product || ""}
+                  onChange={(e) =>
+                    setCompany((s) => ({
+                      ...s,
+                      product: e.target.value,
+                    }))
+                  }
+                />
+              </div>
+
+              <div className="form-field full-field"><label>Link name</label><input className="input" value={company.portfolioLinkName??(company.portfolioUrl?"Portfolio":"")} onChange={e=>setCompany(s=>({...s,portfolioLinkName:e.target.value}))}/></div><div className="form-field full-field"><label>Any Applicable Link — URL</label><input className="input" type="url" value={company.portfolioUrl||""} onChange={e=>setCompany(s=>({...s,portfolioUrl:e.target.value}))}/></div>
+              <div className="form-field full-field">
+                <label>Sales objective</label>
+                <input
+                  className="input"
+                  value="Book Qualified Discovery Conversations"
+                  readOnly
+                  aria-readonly="true"
+                />
+              </div>
+            </div>
+          </section>
+
+          {/* Meeting Booking Link */}
+          <section className="panel settings-panel">
+            <div className="settings-section-title">
+              <div className="section-icon">
+                <CalendarDays size={19} />
+              </div>
+
+              <div>
+                <h2>Meeting booking link</h2>
+                <p>
+                  Required workspace setting used for meeting
+                  suggestions.
+                </p>
+              </div>
+
+              <Pill tone={validLink(link) ? "green" : "orange"}>
+                {validLink(link) ? "Link added" : "Required"}
+              </Pill>
+            </div>
+
+            <div className="form-field">
+              <label>Calendly or custom booking URL</label>
+
+              <div className="input-with-icon">
+                <Link2 size={17} />
+
+                <input
+                  className="input"
+                  type="url"
+                  placeholder="https://calendly.com/your-name/intro"
+                  value={link}
+                  onChange={(e) => {
+                    setLink(e.target.value);
+                    setLinkError("");
+                  }}
+                />
+              </div>
+
+              {linkError && (
+                <p className="auth-error" role="alert">
+                  {linkError}
+                </p>
+              )}
+
+              <small className="field-help">
+                Use a complete HTTPS URL. This demo saves the
+                link locally; no calendar service is connected.
+              </small>
+            </div>
+
+            {link && validLink(link) && (
+              <div className="booking-preview">
+                <CheckCircle2 size={16} />
+                <span>Secure URL format looks valid.</span>
+
+                <a
+                  href={link}
+                  target="_blank"
+                  rel="noreferrer"
+                  aria-label="Open booking link"
+                >
+                  <ArrowUpRight size={15} />
+                </a>
+              </div>
+            )}
+          </section>
+
+
+          </div>
+
+        <aside className="settings-side">
+          {/* Integrations */}
+          <section className="panel settings-panel integration-settings-panel">
+            <div className="settings-section-title integration-settings-heading">
+              <div className="section-icon">
+                <ShieldCheck size={19} />
+              </div>
+              <div>
+                <h2>Integrations</h2>
+                <p className="integration-intro">
+                  Research services are managed centrally by Blue Code. You do not need to connect a separate data-provider account.
+                </p>
+              </div>
+            </div>
+
+            <div className="integration-row">
+              <div className="integration-logo ai-logo">H</div>
+              <div className="integration-copy">
+                <strong>Hunter.io</strong>
+                <span className="integration-description">
+                  Used for supported business email discovery. Blue Code manages the provider connection; secure backend configuration is still being completed.
+                </span>
+              </div>
+              <Pill tone="orange">Backend setup pending</Pill>
+            </div>
+
+            <div className="integration-row">
+              <div className="integration-logo ai-logo">AI</div>
+              <div className="integration-copy">
+                <strong>AI intelligence</strong>
+                <span className="integration-description">
+                  Supports ICP interpretation, prospect-fit explanations, research summaries and next-best-action recommendations.
+                </span>
+              </div>
+              <Pill>Prototype</Pill>
+            </div>
+          </section>
+        </aside>
+      </div>
+
+      <section className="panel settings-panel" style={{marginTop:20}}><h2>Notification preferences</h2><p>Manage the notifications you receive.</p>
+      {[["campaignCompletion","Campaign completion notifications","Receive updates when your campaigns are completed."],["subscriptionReminders","Subscription and payment reminders","Receive reminders about renewals and upcoming payments."]].map(([key,label,description])=><label key={key} className="preference-row"><span><strong>{label}</strong><small className="field-help">{description}</small></span><input className="preference-switch" role="switch" type="checkbox" aria-label={label} checked={preferences[key]===true} onChange={e=>{const next={...preferences,[key]:e.target.checked};setPreferences(next);if (demo) updateNotificationPreferences(next);setSaved(false);}}/></label>)}
+      </section>
+      <section className="panel settings-panel" style={{marginTop:20}}><h2>Account management</h2>{[['Deactivate','Temporarily disable your account and pause campaign activity.'],['Delete','Request permanent deletion of your account, subject to retention requirements.']].map(([action,description])=><div className="preference-row" key={action}><span><strong>{action} account</strong><small className="field-help">{description}</small></span><button type="button" className="button button-secondary" style={action==='Delete'?{color:'#b42318',borderColor:'#b42318'}:{}} onClick={()=>{setManagementResult("");setManagement(action);}}>{action} account</button></div>)}{management&&<div role="dialog" aria-label={`${management} account confirmation`} className="panel" style={{padding:16,marginTop:12}}><strong>{management} account?</strong><p>{management === "Delete" ? "Permanent deletion is irreversible, subject to retention requirements." : "Deactivation would pause campaign activity and disable account access."} {demo ? "This is a simulation only; no account data will change." : "Secure backend verification is required."}</p><div style={{display:"flex",gap:12,flexWrap:"wrap"}}><button className="button button-secondary" onClick={()=>setManagement(null)}>Cancel</button><button className="button button-primary" disabled={!demo} onClick={()=>{setManagementResult(`${management} confirmation simulated. No account changes were made.`);setManagement(null);}}>Confirm {management.toLowerCase()}</button></div></div>}{managementResult&&<p role="status">{managementResult}</p>}</section>
+
+    </div>
+  );
+}

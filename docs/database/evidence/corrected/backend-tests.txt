@@ -1,0 +1,38 @@
+✔ startup summary lists mounted routes including both tracking URL prefixes (22.2818ms)
+✔ application imports and composes every module without startup import errors (400.8125ms)
+✔ database unique violations map to HTTP 409 (2.4254ms)
+✔ missing database rows map to HTTP 404 (0.308ms)
+✔ database connectivity failures map to HTTP 503 (0.2895ms)
+✔ shared helper re-exports HttpError for all feature modules (0.4075ms)
+✔ worker handles missing connection without sending (21.7329ms)
+✔ worker handles gmail unavailable without sending (10.3234ms)
+✔ worker handles unsubscribed without sending (10.7249ms)
+✔ worker handles suppressed without sending (2.4588ms)
+✔ worker handles bounce without sending (6.5427ms)
+✔ worker refreshes credentials and sends an approved stage within the original thread (10.0943ms)
+✔ worker recovers the Gmail receipt after a database write failure without resending (18.3096ms)
+✔ approval reuses the first check and only the final deadline reads the thread again (12.8218ms)
+✔ original submission waits, requires review, sends once and finishes after the final check (11.1332ms)
+✔ a reply stops stage 1 (0.8369ms)
+✔ a reply stops stage 2 (0.4095ms)
+✔ a reply stops stage 3 (0.2351ms)
+✔ paused sequences do no work (0.2467ms)
+✔ cancelled sequences do no work (0.1585ms)
+✔ replied sequences do no work (0.1386ms)
+✔ completed_no_reply sequences do no work (0.0975ms)
+✔ a failed Gmail check leaves the persisted stage retryable (2.2849ms)
+✔ permanent ineligibility cancels a scheduled send (0.5172ms)
+✔ unapproved draft expires at the final deadline after exactly two checks (1.3881ms)
+✔ approved ICP discovers a company and retrieves its highest-confidence matching personal contact (63.1799ms)
+✔ OpenAPI spec exposes core MVP API groups and bearer auth (1.249ms)
+✔ Outreach owns Gmail submission, manual tracking, and previously mailed links (667.5039ms)
+✔ founder can load workspace separately and resolve outreach against the prospect list (496.336ms)
+✔ tenant-scoped repository helper cannot return another startup record (445.7114ms)
+ℹ tests 30
+ℹ suites 0
+ℹ pass 30
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1824.2143

@@ -1,0 +1,2 @@
+import {PageHeading,Panel,StatusPill} from './AdminPresentation.jsx';
+export function DocumentAcceptancePage(){return <><PageHeading eyebrow="OPERATIONS & GOVERNANCE" title="Document acceptance" description="Review platform legal document availability."/><Panel title="Legal documents" action={<StatusPill>Unavailable</StatusPill>}><p className="admin-footnote">Document management and historical acceptance reports are deferred.</p></Panel></>;}

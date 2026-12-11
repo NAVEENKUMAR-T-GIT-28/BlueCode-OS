@@ -1,0 +1,29 @@
+Limit  (cost=85.48..85.51 rows=10 width=32) (actual time=1.324..1.327 rows=25.00 loops=1)
+  Buffers: shared hit=43
+  ->  Sort  (cost=85.48..85.51 rows=10 width=32) (actual time=1.323..1.325 rows=25.00 loops=1)
+        Sort Key: p.icp_fit_score DESC, p.id
+        Sort Method: top-N heapsort  Memory: 28kB
+        Buffers: shared hit=43
+        ->  Nested Loop Left Join  (cost=0.14..85.31 rows=10 width=32) (actual time=0.115..1.252 rows=392.00 loops=1)
+              Join Filter: (d.prospect_id = p.id)
+              Buffers: shared hit=43
+              ->  Seq Scan on prospects p  (cost=0.00..77.00 rows=10 width=48) (actual time=0.046..1.119 rows=392.00 loops=1)
+                    Filter: ((source !~~* 'Illustrative mock record%'::text) AND (startup_id = '00000000-0000-4000-8000-000000000001'::uuid) AND (COALESCE(priority, 'Unscored'::text) = 'High'::text))
+                    Rows Removed by Filter: 1608
+                    Buffers: shared hit=42
+              ->  Materialize  (cost=0.14..8.17 rows=1 width=32) (actual time=0.000..0.000 rows=0.00 loops=392)
+                    Storage: Memory  Maximum Storage: 17kB
+                    Buffers: shared hit=1
+                    ->  Index Scan using decision_makers_tenant_idx on decision_makers d  (cost=0.14..8.16 rows=1 width=32) (actual time=0.012..0.012 rows=0.00 loops=1)
+                          Index Cond: (startup_id = '00000000-0000-4000-8000-000000000001'::uuid)
+                          Filter: is_primary
+                          Index Searches: 1
+                          Buffers: shared hit=1
+Planning:
+  Buffers: shared hit=281
+Planning Time: 8.004 ms
+Execution Time: 1.358 ms
+Result  (cost=0.00..0.26 rows=1 width=32) (actual time=6.185..6.215 rows=1.00 loops=1)
+  Buffers: shared hit=272
+Planning Time: 0.017 ms
+Execution Time: 6.221 ms
