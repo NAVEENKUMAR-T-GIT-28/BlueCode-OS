@@ -1,0 +1,8 @@
+{
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "seed:test-user": "node seed.js user",
+    "seed:test-mail-prospect": "node seed.js prospect"
+  }
+}

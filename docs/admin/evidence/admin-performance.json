@@ -1,0 +1,22 @@
+[
+  {
+    "endpoint": "dashboard",
+    "PostgREST_requests_including_auth": 3,
+    "json_payload_bytes": 769
+  },
+  {
+    "endpoint": "users?pageSize=3",
+    "PostgREST_requests_including_auth": 3,
+    "json_payload_bytes": 694
+  },
+  {
+    "endpoint": "ai-usage?dateFrom=2020-01-01&dateTo=2020-01-01&startupId=95e1667a-141a-4441-9ccd-4c52fd10de89&pageSize=3",
+    "PostgREST_requests_including_auth": 3,
+    "json_payload_bytes": 552
+  },
+  {
+    "endpoint": "providers",
+    "PostgREST_requests_including_auth": 3,
+    "json_payload_bytes": 293
+  }
+]

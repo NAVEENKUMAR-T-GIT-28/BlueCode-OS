@@ -1,0 +1,38 @@
+✔ startup summary lists mounted routes including both tracking URL prefixes (19.1834ms)
+✔ application imports and composes every module without startup import errors (391.0823ms)
+✔ database unique violations map to HTTP 409 (1.1379ms)
+✔ missing database rows map to HTTP 404 (0.4414ms)
+✔ database connectivity failures map to HTTP 503 (0.4469ms)
+✔ shared helper re-exports HttpError for all feature modules (0.4068ms)
+✔ worker handles missing connection without sending (17.9629ms)
+✔ worker handles gmail unavailable without sending (6.5211ms)
+✔ worker handles unsubscribed without sending (7.665ms)
+✔ worker handles suppressed without sending (3.4052ms)
+✔ worker handles bounce without sending (6.437ms)
+✔ worker refreshes credentials and sends an approved stage within the original thread (9.3399ms)
+✔ worker recovers the Gmail receipt after a database write failure without resending (12.3491ms)
+✔ approval reuses the first check and only the final deadline reads the thread again (16.5675ms)
+✔ original submission waits, requires review, sends once and finishes after the final check (6.4332ms)
+✔ a reply stops stage 1 (0.2478ms)
+✔ a reply stops stage 2 (0.3996ms)
+✔ a reply stops stage 3 (0.2226ms)
+✔ paused sequences do no work (0.2864ms)
+✔ cancelled sequences do no work (0.459ms)
+✔ replied sequences do no work (0.1733ms)
+✔ completed_no_reply sequences do no work (0.1862ms)
+✔ a failed Gmail check leaves the persisted stage retryable (1.7133ms)
+✔ permanent ineligibility cancels a scheduled send (0.5505ms)
+✔ unapproved draft expires at the final deadline after exactly two checks (0.5038ms)
+✔ approved ICP discovers a company and retrieves its highest-confidence matching personal contact (48.5609ms)
+✔ OpenAPI spec exposes core MVP API groups and bearer auth (1.4731ms)
+✔ Outreach owns Gmail submission, manual tracking, and previously mailed links (601.2721ms)
+✔ founder can load workspace separately and resolve outreach against the prospect list (409.1988ms)
+✔ tenant-scoped repository helper cannot return another startup record (350.4653ms)
+ℹ tests 30
+ℹ suites 0
+ℹ pass 30
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1373.2295

@@ -1,0 +1,12 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import {reportLines,writeReport} from '../src/lib/reportExport.js';
+import {SUBSCRIPTION_PLANS as plans} from '../src/data/plans.js';
+const read=p=>fs.readFileSync(new URL('../'+p,import.meta.url),'utf8');
+const legal=read('src/components/PublicInformation.jsx');
+assert(!legal.includes('Download original document'));assert(legal.includes('onCopy=')&&legal.includes('onContextMenu='));assert(read('src/pages/Login.jsx').includes('<LegalContent doc={activeDocument}'));assert(!read('src/legalDocuments.js').includes('.docx'));assert.equal(fs.readdirSync(new URL('../src/legal/',import.meta.url)).filter(x=>x.endsWith('.docx')).length,0);
+assert(read('src/legal/terms.html').includes('This document defines the terms and conditions governing access to and use of the BlueCode-OS platform'));
+const report=read('src/pages/Reports.jsx');assert(report.includes('setReportType("pilot")')&&report.includes('setReportType("monthly")'));assert(report.includes('Growth Trial')&&report.includes('SUBSCRIPTION_PLANS.Trial'));assert(report.includes('html2canvas')&&!report.includes('window.alert'));assert(report.includes('finally')&&report.includes('exportLock.current = false'));assert.equal(plans.Trial.prospects,plans.Growth.prospects);
+const lines=reportLines({querySelectorAll:()=>[{innerText:'BlueCode-OS\nGrowth Trial'},{innerText:'Usage\n400 prospects'}]});assert.equal(lines.length,4);assert(lines[2].heading);
+let pages=1;const printed=[];const pdf={addPage(){pages++},setFont(){},setFontSize(){},setTextColor(){},splitTextToSize(s){return [s]},text(s,x,y){assert(y<=289);printed.push(s)},getNumberOfPages(){return pages},setPage(){}};writeReport(pdf,[...lines,...Array.from({length:100},(_,i)=>({text:'Row '+i}))]);assert(pages>1);assert(printed.includes('400 prospects'));assert(printed.includes('Row 99'));
+const setup=read('src/pages/StartupSetup.jsx');for(const v of ['Company Profile','Portfolio','Case Study','Other Supporting Document','Any Applicable Link','portfolioLinkName'])assert(setup.includes(v));assert(read('src/pages/Outreach.jsx').includes('portfolioLinkName'));assert(read('src/pages/Outreach.jsx').includes('<CampaignApproval key={version}'));assert.deepEqual([plans.Starter.requiredApprovals,plans.Growth.requiredApprovals,plans.Pro.requiredApprovals],[10,20,40]);console.log('Correction source checks and report pagination unit checks passed');

@@ -1,0 +1,1957 @@
+[
+  {
+    "path": ".gitignore",
+    "official": "31f83d0fbd702eca90e35a9a78249b645d9049d541403463817fd18a0ae257d6",
+    "recovered": "31f83d0fbd702eca90e35a9a78249b645d9049d541403463817fd18a0ae257d6",
+    "status": "identical"
+  },
+  {
+    "path": "BlueCode_Codex_Implementation_Plan.md",
+    "official": "c5855b0a4cb29207ae4953745ac30a455dd5b0b91c6c10da4e8695e3a6d4dca0",
+    "recovered": null,
+    "status": "official only"
+  },
+  {
+    "path": "FULLSTACK_SETUP.md",
+    "official": "b006bc09bcfdc85d05645f26f2ceaa0cb318ab1ded601a5a9e5912bbe9cf010f",
+    "recovered": "b006bc09bcfdc85d05645f26f2ceaa0cb318ab1ded601a5a9e5912bbe9cf010f",
+    "status": "identical"
+  },
+  {
+    "path": "README.md",
+    "official": "3437aa5fe0f156be66d00f31abf15fca62354570436f253848d01dda82d526c2",
+    "recovered": "3437aa5fe0f156be66d00f31abf15fca62354570436f253848d01dda82d526c2",
+    "status": "identical"
+  },
+  {
+    "path": "admin/.env.example",
+    "official": "2b3eb6fc7480e3eacfdf93ea1fcef80e179fb75084c998ca1ea7ea8cc04f8deb",
+    "recovered": "2b3eb6fc7480e3eacfdf93ea1fcef80e179fb75084c998ca1ea7ea8cc04f8deb",
+    "status": "identical"
+  },
+  {
+    "path": "admin/.gitignore",
+    "official": "a0ff4683ef10bd476a4afa855e8778309bb14634fde5832b5016dedd55233ffe",
+    "recovered": "a0ff4683ef10bd476a4afa855e8778309bb14634fde5832b5016dedd55233ffe",
+    "status": "identical"
+  },
+  {
+    "path": "admin/FRONTEND_IMPLEMENTATION_HANDOFF.md",
+    "official": "e56d020646de7745c464ece931bf6df63e6dcbae99ca75e20b1e7f87bd40aa95",
+    "recovered": "e56d020646de7745c464ece931bf6df63e6dcbae99ca75e20b1e7f87bd40aa95",
+    "status": "identical"
+  },
+  {
+    "path": "admin/README.md",
+    "official": "503e2aa87cc7dc4bbc4cb441302610a01c441e9570340653fbbe5e26fe9b4e64",
+    "recovered": "503e2aa87cc7dc4bbc4cb441302610a01c441e9570340653fbbe5e26fe9b4e64",
+    "status": "identical"
+  },
+  {
+    "path": "admin/index.html",
+    "official": "5f96ed316512c22726d8514f6fdfaf88f3d65f8b53fa5ebc66a21a794aeb565c",
+    "recovered": "5f96ed316512c22726d8514f6fdfaf88f3d65f8b53fa5ebc66a21a794aeb565c",
+    "status": "identical"
+  },
+  {
+    "path": "admin/package-lock.json",
+    "official": "981b7f3f425bafb27ac25ddf34069a0cb0a43795413eb774bb1ae3acff06b6e4",
+    "recovered": "981b7f3f425bafb27ac25ddf34069a0cb0a43795413eb774bb1ae3acff06b6e4",
+    "status": "identical"
+  },
+  {
+    "path": "admin/package.json",
+    "official": "8b3dc0dfc9f30f3665122eb3f887deae66f0eca14bf5cb6d4aaf445eb3534ee1",
+    "recovered": "8b3dc0dfc9f30f3665122eb3f887deae66f0eca14bf5cb6d4aaf445eb3534ee1",
+    "status": "identical"
+  },
+  {
+    "path": "admin/public/bluecode-logo.png",
+    "official": "cd74eead6969383608e9288e43607448a1e47c9842c3fb617bf80ffed5b25aaf",
+    "recovered": "cd74eead6969383608e9288e43607448a1e47c9842c3fb617bf80ffed5b25aaf",
+    "status": "identical"
+  },
+  {
+    "path": "admin/public/favicon.png",
+    "official": "b22f992d128ace0f3981f32d90283953c089b80c5366d06af70c0104d85ee7dc",
+    "recovered": "b22f992d128ace0f3981f32d90283953c089b80c5366d06af70c0104d85ee7dc",
+    "status": "identical"
+  },
+  {
+    "path": "admin/src/admin/AdminApp.jsx",
+    "official": "b69121cafa9cbda587ea8c29288f53ea36c2d0bab4f0b15506db69f621b6bc21",
+    "recovered": "b69121cafa9cbda587ea8c29288f53ea36c2d0bab4f0b15506db69f621b6bc21",
+    "status": "identical"
+  },
+  {
+    "path": "admin/src/admin/AdminLoginPage.jsx",
+    "official": "3185710ad67344c38b6120f7bddf06626049b015da4aff62ae6efd507200498a",
+    "recovered": "3185710ad67344c38b6120f7bddf06626049b015da4aff62ae6efd507200498a",
+    "status": "identical"
+  },
+  {
+    "path": "admin/src/admin/DocumentAcceptancePage.jsx",
+    "official": "df4299a9db4904fa8054d93f9b1e1c0b70bf52cb9e1008b41d416aa07ba9fb84",
+    "recovered": "df4299a9db4904fa8054d93f9b1e1c0b70bf52cb9e1008b41d416aa07ba9fb84",
+    "status": "identical"
+  },
+  {
+    "path": "admin/src/admin/EmailCampaignsPage.jsx",
+    "official": "0d9526f3cafb74af083db6f57299b4fe411f844a018bdaaf56577c54426522e1",
+    "recovered": "0d9526f3cafb74af083db6f57299b4fe411f844a018bdaaf56577c54426522e1",
+    "status": "identical"
+  },
+  {
+    "path": "admin/src/admin/StandaloneAdminApp.jsx",
+    "official": "d919d35159935a0089884b33f494b877a52e452c5207ce10ad27604373b79d35",
+    "recovered": "d919d35159935a0089884b33f494b877a52e452c5207ce10ad27604373b79d35",
+    "status": "identical"
+  },
+  {
+    "path": "admin/src/admin/StartupReportView.jsx",
+    "official": "09b00fa5d03222f3a59be33b29c27361409996685597987b899f86293304452e",
+    "recovered": "09b00fa5d03222f3a59be33b29c27361409996685597987b899f86293304452e",
+    "status": "identical"
+  },
+  {
+    "path": "admin/src/admin/UserManagement.jsx",
+    "official": "7beb7d89577617c8dba0a83c6a7dfe0cf11698274116b12947b5538d15f00805",
+    "recovered": "7beb7d89577617c8dba0a83c6a7dfe0cf11698274116b12947b5538d15f00805",
+    "status": "identical"
+  },
+  {
+    "path": "admin/src/admin/api-mappers.js",
+    "official": "ebe43453307a7e6deb7030cdd1a96cfdeaa6bfa71da937c6e37dddb81ae5b312",
+    "recovered": "ebe43453307a7e6deb7030cdd1a96cfdeaa6bfa71da937c6e37dddb81ae5b312",
+    "status": "identical"
+  },
+  {
+    "path": "admin/src/admin/api-mappers.test.js",
+    "official": "12b632a569eafafd76e05695db79ee06fe80400ce818197a96bb0f5b5ad3fbe1",
+    "recovered": "12b632a569eafafd76e05695db79ee06fe80400ce818197a96bb0f5b5ad3fbe1",
+    "status": "identical"
+  },
+  {
+    "path": "admin/src/admin/api-service.js",
+    "official": "6d9a0ed3f39edff69447ce4a4a7d4dc659e9d49c8318867816f1c167b33c6418",
+    "recovered": "6d9a0ed3f39edff69447ce4a4a7d4dc659e9d49c8318867816f1c167b33c6418",
+    "status": "identical"
+  },
+  {
+    "path": "admin/src/admin/engagement.js",
+    "official": "53c9446fda57367c779f48e7f456e0b154a7c2973c5f6c444e463a61ec3ad770",
+    "recovered": "53c9446fda57367c779f48e7f456e0b154a7c2973c5f6c444e463a61ec3ad770",
+    "status": "identical"
+  },
+  {
+    "path": "admin/src/admin/engagement.test.js",
+    "official": "30fbf874db1d17d78f824ae71793b1be63548fb8a8e1c93914269ffe07d72606",
+    "recovered": "30fbf874db1d17d78f824ae71793b1be63548fb8a8e1c93914269ffe07d72606",
+    "status": "identical"
+  },
+  {
+    "path": "admin/src/admin/mock-data.js",
+    "official": "be696dbef66df2740363df1044536d54c6d116b624f5e5e2ead81b3c6bdb2e42",
+    "recovered": "be696dbef66df2740363df1044536d54c6d116b624f5e5e2ead81b3c6bdb2e42",
+    "status": "identical"
+  },
+  {
+    "path": "admin/src/admin/search.js",
+    "official": "cbff98f48cad8d24ef394587869124ce75c55d8d614ef3563a9cbd79f6592f94",
+    "recovered": "cbff98f48cad8d24ef394587869124ce75c55d8d614ef3563a9cbd79f6592f94",
+    "status": "identical"
+  },
+  {
+    "path": "admin/src/admin/search.test.js",
+    "official": "2995df332b32c46bdc8ece2a2fc3d5efe8d2ef53b0c19033c13473b7fa846088",
+    "recovered": "2995df332b32c46bdc8ece2a2fc3d5efe8d2ef53b0c19033c13473b7fa846088",
+    "status": "identical"
+  },
+  {
+    "path": "admin/src/components/ui/button.jsx",
+    "official": "9452f83351090cc15b6aabf0536b282ddea3e42d29cf243bcd9b50a28366e823",
+    "recovered": "9452f83351090cc15b6aabf0536b282ddea3e42d29cf243bcd9b50a28366e823",
+    "status": "identical"
+  },
+  {
+    "path": "admin/src/lib/utils.js",
+    "official": "eda3beb73fdfba01f4aacb1b6c1913b02238bc20254793bc9c6ef3c0dc5e72ea",
+    "recovered": "eda3beb73fdfba01f4aacb1b6c1913b02238bc20254793bc9c6ef3c0dc5e72ea",
+    "status": "identical"
+  },
+  {
+    "path": "admin/src/main.jsx",
+    "official": "a5f8af2589b7cc3deacc96befdca3ef4ed727baed9f09e4ed7d7f98655de8fa7",
+    "recovered": "a5f8af2589b7cc3deacc96befdca3ef4ed727baed9f09e4ed7d7f98655de8fa7",
+    "status": "identical"
+  },
+  {
+    "path": "admin/src/styles.css",
+    "official": "ff91d56e454ae6dbf4fbec7095e1d5d10068ef91170557f794fdbe5e4b2c2826",
+    "recovered": "ff91d56e454ae6dbf4fbec7095e1d5d10068ef91170557f794fdbe5e4b2c2826",
+    "status": "identical"
+  },
+  {
+    "path": "admin/vercel.json",
+    "official": "6fc534e9d52104b11b4da1c5700627c82b9bd11812dfc57404cbd5c642c2e26b",
+    "recovered": "6fc534e9d52104b11b4da1c5700627c82b9bd11812dfc57404cbd5c642c2e26b",
+    "status": "identical"
+  },
+  {
+    "path": "admin/vite.config.js",
+    "official": "111b2707c35666ede0ce9bd794886243f20a0da82617ac06f414544fa516690e",
+    "recovered": "111b2707c35666ede0ce9bd794886243f20a0da82617ac06f414544fa516690e",
+    "status": "identical"
+  },
+  {
+    "path": "backend/.env.example",
+    "official": "05bea038260d90b99165ace5a1a80ffbe72f96e784e68e1dae0258b6a1bc395e",
+    "recovered": "05bea038260d90b99165ace5a1a80ffbe72f96e784e68e1dae0258b6a1bc395e",
+    "status": "identical"
+  },
+  {
+    "path": "backend/.gitignore",
+    "official": "674fe53551ac485b14ab1a9385293c2fb893af21a5f42f01329ff76aa9c2911a",
+    "recovered": "674fe53551ac485b14ab1a9385293c2fb893af21a5f42f01329ff76aa9c2911a",
+    "status": "identical"
+  },
+  {
+    "path": "backend/README.md",
+    "official": "a0f5f6c50dd2419ec1b97663bb5a612a942128bbe7b4f483aa9b8c72cb2cb69a",
+    "recovered": "a0f5f6c50dd2419ec1b97663bb5a612a942128bbe7b4f483aa9b8c72cb2cb69a",
+    "status": "identical"
+  },
+  {
+    "path": "backend/docs/ADMIN_SEED.sql",
+    "official": "275ee5900d9d60817f665983d07bf24b66cfc4d52036b36156dfc0c4b47ef590",
+    "recovered": "275ee5900d9d60817f665983d07bf24b66cfc4d52036b36156dfc0c4b47ef590",
+    "status": "identical"
+  },
+  {
+    "path": "backend/docs/API.md",
+    "official": "f9594ca06505a67814f49370f45dd029afa7042558bfc1288c36bc8d41464753",
+    "recovered": "f9594ca06505a67814f49370f45dd029afa7042558bfc1288c36bc8d41464753",
+    "status": "identical"
+  },
+  {
+    "path": "backend/docs/SMOKE_TEST.md",
+    "official": "7ca10a7c1de59800378759f685e7f0ae7f059fbc3e18e164dc0cb8d6ce0d1bfa",
+    "recovered": "7ca10a7c1de59800378759f685e7f0ae7f059fbc3e18e164dc0cb8d6ce0d1bfa",
+    "status": "identical"
+  },
+  {
+    "path": "backend/package-lock.json",
+    "official": "a1288ad4ce68a9a69d5d94cfd80c0bf99b9ecc06577defd36dba5363e04730e0",
+    "recovered": "a1288ad4ce68a9a69d5d94cfd80c0bf99b9ecc06577defd36dba5363e04730e0",
+    "status": "identical"
+  },
+  {
+    "path": "backend/package.json",
+    "official": "40268b372eb608879d2254783b88bce517b962a3c714afe4167671f8f36928ae",
+    "recovered": "40268b372eb608879d2254783b88bce517b962a3c714afe4167671f8f36928ae",
+    "status": "identical"
+  },
+  {
+    "path": "backend/pnpm-lock.yaml",
+    "official": "73167643d9f93c89aa9d3ed1b30b04891f0d64393a9db60853447bade637e3ae",
+    "recovered": "73167643d9f93c89aa9d3ed1b30b04891f0d64393a9db60853447bade637e3ae",
+    "status": "identical"
+  },
+  {
+    "path": "backend/scripts/check.js",
+    "official": "b206f1ab0de5e9a5a0e50f90006f7109a0ad3ef4b9169fcba9a9cb43277dd394",
+    "recovered": "b206f1ab0de5e9a5a0e50f90006f7109a0ad3ef4b9169fcba9a9cb43277dd394",
+    "status": "identical"
+  },
+  {
+    "path": "backend/scripts/dev-gmail-test/fixture.js",
+    "official": "3ed9a9f9836dacbb8d1313869cae03db9146ef88320aab799feba4a52982adc4",
+    "recovered": "3ed9a9f9836dacbb8d1313869cae03db9146ef88320aab799feba4a52982adc4",
+    "status": "identical"
+  },
+  {
+    "path": "backend/scripts/seed-admin.js",
+    "official": "d6ec7487a97465ea3634ffd799b937be05d518d7c891f184f56de3d57b0afb5a",
+    "recovered": "d6ec7487a97465ea3634ffd799b937be05d518d7c891f184f56de3d57b0afb5a",
+    "status": "identical"
+  },
+  {
+    "path": "backend/scripts/seed-demo.js",
+    "official": "ef8232f39d5f9fdcd808f7fcd8e2722d53a72ee72269672ee92efd224820a0a1",
+    "recovered": "ef8232f39d5f9fdcd808f7fcd8e2722d53a72ee72269672ee92efd224820a0a1",
+    "status": "identical"
+  },
+  {
+    "path": "backend/scripts/test-db.js",
+    "official": "748a93e0de8f8b56bdc42f4dfafbb4b9ac84da59eb0bf38cf06e4c72f3c78e94",
+    "recovered": "748a93e0de8f8b56bdc42f4dfafbb4b9ac84da59eb0bf38cf06e4c72f3c78e94",
+    "status": "identical"
+  },
+  {
+    "path": "backend/scripts/validate-openapi.js",
+    "official": "dfd18c6b9cffef206fcada1a1ebe88c0f5a980b2bead325ffc63275c3bbc9401",
+    "recovered": "dfd18c6b9cffef206fcada1a1ebe88c0f5a980b2bead325ffc63275c3bbc9401",
+    "status": "identical"
+  },
+  {
+    "path": "backend/src/app.js",
+    "official": "58a8a330d8fb8e9a83e97cb62862b2b011e1f6096bffe3fe92ad1974935af4eb",
+    "recovered": "58a8a330d8fb8e9a83e97cb62862b2b011e1f6096bffe3fe92ad1974935af4eb",
+    "status": "identical"
+  },
+  {
+    "path": "backend/src/bootstrap/modules.js",
+    "official": "ed2f602be7f52a49c7a101c361f3f03a0366e123f869930ac747ab10700034cd",
+    "recovered": "5caa5f83775657b99241ad32143ffd3a272dbd567173f2c521d465f6da4d491c",
+    "status": "modified",
+    "baseline_match": true
+  },
+  {
+    "path": "backend/src/bootstrap/routeTracker.js",
+    "official": "277bddad31a33c1e922a1692f26cf0be017b16f60e16334301a3c84604771cae",
+    "recovered": "277bddad31a33c1e922a1692f26cf0be017b16f60e16334301a3c84604771cae",
+    "status": "identical"
+  },
+  {
+    "path": "backend/src/bootstrap/startupLogger.js",
+    "official": "b21e1add57e801a7145659f1ba542062af2b2612bed4fb1a94b151e62596fa1b",
+    "recovered": "b21e1add57e801a7145659f1ba542062af2b2612bed4fb1a94b151e62596fa1b",
+    "status": "identical"
+  },
+  {
+    "path": "backend/src/config/env.js",
+    "official": "7dae4366e3ce3fd20ecfee9853f4695a89967aea7b174766e815b2d99be465e5",
+    "recovered": "7dae4366e3ce3fd20ecfee9853f4695a89967aea7b174766e815b2d99be465e5",
+    "status": "identical"
+  },
+  {
+    "path": "backend/src/core/errors/HttpError.js",
+    "official": "ed2ed7868351febe7876a22d9d9e3ff4b6c03a83f8373185df418b7bca238b33",
+    "recovered": "ed2ed7868351febe7876a22d9d9e3ff4b6c03a83f8373185df418b7bca238b33",
+    "status": "identical"
+  },
+  {
+    "path": "backend/src/core/middleware/adminAuth.js",
+    "official": "7f6ef94d19390b3c75e66dfcbeb63075d36a16a5e6b386031de88285ed85ddef",
+    "recovered": "7f6ef94d19390b3c75e66dfcbeb63075d36a16a5e6b386031de88285ed85ddef",
+    "status": "identical"
+  },
+  {
+    "path": "backend/src/core/middleware/auth.js",
+    "official": "46737d6151d5d37d79e6efa4fdb68babd9ae94ace8e009498850da0835c8a95a",
+    "recovered": "46737d6151d5d37d79e6efa4fdb68babd9ae94ace8e009498850da0835c8a95a",
+    "status": "identical"
+  },
+  {
+    "path": "backend/src/core/middleware/errorHandler.js",
+    "official": "b2fad7df4e8513e6448755233ce2a92646fc854534e606f114a6c927201593bc",
+    "recovered": "b2fad7df4e8513e6448755233ce2a92646fc854534e606f114a6c927201593bc",
+    "status": "identical"
+  },
+  {
+    "path": "backend/src/core/middleware/notFound.js",
+    "official": "647d01b254e0a7bd8526a5553165a4143bf5a5c670badebbddccace92464a5ab",
+    "recovered": "647d01b254e0a7bd8526a5553165a4143bf5a5c670badebbddccace92464a5ab",
+    "status": "identical"
+  },
+  {
+    "path": "backend/src/core/middleware/requestContext.js",
+    "official": "90771ba9052cdee4f80b701bf592d0f4bccbf07495bb9acb00358feb512efe14",
+    "recovered": "90771ba9052cdee4f80b701bf592d0f4bccbf07495bb9acb00358feb512efe14",
+    "status": "identical"
+  },
+  {
+    "path": "backend/src/docs-openapi.js",
+    "official": "4e74397d08ed44da7b2c779df95ed028f7a9834bdc5e97dcacf5d7416a35c523",
+    "recovered": "4e74397d08ed44da7b2c779df95ed028f7a9834bdc5e97dcacf5d7416a35c523",
+    "status": "identical"
+  },
+  {
+    "path": "backend/src/infrastructure/database/supabase.js",
+    "official": "3e94218d534051b9246485e5479f63abab753b9c615bea43370157d0d61602c4",
+    "recovered": "3e94218d534051b9246485e5479f63abab753b9c615bea43370157d0d61602c4",
+    "status": "identical"
+  },
+  {
+    "path": "backend/src/infrastructure/providers/gmail/client.js",
+    "official": "b97f9d9394abe98e752b808def9d08209b603812a16322a8c3af89aeb866625d",
+    "recovered": "b97f9d9394abe98e752b808def9d08209b603812a16322a8c3af89aeb866625d",
+    "status": "identical"
+  },
+  {
+    "path": "backend/src/infrastructure/providers/hunter/client.js",
+    "official": "24e5826cb48c95dd49cad19dda80047de8d1feb9861a8eea7d58781e2f1de9b7",
+    "recovered": "24e5826cb48c95dd49cad19dda80047de8d1feb9861a8eea7d58781e2f1de9b7",
+    "status": "identical"
+  },
+  {
+    "path": "backend/src/modules/admin/routes/audit.js",
+    "official": "fbb5de2c5c11388b9d5252543ad1ed7f3e8a79a57bda5353f9e8425fa63e7202",
+    "recovered": "fbb5de2c5c11388b9d5252543ad1ed7f3e8a79a57bda5353f9e8425fa63e7202",
+    "status": "identical"
+  },
+  {
+    "path": "backend/src/modules/admin/routes/auth.js",
+    "official": "e44fa18397b81fea5a05f343da586ce1cb58def8a4263564e65df6e2372d744c",
+    "recovered": "e44fa18397b81fea5a05f343da586ce1cb58def8a4263564e65df6e2372d744c",
+    "status": "identical"
+  },
+  {
+    "path": "backend/src/modules/admin/routes/dashboard.js",
+    "official": "e147abf161f909006875d1616c92a70215cb7a3f6c563d30151c647984e5c879",
+    "recovered": "e147abf161f909006875d1616c92a70215cb7a3f6c563d30151c647984e5c879",
+    "status": "identical"
+  },
+  {
+    "path": "backend/src/modules/admin/routes/index.js",
+    "official": "890c0743a7040744063ccf40d41b2819ccdaa5d5523bc30fa3eb280fe7ef1077",
+    "recovered": "890c0743a7040744063ccf40d41b2819ccdaa5d5523bc30fa3eb280fe7ef1077",
+    "status": "identical"
+  },
+  {
+    "path": "backend/src/modules/admin/routes/monitoring.js",
+    "official": "3b1a0e4175827f62b2cb36b2225aee32b014cc6fe003c4156ad1499dcc5fb8d5",
+    "recovered": "3b1a0e4175827f62b2cb36b2225aee32b014cc6fe003c4156ad1499dcc5fb8d5",
+    "status": "identical"
+  },
+  {
+    "path": "backend/src/modules/admin/routes/startups.js",
+    "official": "f43f1a741450a09197ccb574b3287f7e0093b9eae22d5e3a0a4ae3b90b9aab1e",
+    "recovered": "f43f1a741450a09197ccb574b3287f7e0093b9eae22d5e3a0a4ae3b90b9aab1e",
+    "status": "identical"
+  },
+  {
+    "path": "backend/src/modules/admin/services/overview.js",
+    "official": "c0e04c754579e0f1af2c3d8c6a973b242f61c5ef32f1bd45e1a88156ba3e0d6f",
+    "recovered": "c0e04c754579e0f1af2c3d8c6a973b242f61c5ef32f1bd45e1a88156ba3e0d6f",
+    "status": "identical"
+  },
+  {
+    "path": "backend/src/modules/admin/services/seedSuperAdmin.js",
+    "official": "a79888386405dbbe6f911ad898306adf0f6f6c95a4749674860d3b8150c15901",
+    "recovered": "a79888386405dbbe6f911ad898306adf0f6f6c95a4749674860d3b8150c15901",
+    "status": "identical"
+  },
+  {
+    "path": "backend/src/modules/auth/README.md",
+    "official": "ae1c1b504b32b472fc0c45e7b461eebef5c5dff0e3107e166984fb5f22b03dbf",
+    "recovered": "ae1c1b504b32b472fc0c45e7b461eebef5c5dff0e3107e166984fb5f22b03dbf",
+    "status": "identical"
+  },
+  {
+    "path": "backend/src/modules/auth/controllers/.gitkeep",
+    "official": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "recovered": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "status": "identical"
+  },
+  {
+    "path": "backend/src/modules/auth/repositories/.gitkeep",
+    "official": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "recovered": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "status": "identical"
+  },
+  {
+    "path": "backend/src/modules/auth/routes/index.js",
+    "official": "1ae3acca2ba961586bce1dd0b1692094fbc9b2f0b06966185d36852726f7cbcb",
+    "recovered": "194a5c8413ce9bf4d80780330dd3a9a96094735a6c84a9f37d1548c14dc94c00",
+    "status": "modified",
+    "baseline_match": true
+  },
+  {
+    "path": "backend/src/modules/auth/services/.gitkeep",
+    "official": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "recovered": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "status": "identical"
+  },
+  {
+    "path": "backend/src/modules/auth/validators/.gitkeep",
+    "official": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "recovered": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "status": "identical"
+  },
+  {
+    "path": "backend/src/modules/dashboard/README.md",
+    "official": "ea09434995733f5150f95f9deceefb7bdedef8deb521afc97feee7300ee2c0de",
+    "recovered": "ea09434995733f5150f95f9deceefb7bdedef8deb521afc97feee7300ee2c0de",
+    "status": "identical"
+  },
+  {
+    "path": "backend/src/modules/dashboard/controllers/.gitkeep",
+    "official": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "recovered": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "status": "identical"
+  },
+  {
+    "path": "backend/src/modules/dashboard/repositories/.gitkeep",
+    "official": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "recovered": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "status": "identical"
+  },
+  {
+    "path": "backend/src/modules/dashboard/routes/index.js",
+    "official": "0c07842b30d549bfc799a2f115623f2aa3f94a28576d85aa3be532e974789579",
+    "recovered": "c16806f2e89c2c9aab436f1ced2c401900eba4b388bd6b1b708cc6c96cbece53",
+    "status": "modified",
+    "baseline_match": true
+  },
+  {
+    "path": "backend/src/modules/dashboard/services/.gitkeep",
+    "official": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "recovered": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "status": "identical"
+  },
+  {
+    "path": "backend/src/modules/dashboard/validators/.gitkeep",
+    "official": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "recovered": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "status": "identical"
+  },
+  {
+    "path": "backend/src/modules/followups/config.js",
+    "official": "30e676f6ea8aa54804abb57d9a756113ea94437b94773f51cfbdb23ddaeed19f",
+    "recovered": "30e676f6ea8aa54804abb57d9a756113ea94437b94773f51cfbdb23ddaeed19f",
+    "status": "identical"
+  },
+  {
+    "path": "backend/src/modules/followups/fields.js",
+    "official": "5bd88f5e37c108cc636777faf626c4f423bdfc03984d06010e134554a99d54eb",
+    "recovered": "5bd88f5e37c108cc636777faf626c4f423bdfc03984d06010e134554a99d54eb",
+    "status": "identical"
+  },
+  {
+    "path": "backend/src/modules/followups/routes.js",
+    "official": "06dedbad6c6245138dabf2e1d5de496230749f86c8783ccbf2e5b12c0f95a534",
+    "recovered": "06dedbad6c6245138dabf2e1d5de496230749f86c8783ccbf2e5b12c0f95a534",
+    "status": "identical"
+  },
+  {
+    "path": "backend/src/modules/followups/signals.js",
+    "official": "f3c6e49227439bec19e55fe05c8871e756aae9f7f8dc570e909f3e481809161e",
+    "recovered": "f3c6e49227439bec19e55fe05c8871e756aae9f7f8dc570e909f3e481809161e",
+    "status": "identical"
+  },
+  {
+    "path": "backend/src/modules/followups/worker.js",
+    "official": "6a7f6b6e36d02a6003516f3d95f778bd2267a3d903b366d8e33ed404b300cfea",
+    "recovered": "6a7f6b6e36d02a6003516f3d95f778bd2267a3d903b366d8e33ed404b300cfea",
+    "status": "identical"
+  },
+  {
+    "path": "backend/src/modules/followups/workflow.js",
+    "official": "b3e1d718e398dc7d3aff40fa0d3d19c35a6ff2db74ec403d4a0c462d771183ad",
+    "recovered": "b3e1d718e398dc7d3aff40fa0d3d19c35a6ff2db74ec403d4a0c462d771183ad",
+    "status": "identical"
+  },
+  {
+    "path": "backend/src/modules/founder/profile.js",
+    "official": null,
+    "recovered": "2691986cd1e72282e492be14c7afc4ea4dd3f610366d2e9b7b0ba3b1708cbe99",
+    "status": "added"
+  },
+  {
+    "path": "backend/src/modules/founder/reads.js",
+    "official": null,
+    "recovered": "e72824b2aba29de7030b738a3460bd7c924ce6f89c8465ab064c9ea6503dfda7",
+    "status": "added"
+  },
+  {
+    "path": "backend/src/modules/founder/routes.js",
+    "official": null,
+    "recovered": "92cdc6efce103f076309a94fa60e62334450c0295c19a5ca654d4be882b9928d",
+    "status": "added"
+  },
+  {
+    "path": "backend/src/modules/icp/README.md",
+    "official": "d35bee8a5a1cdf76e3fb0ed38619058e422df6e1796c71446b195a974d1d992e",
+    "recovered": "d35bee8a5a1cdf76e3fb0ed38619058e422df6e1796c71446b195a974d1d992e",
+    "status": "identical"
+  },
+  {
+    "path": "backend/src/modules/icp/controllers/.gitkeep",
+    "official": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "recovered": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "status": "identical"
+  },
+  {
+    "path": "backend/src/modules/icp/repositories/.gitkeep",
+    "official": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "recovered": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "status": "identical"
+  },
+  {
+    "path": "backend/src/modules/icp/routes/index.js",
+    "official": "59eaf409641389ad5a6324e6aacef6f5d9b6d073ee346797e5f9f64621ec9aa2",
+    "recovered": "e4292372aa10694aa74c6ae365e01cef8c13c28d8701e06f4828ba08d18eb641",
+    "status": "modified",
+    "baseline_match": true
+  },
+  {
+    "path": "backend/src/modules/icp/services/.gitkeep",
+    "official": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "recovered": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "status": "identical"
+  },
+  {
+    "path": "backend/src/modules/icp/validators/.gitkeep",
+    "official": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "recovered": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "status": "identical"
+  },
+  {
+    "path": "backend/src/modules/integrations/README.md",
+    "official": "241b3406e7517cccc3a1c093f3bb760df814b030db4b8ea2a3f6db992f6a6b96",
+    "recovered": "241b3406e7517cccc3a1c093f3bb760df814b030db4b8ea2a3f6db992f6a6b96",
+    "status": "identical"
+  },
+  {
+    "path": "backend/src/modules/integrations/controllers/.gitkeep",
+    "official": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "recovered": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "status": "identical"
+  },
+  {
+    "path": "backend/src/modules/integrations/repositories/.gitkeep",
+    "official": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "recovered": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "status": "identical"
+  },
+  {
+    "path": "backend/src/modules/integrations/routes/index.js",
+    "official": "58e25fda10780a766e53e6595a825ead8bbf32ed35765d357b517a153c637719",
+    "recovered": "58e25fda10780a766e53e6595a825ead8bbf32ed35765d357b517a153c637719",
+    "status": "identical"
+  },
+  {
+    "path": "backend/src/modules/integrations/routes/mailAuth.js",
+    "official": "9e63c7a26f6d65181343ca98db75a9f9c56aa26a476e0ac2f5f4104a127f8534",
+    "recovered": "9e63c7a26f6d65181343ca98db75a9f9c56aa26a476e0ac2f5f4104a127f8534",
+    "status": "identical"
+  },
+  {
+    "path": "backend/src/modules/integrations/services/.gitkeep",
+    "official": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "recovered": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "status": "identical"
+  },
+  {
+    "path": "backend/src/modules/integrations/validators/.gitkeep",
+    "official": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "recovered": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "status": "identical"
+  },
+  {
+    "path": "backend/src/modules/outreach/README.md",
+    "official": "c78e17ff7db6b5fc6f50096274c88bd40cac0466e24fef1f4e6cfd3256f993dd",
+    "recovered": "c78e17ff7db6b5fc6f50096274c88bd40cac0466e24fef1f4e6cfd3256f993dd",
+    "status": "identical"
+  },
+  {
+    "path": "backend/src/modules/outreach/controllers/.gitkeep",
+    "official": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "recovered": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "status": "identical"
+  },
+  {
+    "path": "backend/src/modules/outreach/repositories/.gitkeep",
+    "official": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "recovered": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "status": "identical"
+  },
+  {
+    "path": "backend/src/modules/outreach/routes/delivery.js",
+    "official": "21f8938e0577b949da75a845d72fc69f62a906434ae8fd68ee980dfd5072ee00",
+    "recovered": "21f8938e0577b949da75a845d72fc69f62a906434ae8fd68ee980dfd5072ee00",
+    "status": "identical"
+  },
+  {
+    "path": "backend/src/modules/outreach/routes/index.js",
+    "official": "619a795a5ba37bd85de43f49086784512bf44864de033292e4a0a792b4d15d46",
+    "recovered": "619a795a5ba37bd85de43f49086784512bf44864de033292e4a0a792b4d15d46",
+    "status": "identical"
+  },
+  {
+    "path": "backend/src/modules/outreach/routes/tracking.js",
+    "official": "65900f4d7c2e7fe2133e3b7ba7e0243001b7f57aa4cf96cb2934c784cca8a197",
+    "recovered": "65900f4d7c2e7fe2133e3b7ba7e0243001b7f57aa4cf96cb2934c784cca8a197",
+    "status": "identical"
+  },
+  {
+    "path": "backend/src/modules/outreach/services/.gitkeep",
+    "official": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "recovered": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "status": "identical"
+  },
+  {
+    "path": "backend/src/modules/outreach/services/delivery.js",
+    "official": "1f3874a3b6c46373c33935c6c5b90270c32ab8ae830a7ca5f8d5d93e22ebbdbb",
+    "recovered": "1f3874a3b6c46373c33935c6c5b90270c32ab8ae830a7ca5f8d5d93e22ebbdbb",
+    "status": "identical"
+  },
+  {
+    "path": "backend/src/modules/outreach/services/message.js",
+    "official": "00e1e5204970953d1823384247056dc4a4c6f73ea661d6c540ca1069a117a981",
+    "recovered": "00e1e5204970953d1823384247056dc4a4c6f73ea661d6c540ca1069a117a981",
+    "status": "identical"
+  },
+  {
+    "path": "backend/src/modules/outreach/validators/.gitkeep",
+    "official": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "recovered": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "status": "identical"
+  },
+  {
+    "path": "backend/src/modules/prospects/README.md",
+    "official": "269450c223074fa28ec3c423ddd169b9c268cdd9cc58d703e4c04492995e51ea",
+    "recovered": "269450c223074fa28ec3c423ddd169b9c268cdd9cc58d703e4c04492995e51ea",
+    "status": "identical"
+  },
+  {
+    "path": "backend/src/modules/prospects/controllers/.gitkeep",
+    "official": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "recovered": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "status": "identical"
+  },
+  {
+    "path": "backend/src/modules/prospects/repositories/.gitkeep",
+    "official": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "recovered": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "status": "identical"
+  },
+  {
+    "path": "backend/src/modules/prospects/routes/discoverFilters.js",
+    "official": "e7840c91463ee3f462f64a66d0f098584326dacf6b9294b750e1b138d3676d1b",
+    "recovered": "e7840c91463ee3f462f64a66d0f098584326dacf6b9294b750e1b138d3676d1b",
+    "status": "identical"
+  },
+  {
+    "path": "backend/src/modules/prospects/routes/discovery.js",
+    "official": "19536b698c76f2a41f8c75d66ddf3bda66d73c1175cfb9d6e29567c5e2b46f6b",
+    "recovered": "19536b698c76f2a41f8c75d66ddf3bda66d73c1175cfb9d6e29567c5e2b46f6b",
+    "status": "identical"
+  },
+  {
+    "path": "backend/src/modules/prospects/routes/index.js",
+    "official": "cf965d4b8e183852fe19cd31624dba6bff097d84d6d27282f075459f3191e458",
+    "recovered": "cf965d4b8e183852fe19cd31624dba6bff097d84d6d27282f075459f3191e458",
+    "status": "identical"
+  },
+  {
+    "path": "backend/src/modules/prospects/services/.gitkeep",
+    "official": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "recovered": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "status": "identical"
+  },
+  {
+    "path": "backend/src/modules/prospects/services/discovery.js",
+    "official": "91b3a43c45c5c7c3945c48833a5775bbeabb078c83a97fc8c9abdcf1fc6acc90",
+    "recovered": "91b3a43c45c5c7c3945c48833a5775bbeabb078c83a97fc8c9abdcf1fc6acc90",
+    "status": "identical"
+  },
+  {
+    "path": "backend/src/modules/prospects/services/scoring.js",
+    "official": "a84027ca1488e4dfba49c8ce6d4007a76660db7d487d441434f51ee2a8d71725",
+    "recovered": "a84027ca1488e4dfba49c8ce6d4007a76660db7d487d441434f51ee2a8d71725",
+    "status": "identical"
+  },
+  {
+    "path": "backend/src/modules/prospects/validators/.gitkeep",
+    "official": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "recovered": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "status": "identical"
+  },
+  {
+    "path": "backend/src/modules/startup/README.md",
+    "official": "a8cfc4bd0b56da9f881d08eaa5315bc1b35b19e3e401974debe8fecfcd8919a6",
+    "recovered": "a8cfc4bd0b56da9f881d08eaa5315bc1b35b19e3e401974debe8fecfcd8919a6",
+    "status": "identical"
+  },
+  {
+    "path": "backend/src/modules/startup/controllers/.gitkeep",
+    "official": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "recovered": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "status": "identical"
+  },
+  {
+    "path": "backend/src/modules/startup/repositories/.gitkeep",
+    "official": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "recovered": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "status": "identical"
+  },
+  {
+    "path": "backend/src/modules/startup/routes/index.js",
+    "official": "53a202ebb73f001af3af3959d37a8e267a2ee45bf8a80ff0702a7a482a93147e",
+    "recovered": "53a202ebb73f001af3af3959d37a8e267a2ee45bf8a80ff0702a7a482a93147e",
+    "status": "identical"
+  },
+  {
+    "path": "backend/src/modules/startup/services/.gitkeep",
+    "official": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "recovered": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "status": "identical"
+  },
+  {
+    "path": "backend/src/modules/startup/validators/.gitkeep",
+    "official": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "recovered": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "status": "identical"
+  },
+  {
+    "path": "backend/src/modules/workspace/README.md",
+    "official": "4a7c05c84c7299d7a065d838c20238ab3804e15b5fbe1f867d2ac77f78087eec",
+    "recovered": "4a7c05c84c7299d7a065d838c20238ab3804e15b5fbe1f867d2ac77f78087eec",
+    "status": "identical"
+  },
+  {
+    "path": "backend/src/modules/workspace/controllers/.gitkeep",
+    "official": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "recovered": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "status": "identical"
+  },
+  {
+    "path": "backend/src/modules/workspace/repositories/.gitkeep",
+    "official": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "recovered": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "status": "identical"
+  },
+  {
+    "path": "backend/src/modules/workspace/routes/index.js",
+    "official": "4ec9dae0404bcfc73e191fb830698776b211fe60f145e21bfeddd2a6e6669aa3",
+    "recovered": "4ec9dae0404bcfc73e191fb830698776b211fe60f145e21bfeddd2a6e6669aa3",
+    "status": "identical"
+  },
+  {
+    "path": "backend/src/modules/workspace/services/.gitkeep",
+    "official": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "recovered": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "status": "identical"
+  },
+  {
+    "path": "backend/src/modules/workspace/services/demoSeed.js",
+    "official": "36bee6fd47d191bab6d27c35a3e1958177c7ed92ff986cfac59a265363c6b626",
+    "recovered": "36bee6fd47d191bab6d27c35a3e1958177c7ed92ff986cfac59a265363c6b626",
+    "status": "identical"
+  },
+  {
+    "path": "backend/src/modules/workspace/shared/workspaceMap.js",
+    "official": "aea344f57513361c1ae0a867776aa149eb83485c1d4840d936a439de13990a6d",
+    "recovered": "aea344f57513361c1ae0a867776aa149eb83485c1d4840d936a439de13990a6d",
+    "status": "identical"
+  },
+  {
+    "path": "backend/src/modules/workspace/validators/.gitkeep",
+    "official": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "recovered": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "status": "identical"
+  },
+  {
+    "path": "backend/src/server.js",
+    "official": "3d4dc7fc25d57c2c3d7dcebbf2fe01b73a596ad116ba7809d638806b94521061",
+    "recovered": "3d4dc7fc25d57c2c3d7dcebbf2fe01b73a596ad116ba7809d638806b94521061",
+    "status": "identical"
+  },
+  {
+    "path": "backend/src/shared/helpers.js",
+    "official": "2122a63601cd02cb2958ae7d437dc3ace61d378b7b03fb56ecfa936ec0dd8495",
+    "recovered": "2122a63601cd02cb2958ae7d437dc3ace61d378b7b03fb56ecfa936ec0dd8495",
+    "status": "identical"
+  },
+  {
+    "path": "backend/supabase/history/0001-0013.zip",
+    "official": "29da22dddfca099e0c9ff169317ca82cb7d3e8fd96ee7bfb7c0932bce1ea435d",
+    "recovered": "29da22dddfca099e0c9ff169317ca82cb7d3e8fd96ee7bfb7c0932bce1ea435d",
+    "status": "identical"
+  },
+  {
+    "path": "backend/supabase/migrations/0014_workspace.sql",
+    "official": "82969b0983066e2843247543bcfee65fa2363a25571ada761930dd58658f1bd9",
+    "recovered": "82969b0983066e2843247543bcfee65fa2363a25571ada761930dd58658f1bd9",
+    "status": "identical"
+  },
+  {
+    "path": "backend/supabase/migrations/0015_admin_and_campaigns.sql",
+    "official": "ab3aef77e19df62fd7dac4ec566adc4e0f215ac813de61e2a093639a6b5934df",
+    "recovered": "ab3aef77e19df62fd7dac4ec566adc4e0f215ac813de61e2a093639a6b5934df",
+    "status": "identical"
+  },
+  {
+    "path": "backend/supabase/migrations/0016_gmail_and_access.sql",
+    "official": "ac9360d332ff363c15efd42a46d0d974f9f4ce35ecd8f91dae167496bf504ac7",
+    "recovered": "ac9360d332ff363c15efd42a46d0d974f9f4ce35ecd8f91dae167496bf504ac7",
+    "status": "identical"
+  },
+  {
+    "path": "backend/supabase/migrations/0017_followup_sequences.sql",
+    "official": "998f0701345ff9afcdbcf761628d73eaaa13fb4a38a1bab6842186730a08b8de",
+    "recovered": "998f0701345ff9afcdbcf761628d73eaaa13fb4a38a1bab6842186730a08b8de",
+    "status": "identical"
+  },
+  {
+    "path": "backend/supabase/migrations/0018_followup_deadlines.sql",
+    "official": "b4ea18589721084cd308b4d2b84d1fc3d46e7abed7d34e3912196e72ead129b3",
+    "recovered": "b4ea18589721084cd308b4d2b84d1fc3d46e7abed7d34e3912196e72ead129b3",
+    "status": "identical"
+  },
+  {
+    "path": "backend/supabase/migrations/0019_hunter_contact_refresh.sql",
+    "official": "5780001b5f101810ae2a1a71654090824a6639e7fd2aad0c981f041c450c420c",
+    "recovered": "5780001b5f101810ae2a1a71654090824a6639e7fd2aad0c981f041c450c420c",
+    "status": "identical"
+  },
+  {
+    "path": "backend/supabase/migrations/202612100001_founder_pages.sql",
+    "official": null,
+    "recovered": "c1576b0db49175f421eb1dcdb75e7f0d1c78319e990adca109e9697a97f47bb7",
+    "status": "added"
+  },
+  {
+    "path": "backend/temp/README.md",
+    "official": "b5370e3af868c48ec728fc8d863f8f0d82a1d7ea1cd272fcb716c419c14249cd",
+    "recovered": "b5370e3af868c48ec728fc8d863f8f0d82a1d7ea1cd272fcb716c419c14249cd",
+    "status": "identical"
+  },
+  {
+    "path": "backend/temp/package.json",
+    "official": "71412f5787a3ad3dbe8013d06662b258685d0f7855bd3d0ae7a4995c1f47fe6e",
+    "recovered": "71412f5787a3ad3dbe8013d06662b258685d0f7855bd3d0ae7a4995c1f47fe6e",
+    "status": "identical"
+  },
+  {
+    "path": "backend/temp/seed.js",
+    "official": "768901904498e000ec18cd09f28eca9c41e21e6f57ea5261d092ae6edcb77696",
+    "recovered": "768901904498e000ec18cd09f28eca9c41e21e6f57ea5261d092ae6edcb77696",
+    "status": "identical"
+  },
+  {
+    "path": "backend/tests/app-import.test.js",
+    "official": "91f9729cd319d8c6f51353e0e5c8121903f8ef017c2e3defaeaf81afba029555",
+    "recovered": "91f9729cd319d8c6f51353e0e5c8121903f8ef017c2e3defaeaf81afba029555",
+    "status": "identical"
+  },
+  {
+    "path": "backend/tests/error-mapping.test.js",
+    "official": "74f66d6beb9f0ca50c22bece4040ac56558438db6139a827ac9fb4c0cebf6088",
+    "recovered": "74f66d6beb9f0ca50c22bece4040ac56558438db6139a827ac9fb4c0cebf6088",
+    "status": "identical"
+  },
+  {
+    "path": "backend/tests/followup-worker.test.js",
+    "official": "20a0236a0fe5bef017d9a32fb382e213356340cc301d51e74eec8a6ee74f4985",
+    "recovered": "20a0236a0fe5bef017d9a32fb382e213356340cc301d51e74eec8a6ee74f4985",
+    "status": "identical"
+  },
+  {
+    "path": "backend/tests/followups.test.js",
+    "official": "97ef84368a07cba843b168e6cfb2976d3cb6262b883abb830779fc10317ac8d0",
+    "recovered": "97ef84368a07cba843b168e6cfb2976d3cb6262b883abb830779fc10317ac8d0",
+    "status": "identical"
+  },
+  {
+    "path": "backend/tests/founder-profile.sql",
+    "official": null,
+    "recovered": "5c7b8c7cd0f443f4e4c1b82abd9b61d121ba649b2b425e1d9e8c29c17b832c7c",
+    "status": "added"
+  },
+  {
+    "path": "backend/tests/founder-reads.sql",
+    "official": null,
+    "recovered": "1338ffb7b5f4dc16a18efee95bc197be65d98d8e1e9833f1fa58b69b1100d6c4",
+    "status": "added"
+  },
+  {
+    "path": "backend/tests/hunter-discovery.test.js",
+    "official": "f0e4c1c23cb384dbed04b04330f82d0d00a546cd60c910e685d4203197ac73fa",
+    "recovered": "f0e4c1c23cb384dbed04b04330f82d0d00a546cd60c910e685d4203197ac73fa",
+    "status": "identical"
+  },
+  {
+    "path": "backend/tests/openapi.test.js",
+    "official": "b3460ea414b51c8675ed2609a6b5016f562be688a9eef48f786dd9be823399ea",
+    "recovered": "b3460ea414b51c8675ed2609a6b5016f562be688a9eef48f786dd9be823399ea",
+    "status": "identical"
+  },
+  {
+    "path": "backend/tests/outreach-email.test.js",
+    "official": "e5a1405304f10b2196177f9a8399e5e3c00edd6b58f216c30d56b34e31502373",
+    "recovered": "e5a1405304f10b2196177f9a8399e5e3c00edd6b58f216c30d56b34e31502373",
+    "status": "identical"
+  },
+  {
+    "path": "backend/tests/prospect-read.test.js",
+    "official": "2d2b5be0afa1132919e435cc1a4c3cd156f4ab94831f8ee6cb707bcba4853cc5",
+    "recovered": "2d2b5be0afa1132919e435cc1a4c3cd156f4ab94831f8ee6cb707bcba4853cc5",
+    "status": "identical"
+  },
+  {
+    "path": "backend/tests/tenant-isolation.integration.test.js",
+    "official": "28fe8d1abf146b33fdba633aa2f1064071b30b32db3246e588e1e28b7817f6e6",
+    "recovered": "28fe8d1abf146b33fdba633aa2f1064071b30b32db3246e588e1e28b7817f6e6",
+    "status": "identical"
+  },
+  {
+    "path": "new-updated/.gitignore",
+    "official": "37f534c1ffafeb43ab6f7fb0a44b1ca1c04c1b833f62763d62ad2597436b668b",
+    "recovered": "37f534c1ffafeb43ab6f7fb0a44b1ca1c04c1b833f62763d62ad2597436b668b",
+    "status": "identical"
+  },
+  {
+    "path": "new-updated/.oxlintrc.json",
+    "official": "9a11085b48d1ea2c1cdd18c3438a669abcc635f5586019e5df87161369af70ef",
+    "recovered": "9a11085b48d1ea2c1cdd18c3438a669abcc635f5586019e5df87161369af70ef",
+    "status": "identical"
+  },
+  {
+    "path": "new-updated/CORRECTIONS-DEC05.md",
+    "official": "75fb6629cc436373c5d3073c33417bb80ad15b06b1bdae8524e96416faa30046",
+    "recovered": "75fb6629cc436373c5d3073c33417bb80ad15b06b1bdae8524e96416faa30046",
+    "status": "identical"
+  },
+  {
+    "path": "new-updated/MAIL_SETUP.md",
+    "official": "5c4ffd0131b7b7b07c86c8a0fe5da562b46b48c40bb986a0bc29e871c37aec02",
+    "recovered": "5c4ffd0131b7b7b07c86c8a0fe5da562b46b48c40bb986a0bc29e871c37aec02",
+    "status": "identical"
+  },
+  {
+    "path": "new-updated/README-DEMO.md",
+    "official": "b992ed3eed7bb97c34a6c15b5f71e0fd5f7fb178c96fe8bf0f46d57b8e2775c2",
+    "recovered": "b992ed3eed7bb97c34a6c15b5f71e0fd5f7fb178c96fe8bf0f46d57b8e2775c2",
+    "status": "identical"
+  },
+  {
+    "path": "new-updated/index.html",
+    "official": "028b79779044faf01107511a496e4679dd1e6a8675340150f247c602b8e92c65",
+    "recovered": "028b79779044faf01107511a496e4679dd1e6a8675340150f247c602b8e92c65",
+    "status": "identical"
+  },
+  {
+    "path": "new-updated/package.json",
+    "official": "e1c75dc480dd75be13c09e86b7c8335fc678110470346c8d1846cd8cf0dcaab5",
+    "recovered": "e1c75dc480dd75be13c09e86b7c8335fc678110470346c8d1846cd8cf0dcaab5",
+    "status": "identical"
+  },
+  {
+    "path": "new-updated/postcss.config.js",
+    "official": "a69feed7b9d6fccc244d5c085a4d948406eebc5e1b70d9e92d3142d7032afaad",
+    "recovered": "a69feed7b9d6fccc244d5c085a4d948406eebc5e1b70d9e92d3142d7032afaad",
+    "status": "identical"
+  },
+  {
+    "path": "new-updated/public/bluecode-logo.png",
+    "official": "cd74eead6969383608e9288e43607448a1e47c9842c3fb617bf80ffed5b25aaf",
+    "recovered": "cd74eead6969383608e9288e43607448a1e47c9842c3fb617bf80ffed5b25aaf",
+    "status": "identical"
+  },
+  {
+    "path": "new-updated/public/favicon.png",
+    "official": "b22f992d128ace0f3981f32d90283953c089b80c5366d06af70c0104d85ee7dc",
+    "recovered": "b22f992d128ace0f3981f32d90283953c089b80c5366d06af70c0104d85ee7dc",
+    "status": "identical"
+  },
+  {
+    "path": "new-updated/src/App.jsx",
+    "official": "c7683fea56f931f1d70f41563b25710aebf27bb289324a46b06eeb11443ebb29",
+    "recovered": "c104ec6e9ba3da752e4d793386e23a24701c17e3f2d90fd2f58af93dfefa08d0",
+    "status": "modified",
+    "baseline_match": true
+  },
+  {
+    "path": "new-updated/src/CookieNotice.jsx",
+    "official": "410dac308cf4dd178ac551694d62aeadc732472858939d5e302aa1fd8ae59072",
+    "recovered": "410dac308cf4dd178ac551694d62aeadc732472858939d5e302aa1fd8ae59072",
+    "status": "identical"
+  },
+  {
+    "path": "new-updated/src/admin/AdminApp.jsx",
+    "official": "357e3e40e67e1c847e0d4dfdd197b3ec5b2a507b9d4d7e37dca0a30a6b6b8bf4",
+    "recovered": "357e3e40e67e1c847e0d4dfdd197b3ec5b2a507b9d4d7e37dca0a30a6b6b8bf4",
+    "status": "identical"
+  },
+  {
+    "path": "new-updated/src/admin/AdminLoginPage.jsx",
+    "official": "5075b1adcd196c75450352cd119c89130b0c9f54b9888ece87d7af87ef443d66",
+    "recovered": "5075b1adcd196c75450352cd119c89130b0c9f54b9888ece87d7af87ef443d66",
+    "status": "identical"
+  },
+  {
+    "path": "new-updated/src/admin/LegalAcceptancePage.jsx",
+    "official": "e735cc62bb049d3afb1c7c9247cf458dcf5249f47e0ca979faa7a3614545e142",
+    "recovered": "e735cc62bb049d3afb1c7c9247cf458dcf5249f47e0ca979faa7a3614545e142",
+    "status": "identical"
+  },
+  {
+    "path": "new-updated/src/admin/StandaloneAdminApp.jsx",
+    "official": "5414f31f18f48f29950e97ba869d574a49590df69ed036f22545655938e6327a",
+    "recovered": "5414f31f18f48f29950e97ba869d574a49590df69ed036f22545655938e6327a",
+    "status": "identical"
+  },
+  {
+    "path": "new-updated/src/admin/api-service.js",
+    "official": "33ab87a63dfb18cee9ad80884a02ec5b831f20ecc831134acec0c9b054e08d60",
+    "recovered": "33ab87a63dfb18cee9ad80884a02ec5b831f20ecc831134acec0c9b054e08d60",
+    "status": "identical"
+  },
+  {
+    "path": "new-updated/src/admin/engagement.js",
+    "official": "7d52308548dabd9ffc50351c67e00cf16d8b93d343c5aa16c665211376a6bb91",
+    "recovered": "7d52308548dabd9ffc50351c67e00cf16d8b93d343c5aa16c665211376a6bb91",
+    "status": "identical"
+  },
+  {
+    "path": "new-updated/src/admin/engagement.test.js",
+    "official": "2fa8e030e2a84c7fcabc0e3fa90435506ef9e507a689acad6b35e33e456f75fe",
+    "recovered": "2fa8e030e2a84c7fcabc0e3fa90435506ef9e507a689acad6b35e33e456f75fe",
+    "status": "identical"
+  },
+  {
+    "path": "new-updated/src/admin/mock-data.js",
+    "official": "392159db552889609717bbb39357f13d60c7d6ddfce518715bd26661d4190791",
+    "recovered": "392159db552889609717bbb39357f13d60c7d6ddfce518715bd26661d4190791",
+    "status": "identical"
+  },
+  {
+    "path": "new-updated/src/admin/styles.css",
+    "official": "bafcdb2df1077464e27db38f430b2686c23b43cb6b58c3e4e6ff45a2a1bdb285",
+    "recovered": "bafcdb2df1077464e27db38f430b2686c23b43cb6b58c3e4e6ff45a2a1bdb285",
+    "status": "identical"
+  },
+  {
+    "path": "new-updated/src/api.js",
+    "official": "f669e7cf9eb8dc5efa32fba61e2c684efb25a5c18d8f27ce6807ee7c6b95602b",
+    "recovered": "f669e7cf9eb8dc5efa32fba61e2c684efb25a5c18d8f27ce6807ee7c6b95602b",
+    "status": "identical"
+  },
+  {
+    "path": "new-updated/src/assets/founder-logo.png",
+    "official": "cd74eead6969383608e9288e43607448a1e47c9842c3fb617bf80ffed5b25aaf",
+    "recovered": "cd74eead6969383608e9288e43607448a1e47c9842c3fb617bf80ffed5b25aaf",
+    "status": "identical"
+  },
+  {
+    "path": "new-updated/src/components/AppLayout.jsx",
+    "official": "3ced7a874aced32f23195cd2a044c517a8c7dff1cceed80c8e06491cb9796679",
+    "recovered": "3ced7a874aced32f23195cd2a044c517a8c7dff1cceed80c8e06491cb9796679",
+    "status": "identical"
+  },
+  {
+    "path": "new-updated/src/components/CampaignApproval.jsx",
+    "official": "68873b1b9fb7eb27bff829fa86e3169dbf99844ca27caf9d9ce0416a72b40b9f",
+    "recovered": "68873b1b9fb7eb27bff829fa86e3169dbf99844ca27caf9d9ce0416a72b40b9f",
+    "status": "identical"
+  },
+  {
+    "path": "new-updated/src/components/FounderList.jsx",
+    "official": null,
+    "recovered": "233f93f6f944483fbfad94e62572064bec4521764247b10efd2ab62ba627a18b",
+    "status": "added"
+  },
+  {
+    "path": "new-updated/src/components/HunterSearchDialog.css",
+    "official": "f62a6025ac68a265113f87fabe0fba778c2092ce22a50ca3882cb9241e791070",
+    "recovered": "f62a6025ac68a265113f87fabe0fba778c2092ce22a50ca3882cb9241e791070",
+    "status": "identical"
+  },
+  {
+    "path": "new-updated/src/components/HunterSearchDialog.jsx",
+    "official": "337deec0af53d69a6755d5cdcd0de25348853a52902c23eacbafe22cc74e3bcc",
+    "recovered": "337deec0af53d69a6755d5cdcd0de25348853a52902c23eacbafe22cc74e3bcc",
+    "status": "identical"
+  },
+  {
+    "path": "new-updated/src/components/MailActivity.css",
+    "official": "3f49a895659683ff3469fa5f282f0bbf11c97e6d616bbe98fff760fb267d2049",
+    "recovered": "3f49a895659683ff3469fa5f282f0bbf11c97e6d616bbe98fff760fb267d2049",
+    "status": "identical"
+  },
+  {
+    "path": "new-updated/src/components/MailActivity.jsx",
+    "official": "dc7ea5ee7ab817b954ecbed22f169f724dbc39b23f5a5c0b474d13db6d69a4c3",
+    "recovered": "dc7ea5ee7ab817b954ecbed22f169f724dbc39b23f5a5c0b474d13db6d69a4c3",
+    "status": "identical"
+  },
+  {
+    "path": "new-updated/src/components/MailboxSettings.jsx",
+    "official": "4060e7185386e958e5280fc3ee10a7c7f03a89af00ab0f5f4f3155dcb65b5d94",
+    "recovered": "4060e7185386e958e5280fc3ee10a7c7f03a89af00ab0f5f4f3155dcb65b5d94",
+    "status": "identical"
+  },
+  {
+    "path": "new-updated/src/components/ProfileFields.jsx",
+    "official": "40d4baa20a23b639bfbb78828be9442d801894ccb488406a418a26c6cede0be4",
+    "recovered": "40d4baa20a23b639bfbb78828be9442d801894ccb488406a418a26c6cede0be4",
+    "status": "identical"
+  },
+  {
+    "path": "new-updated/src/components/PublicInformation.jsx",
+    "official": "d1a4a71598d5a8faccac14065f01bcaf9b05aabd882bdd8eb4fe11ddaae8c511",
+    "recovered": "d1a4a71598d5a8faccac14065f01bcaf9b05aabd882bdd8eb4fe11ddaae8c511",
+    "status": "identical"
+  },
+  {
+    "path": "new-updated/src/components/UI.jsx",
+    "official": "6977132f00759a6a97f5c62f5e8a9750b18b7851919831a695471963315b72ed",
+    "recovered": "6977132f00759a6a97f5c62f5e8a9750b18b7851919831a695471963315b72ed",
+    "status": "identical"
+  },
+  {
+    "path": "new-updated/src/components/campaignApproval.css",
+    "official": "c285295189bb27d437e83b64969b87e5ab2b117d6154aec9c7347ee2e4f4f336",
+    "recovered": "c285295189bb27d437e83b64969b87e5ab2b117d6154aec9c7347ee2e4f4f336",
+    "status": "identical"
+  },
+  {
+    "path": "new-updated/src/components/publicInformation.css",
+    "official": "2b648590fa332e3fd480fe3b555115299b7f0b38502da11d6a3bfc5a0b0047a3",
+    "recovered": "2b648590fa332e3fd480fe3b555115299b7f0b38502da11d6a3bfc5a0b0047a3",
+    "status": "identical"
+  },
+  {
+    "path": "new-updated/src/components/ui/button.jsx",
+    "official": "2484feb2583ca639a024faf728cf656688c139ecc949b59317340919e128f172",
+    "recovered": "2484feb2583ca639a024faf728cf656688c139ecc949b59317340919e128f172",
+    "status": "identical"
+  },
+  {
+    "path": "new-updated/src/context/FounderContext.jsx",
+    "official": null,
+    "recovered": "4fa695326aea2e5b54945821540e66c3139e2827ff6507e525b6031d75c5a505",
+    "status": "added"
+  },
+  {
+    "path": "new-updated/src/context/PrototypeContext.jsx",
+    "official": "ebb60fe4fc6cf9a319a2857e72efc4f898b9ac9e6473dec356113ec9b39cb033",
+    "recovered": "3c2606633e5b0dea3e9784eefd26700310b8a4383a3216f3ed711f5fabfb3420",
+    "status": "modified",
+    "baseline_match": true
+  },
+  {
+    "path": "new-updated/src/data/mockData.js",
+    "official": "3a549e94c70d62faff3fc60b0a1294d42d1830c6b6ca65c433c35172c7fc5212",
+    "recovered": "3a549e94c70d62faff3fc60b0a1294d42d1830c6b6ca65c433c35172c7fc5212",
+    "status": "identical"
+  },
+  {
+    "path": "new-updated/src/data/plans.js",
+    "official": "a906272d38d98a7ae1b45267935de3978f9a13ea32944c97a1c1edf1640718b2",
+    "recovered": "a906272d38d98a7ae1b45267935de3978f9a13ea32944c97a1c1edf1640718b2",
+    "status": "identical"
+  },
+  {
+    "path": "new-updated/src/index.css",
+    "official": "25d777ff9c0d8b1f41e4c0f51dcbe30b9c62d078c68412e702ffb9270d27f92b",
+    "recovered": "25d777ff9c0d8b1f41e4c0f51dcbe30b9c62d078c68412e702ffb9270d27f92b",
+    "status": "identical"
+  },
+  {
+    "path": "new-updated/src/legal/billing.html",
+    "official": "ec4c8ac95e16b86c221c6c4374b5b63bee57314f7c8d218e2c21e239a3840319",
+    "recovered": "ec4c8ac95e16b86c221c6c4374b5b63bee57314f7c8d218e2c21e239a3840319",
+    "status": "identical"
+  },
+  {
+    "path": "new-updated/src/legal/email.html",
+    "official": "622fd650820560e2b2a896ae9753dd0b7811a6a2fba0dc5aa57575cb1da656ea",
+    "recovered": "622fd650820560e2b2a896ae9753dd0b7811a6a2fba0dc5aa57575cb1da656ea",
+    "status": "identical"
+  },
+  {
+    "path": "new-updated/src/legal/privacy.html",
+    "official": "50d3ce1800541b1c92b32ed4ffd5bf2312e5cbac2bdc6cff8c1a1a8caa5e99c1",
+    "recovered": "50d3ce1800541b1c92b32ed4ffd5bf2312e5cbac2bdc6cff8c1a1a8caa5e99c1",
+    "status": "identical"
+  },
+  {
+    "path": "new-updated/src/legal/terms.html",
+    "official": "f741aa39e8d1a68f51259c94ad3155e765629bc17a27004e35466aa02a266739",
+    "recovered": "f741aa39e8d1a68f51259c94ad3155e765629bc17a27004e35466aa02a266739",
+    "status": "identical"
+  },
+  {
+    "path": "new-updated/src/legalDocuments.js",
+    "official": "1637e504e730b338e3296c8035b2ecd3fe6eb849b459e0224337770e8fc0ad21",
+    "recovered": "1637e504e730b338e3296c8035b2ecd3fe6eb849b459e0224337770e8fc0ad21",
+    "status": "identical"
+  },
+  {
+    "path": "new-updated/src/lib/domainPreview.js",
+    "official": "30f77263f2011df49677fad6ce9033c9d9cee1b09508ec454d121b003ad4c526",
+    "recovered": "30f77263f2011df49677fad6ce9033c9d9cee1b09508ec454d121b003ad4c526",
+    "status": "identical"
+  },
+  {
+    "path": "new-updated/src/lib/gmailConnection.js",
+    "official": "e1d9abba82e5492ec2066597372ba414826e894df278c1e70e6fad4e12180f31",
+    "recovered": "e1d9abba82e5492ec2066597372ba414826e894df278c1e70e6fad4e12180f31",
+    "status": "identical"
+  },
+  {
+    "path": "new-updated/src/lib/profileFields.js",
+    "official": "3b89cba8f782c63f8140ecb79e16ef44e178bdeb4c534f4b6d829e1b5fdab9ba",
+    "recovered": "3b89cba8f782c63f8140ecb79e16ef44e178bdeb4c534f4b6d829e1b5fdab9ba",
+    "status": "identical"
+  },
+  {
+    "path": "new-updated/src/lib/reportExport.js",
+    "official": "e0047a58d32ac2ab9e30d1ded881b1953306f4b29688226e7b554a5b357265ed",
+    "recovered": "e0047a58d32ac2ab9e30d1ded881b1953306f4b29688226e7b554a5b357265ed",
+    "status": "identical"
+  },
+  {
+    "path": "new-updated/src/lib/useHunterAvailability.js",
+    "official": "57d8900a1810261ca5ded94bf40c88291b9ea0e5f15fdd38506b6fe79d0ffe65",
+    "recovered": "57d8900a1810261ca5ded94bf40c88291b9ea0e5f15fdd38506b6fe79d0ffe65",
+    "status": "identical"
+  },
+  {
+    "path": "new-updated/src/lib/utils.js",
+    "official": "6ce2ce4709cffd1d7f1d1a6f40e24a72aae6786aba0774faa849f569051893dd",
+    "recovered": "6ce2ce4709cffd1d7f1d1a6f40e24a72aae6786aba0774faa849f569051893dd",
+    "status": "identical"
+  },
+  {
+    "path": "new-updated/src/main.jsx",
+    "official": "82af3090817cdca1598955028364504f33e6943243b7ba7f60eeefd56860cc19",
+    "recovered": "c5856c7816f12509b7cd361f537a814217ff6c3752ee948bd089537e4cdbf53b",
+    "status": "modified",
+    "baseline_match": true
+  },
+  {
+    "path": "new-updated/src/mock-backend/demoData.json",
+    "official": "4340bd18f0c28cc63046cc6abe5cbfd62f2b5ac73ca6e28d92f3f93b9b55361b",
+    "recovered": "4340bd18f0c28cc63046cc6abe5cbfd62f2b5ac73ca6e28d92f3f93b9b55361b",
+    "status": "identical"
+  },
+  {
+    "path": "new-updated/src/mock-backend/mockBackend.js",
+    "official": "909f67cd903348b7bdbc641c7b5bf5c2e97d542f93568fe7cb8e931e73675203",
+    "recovered": "909f67cd903348b7bdbc641c7b5bf5c2e97d542f93568fe7cb8e931e73675203",
+    "status": "identical"
+  },
+  {
+    "path": "new-updated/src/pages/BookingSetup.jsx",
+    "official": "750c063c88669a04d8433bd1757b3e5f3231c4058225b2dc3890f1c1e92e8afc",
+    "recovered": "8f7e3aa7ba0b61b71dd3e1140c314e2ed0d13c8c1b842b8465b0f401e902fd8e",
+    "status": "modified",
+    "baseline_match": true
+  },
+  {
+    "path": "new-updated/src/pages/Dashboard.jsx",
+    "official": "3e163050772a39c1385308251533b7e351036721f569a0801e6919a29f70fdda",
+    "recovered": "6b1d87929d88e58b1198b83bc460aa8036fac5b0ed49b6fc7e37b8c1cbe466dd",
+    "status": "modified",
+    "baseline_match": true
+  },
+  {
+    "path": "new-updated/src/pages/DecisionMakers.jsx",
+    "official": "41cfbb016bbdb67e995a531e02597441baa7a89acbdbfd1be7358525cc20736d",
+    "recovered": "b835c8ce3d11323a2806b8a8f0995df991d73eb5fbb31ffdfdf6bd4b497f830b",
+    "status": "modified",
+    "baseline_match": true
+  },
+  {
+    "path": "new-updated/src/pages/FollowUps.jsx",
+    "official": "c9f53921826e80b986d66070d5dd867e823255a2ff269549ed90ee4045fbe83f",
+    "recovered": "c9f53921826e80b986d66070d5dd867e823255a2ff269549ed90ee4045fbe83f",
+    "status": "identical"
+  },
+  {
+    "path": "new-updated/src/pages/GmailCallback.jsx",
+    "official": "20e1987bac81425a669701a8976b781293b1c448461c79d29fb7a0ecd53a216d",
+    "recovered": "20e1987bac81425a669701a8976b781293b1c448461c79d29fb7a0ecd53a216d",
+    "status": "identical"
+  },
+  {
+    "path": "new-updated/src/pages/ICPBuilder.jsx",
+    "official": "8f0596f44d1002a6a71c2514c06bf8285f639efedf11bdcf06efdec41ef98989",
+    "recovered": "fb2fae0c668613d82d958cd61efa3ccb1955d216ccb798f4ddbd3a54ff9c0d29",
+    "status": "modified",
+    "baseline_match": true
+  },
+  {
+    "path": "new-updated/src/pages/ICPReview.jsx",
+    "official": "0e83ffbca3672720d8c2618540d7a6725dafe4fe70a2c3fbf4f0abb7d84ac617",
+    "recovered": "517a170223ec7a1d348a3eb5f37c6c83f46fd9dca451efbf77f5ff633eab0b0f",
+    "status": "modified",
+    "baseline_match": true
+  },
+  {
+    "path": "new-updated/src/pages/Leads.jsx",
+    "official": "3102ded64bb3c49e5cafc6ca1b5655ee9748728782d39ea7f82fc3bf1dde6352",
+    "recovered": "25b5603b665dc883e282163b7229d0a076e708e07e2a309498ae32af73b1ec2a",
+    "status": "modified",
+    "baseline_match": true
+  },
+  {
+    "path": "new-updated/src/pages/Login.jsx",
+    "official": "9e490272e055b33b53fdc115e2b163eaeccfe587be35d18f6632f331e4d1d185",
+    "recovered": "9e490272e055b33b53fdc115e2b163eaeccfe587be35d18f6632f331e4d1d185",
+    "status": "identical"
+  },
+  {
+    "path": "new-updated/src/pages/NextBestAction.jsx",
+    "official": "99b528b67e251255bc2c23c8f41b2b3bfd70d5bc46adf4b648c5076a3d757ddd",
+    "recovered": "7de56db7b27327fdfcb0f71e4b60cb455dc5284c3fbf56757755b4dea298e5f8",
+    "status": "modified",
+    "baseline_match": true
+  },
+  {
+    "path": "new-updated/src/pages/Outreach.jsx",
+    "official": "ea0ef3954013a117960d549e6dc8a66c33543d97f63c4214f5180c9a24540553",
+    "recovered": "ea0ef3954013a117960d549e6dc8a66c33543d97f63c4214f5180c9a24540553",
+    "status": "identical"
+  },
+  {
+    "path": "new-updated/src/pages/Pipeline.css",
+    "official": "e28ebe38795ad4403cd0353e6a1407d6a799bca4ae03025cd4b9064ee35f2af3",
+    "recovered": "e28ebe38795ad4403cd0353e6a1407d6a799bca4ae03025cd4b9064ee35f2af3",
+    "status": "identical"
+  },
+  {
+    "path": "new-updated/src/pages/Pipeline.jsx",
+    "official": "e2bb62dba42c65cce833a43790789314f1af6069e27820f63e9a0cb7bec11f9b",
+    "recovered": "ecb31638ee620827017300ee3e886e8831b39d1233ed3c2afedaffbac2c3e2d5",
+    "status": "modified",
+    "baseline_match": true
+  },
+  {
+    "path": "new-updated/src/pages/PlansPricing.jsx",
+    "official": "680ff261531507aca3e1af1b25d4b47f3fdf153a8d31872cd06ad6f7124ddae4",
+    "recovered": "a2699413d5116afbf8d7e1b5c033423a8c4e19d35af4c39ea1d302d8e103c1b4",
+    "status": "modified",
+    "baseline_match": true
+  },
+  {
+    "path": "new-updated/src/pages/ProspectIntelligence.jsx",
+    "official": "dd3f7546615c01ea256937a64db6958610551f0f8de11962da2e4817ba2fc9ce",
+    "recovered": "beef875a0ac1097f86015efb41664332e415c975aa34723cb8845c736cc77ad6",
+    "status": "modified",
+    "baseline_match": true
+  },
+  {
+    "path": "new-updated/src/pages/Prospects.jsx",
+    "official": "1bbfe334bd920ce97b20ec9cd4ce8028f4d4ecf6ba8bdece49c189a070620147",
+    "recovered": "a99df04c7dfa90e504acde3eb962338419413a0e5ee96e07c320a09d40c9daad",
+    "status": "modified",
+    "baseline_match": true
+  },
+  {
+    "path": "new-updated/src/pages/Reports.jsx",
+    "official": "3c6b301a94b95194eed8d1235fdde117cde7f795a9216dab1f00d1a7fec2d509",
+    "recovered": "f053d094aa5a39432c42397268fe7dcf3a5c8703300ca321cb3f6230a9d98121",
+    "status": "modified",
+    "baseline_match": true
+  },
+  {
+    "path": "new-updated/src/pages/SettingsPage.jsx",
+    "official": "b7cdd3d87addbdeaac969b2db799e22a798de5244d84689988c046fa9a93dca0",
+    "recovered": "df1818d9cc509a10c0445c0e11ea5a1939bb9e012d1abf3a261d254777d5175f",
+    "status": "modified",
+    "baseline_match": true
+  },
+  {
+    "path": "new-updated/src/pages/StartupSetup.jsx",
+    "official": "fd3fb39f7154bcd6dffbc157eac817059a246f61aa6f0e99071b0afb7bccdf24",
+    "recovered": "4658e4ca4ec18e73a57d7030ba6a2b97173ac8e748a222cddd7a76513c784448",
+    "status": "modified",
+    "baseline_match": true
+  },
+  {
+    "path": "new-updated/tailwind.config.js",
+    "official": "318a770bd45e46c268cc500c901043656d00af29ebf628b11239b55a64c0b36a",
+    "recovered": "318a770bd45e46c268cc500c901043656d00af29ebf628b11239b55a64c0b36a",
+    "status": "identical"
+  },
+  {
+    "path": "new-updated/tests/corrections.mjs",
+    "official": "f6bedb0f8aad1f456b7c6294f406c430583b8059f5f9cf747ea4652bca245745",
+    "recovered": "f6bedb0f8aad1f456b7c6294f406c430583b8059f5f9cf747ea4652bca245745",
+    "status": "identical"
+  },
+  {
+    "path": "new-updated/tests/followup-regression.mjs",
+    "official": "7b68b909e8056c56e0983086da8ed0aa57cd6408299e0548a0ce94ca644f96ea",
+    "recovered": "7b68b909e8056c56e0983086da8ed0aa57cd6408299e0548a0ce94ca644f96ea",
+    "status": "identical"
+  },
+  {
+    "path": "new-updated/tests/mock-smoke.mjs",
+    "official": "dbeca537f7d6dc17b1b97438a6dd85c2a21567f8373780de3f4472ce3d7f900b",
+    "recovered": "dbeca537f7d6dc17b1b97438a6dd85c2a21567f8373780de3f4472ce3d7f900b",
+    "status": "identical"
+  },
+  {
+    "path": "new-updated/tests/profile-regression.mjs",
+    "official": "74c8bb85bc658bd58ab00fa06006d20bd4d8965a826bb54ae4afbc931f896878",
+    "recovered": "74c8bb85bc658bd58ab00fa06006d20bd4d8965a826bb54ae4afbc931f896878",
+    "status": "identical"
+  },
+  {
+    "path": "new-updated/vercel.json",
+    "official": "e2d25b31b0ae5d9347ad138b675ae73371c6c4cbf62a973ef1e3e04f95655aba",
+    "recovered": "e2d25b31b0ae5d9347ad138b675ae73371c6c4cbf62a973ef1e3e04f95655aba",
+    "status": "identical"
+  },
+  {
+    "path": "new-updated/vite.config.js",
+    "official": "3b78e9b1fe88abd996e2be7932c317d0ae0b1c054289fe55e6efdc44cae7134d",
+    "recovered": "9f2956b559fb92f4aec6205813847d4ac7d7d0351f34d89a6e1cfe7025fd6d5c",
+    "status": "modified",
+    "baseline_match": true
+  },
+  {
+    "path": "old-frontend/.env.example",
+    "official": "f08e4dbd036cbe3dbba102e3a7dda4703903d5e319d5e65c43c930ec7d36a7f6",
+    "recovered": "f08e4dbd036cbe3dbba102e3a7dda4703903d5e319d5e65c43c930ec7d36a7f6",
+    "status": "identical"
+  },
+  {
+    "path": "old-frontend/.gitignore",
+    "official": "7f75203f594dac506a72e9b8e92ae66d321963519420c2826cb13af073a5529e",
+    "recovered": "7f75203f594dac506a72e9b8e92ae66d321963519420c2826cb13af073a5529e",
+    "status": "identical"
+  },
+  {
+    "path": "old-frontend/.oxlintrc.json",
+    "official": "1be899e45c49b2a2edc715bc3bfb31d8ed8e866ed7ebab2065ff6e55e88c2396",
+    "recovered": "1be899e45c49b2a2edc715bc3bfb31d8ed8e866ed7ebab2065ff6e55e88c2396",
+    "status": "identical"
+  },
+  {
+    "path": "old-frontend/MAIL_SETUP.md",
+    "official": "4c22665095991259b5ab0ab3bc994bffb13a8aa08e22ca60044e8e2986bfd7f9",
+    "recovered": "4c22665095991259b5ab0ab3bc994bffb13a8aa08e22ca60044e8e2986bfd7f9",
+    "status": "identical"
+  },
+  {
+    "path": "old-frontend/index.html",
+    "official": "f1e7121d7880d2edee84c1986d887ad74384ab655d7a5fb926afd15db94b1314",
+    "recovered": "f1e7121d7880d2edee84c1986d887ad74384ab655d7a5fb926afd15db94b1314",
+    "status": "identical"
+  },
+  {
+    "path": "old-frontend/package-lock.json",
+    "official": "656a90ce1d5448701c5f6e45fea60f409dca408d4397cb40e873bf72e3b3e36e",
+    "recovered": "656a90ce1d5448701c5f6e45fea60f409dca408d4397cb40e873bf72e3b3e36e",
+    "status": "identical"
+  },
+  {
+    "path": "old-frontend/package.json",
+    "official": "37d6393ceefe1f87566f7a539969c6d586e0ab6a0a0ba2574350b06461383a6f",
+    "recovered": "37d6393ceefe1f87566f7a539969c6d586e0ab6a0a0ba2574350b06461383a6f",
+    "status": "identical"
+  },
+  {
+    "path": "old-frontend/postcss.config.js",
+    "official": "0a2fc2215a078c6b39f3dfc9cb62c7c453fbd417528622b58f010b8511ea3713",
+    "recovered": "0a2fc2215a078c6b39f3dfc9cb62c7c453fbd417528622b58f010b8511ea3713",
+    "status": "identical"
+  },
+  {
+    "path": "old-frontend/public/bluecode-logo.png",
+    "official": "cd74eead6969383608e9288e43607448a1e47c9842c3fb617bf80ffed5b25aaf",
+    "recovered": "cd74eead6969383608e9288e43607448a1e47c9842c3fb617bf80ffed5b25aaf",
+    "status": "identical"
+  },
+  {
+    "path": "old-frontend/public/favicon.png",
+    "official": "b22f992d128ace0f3981f32d90283953c089b80c5366d06af70c0104d85ee7dc",
+    "recovered": "b22f992d128ace0f3981f32d90283953c089b80c5366d06af70c0104d85ee7dc",
+    "status": "identical"
+  },
+  {
+    "path": "old-frontend/src/App.jsx",
+    "official": "ab18b1aaeb909024fd0dc18bdc0f70099f525d760fd8b1430620b206b5c72cb7",
+    "recovered": "ab18b1aaeb909024fd0dc18bdc0f70099f525d760fd8b1430620b206b5c72cb7",
+    "status": "identical"
+  },
+  {
+    "path": "old-frontend/src/CookieNotice.jsx",
+    "official": "15fc612d5a7b25256c11aa7e53486d1f4931454b6dd549baab877256075bfb01",
+    "recovered": "15fc612d5a7b25256c11aa7e53486d1f4931454b6dd549baab877256075bfb01",
+    "status": "identical"
+  },
+  {
+    "path": "old-frontend/src/admin/AdminApp.jsx",
+    "official": "51095617bb9cfbb182a96337635a2e9a00c8fe89555cca6e6e71bc3e62f0f29a",
+    "recovered": "51095617bb9cfbb182a96337635a2e9a00c8fe89555cca6e6e71bc3e62f0f29a",
+    "status": "identical"
+  },
+  {
+    "path": "old-frontend/src/admin/AdminLoginPage.jsx",
+    "official": "4bc2ac76b4d703038bb33608a8e0a98afe1028d68968ae451e44af6ea34bebde",
+    "recovered": "4bc2ac76b4d703038bb33608a8e0a98afe1028d68968ae451e44af6ea34bebde",
+    "status": "identical"
+  },
+  {
+    "path": "old-frontend/src/admin/StandaloneAdminApp.jsx",
+    "official": "79f1de0682499b2f772e4ce689a605eb08f61a45618780275e7a011c7c9b173a",
+    "recovered": "79f1de0682499b2f772e4ce689a605eb08f61a45618780275e7a011c7c9b173a",
+    "status": "identical"
+  },
+  {
+    "path": "old-frontend/src/admin/api-service.js",
+    "official": "d940b276bf47831178ca3ad6273cd0ab32789e17a41506e1cc7043f2f660a678",
+    "recovered": "d940b276bf47831178ca3ad6273cd0ab32789e17a41506e1cc7043f2f660a678",
+    "status": "identical"
+  },
+  {
+    "path": "old-frontend/src/admin/engagement.js",
+    "official": "7c2e09c9dfdc515f820b398dbdbe40a1c63b362d28cea1be0d4410bdcdb684d4",
+    "recovered": "7c2e09c9dfdc515f820b398dbdbe40a1c63b362d28cea1be0d4410bdcdb684d4",
+    "status": "identical"
+  },
+  {
+    "path": "old-frontend/src/admin/engagement.test.js",
+    "official": "baef0e9c472758ed1446b3ab0483ae9cf8448aa762e59a649865fabbdcba6d1e",
+    "recovered": "baef0e9c472758ed1446b3ab0483ae9cf8448aa762e59a649865fabbdcba6d1e",
+    "status": "identical"
+  },
+  {
+    "path": "old-frontend/src/admin/mock-data.js",
+    "official": "0d63acb0c92e8b976fafd10f6b949af8916a594710e1dda2468bd36e3f6d1bde",
+    "recovered": "0d63acb0c92e8b976fafd10f6b949af8916a594710e1dda2468bd36e3f6d1bde",
+    "status": "identical"
+  },
+  {
+    "path": "old-frontend/src/admin/styles.css",
+    "official": "53401d2e4a4e5e12d657f9d133cedf624fc991614b286acf33951d09015e8587",
+    "recovered": "53401d2e4a4e5e12d657f9d133cedf624fc991614b286acf33951d09015e8587",
+    "status": "identical"
+  },
+  {
+    "path": "old-frontend/src/api.js",
+    "official": "7d0126e54a1cd027df72acb79c39a523e044acc53a831e30fb8c91c7c96e68d6",
+    "recovered": "7d0126e54a1cd027df72acb79c39a523e044acc53a831e30fb8c91c7c96e68d6",
+    "status": "identical"
+  },
+  {
+    "path": "old-frontend/src/assets/founder-logo.png",
+    "official": "cd74eead6969383608e9288e43607448a1e47c9842c3fb617bf80ffed5b25aaf",
+    "recovered": "cd74eead6969383608e9288e43607448a1e47c9842c3fb617bf80ffed5b25aaf",
+    "status": "identical"
+  },
+  {
+    "path": "old-frontend/src/components/AppLayout.jsx",
+    "official": "ed11940e68ec9e36e14b5963576bfde7d6f7b3d837fce9573221db8cbe7f9623",
+    "recovered": "ed11940e68ec9e36e14b5963576bfde7d6f7b3d837fce9573221db8cbe7f9623",
+    "status": "identical"
+  },
+  {
+    "path": "old-frontend/src/components/CampaignApproval.jsx",
+    "official": "19bf89adefcd11db5d1c084b97cb1700365a46d6b6e21d3ea4c117b8d71c8adc",
+    "recovered": "19bf89adefcd11db5d1c084b97cb1700365a46d6b6e21d3ea4c117b8d71c8adc",
+    "status": "identical"
+  },
+  {
+    "path": "old-frontend/src/components/HunterSearchDialog.css",
+    "official": "08e9cdaf1237547f08ffb272b59c0d159c585707804289a3dbe9fccc14502a70",
+    "recovered": "08e9cdaf1237547f08ffb272b59c0d159c585707804289a3dbe9fccc14502a70",
+    "status": "identical"
+  },
+  {
+    "path": "old-frontend/src/components/HunterSearchDialog.jsx",
+    "official": "e0c443812bbcf839208f9e7907ac01e5fa3b20bd200017d51d3cb8a40f3432d4",
+    "recovered": "e0c443812bbcf839208f9e7907ac01e5fa3b20bd200017d51d3cb8a40f3432d4",
+    "status": "identical"
+  },
+  {
+    "path": "old-frontend/src/components/MailActivity.css",
+    "official": "b3401834699f0345d638ba9dbdba71116e1cae57e30ba1e5c7aa7d0c595da6ff",
+    "recovered": "b3401834699f0345d638ba9dbdba71116e1cae57e30ba1e5c7aa7d0c595da6ff",
+    "status": "identical"
+  },
+  {
+    "path": "old-frontend/src/components/MailActivity.jsx",
+    "official": "d195739d1bd5001ed3c84582b977df1048f9e469a01e477ccd2bf90ab232877e",
+    "recovered": "d195739d1bd5001ed3c84582b977df1048f9e469a01e477ccd2bf90ab232877e",
+    "status": "identical"
+  },
+  {
+    "path": "old-frontend/src/components/MailboxSettings.jsx",
+    "official": "da63ff749cce27ceaefa8afe6241d66fa754a0c3c826b5800be8065d413e352d",
+    "recovered": "da63ff749cce27ceaefa8afe6241d66fa754a0c3c826b5800be8065d413e352d",
+    "status": "identical"
+  },
+  {
+    "path": "old-frontend/src/components/PublicInformation.jsx",
+    "official": "188da42e9901ec464d55be49d0478c4d79cb614750bc81c0500f55d53fd6ac88",
+    "recovered": "188da42e9901ec464d55be49d0478c4d79cb614750bc81c0500f55d53fd6ac88",
+    "status": "identical"
+  },
+  {
+    "path": "old-frontend/src/components/UI.jsx",
+    "official": "2f174bae8b024c7acafda0abe9e1dc1d395e358e15e4a926ecf221cb2612c025",
+    "recovered": "2f174bae8b024c7acafda0abe9e1dc1d395e358e15e4a926ecf221cb2612c025",
+    "status": "identical"
+  },
+  {
+    "path": "old-frontend/src/components/campaignApproval.css",
+    "official": "d339ad993d418f3669f4e200709f037fda414cb86a50e14cfbb54e6d57cc8fc1",
+    "recovered": "d339ad993d418f3669f4e200709f037fda414cb86a50e14cfbb54e6d57cc8fc1",
+    "status": "identical"
+  },
+  {
+    "path": "old-frontend/src/components/publicInformation.css",
+    "official": "02ab58d2ad2892035157d6ac9e07bd00acf4e023a56d01b2308253ff162e9048",
+    "recovered": "02ab58d2ad2892035157d6ac9e07bd00acf4e023a56d01b2308253ff162e9048",
+    "status": "identical"
+  },
+  {
+    "path": "old-frontend/src/components/ui/button.jsx",
+    "official": "9452f83351090cc15b6aabf0536b282ddea3e42d29cf243bcd9b50a28366e823",
+    "recovered": "9452f83351090cc15b6aabf0536b282ddea3e42d29cf243bcd9b50a28366e823",
+    "status": "identical"
+  },
+  {
+    "path": "old-frontend/src/context/PrototypeContext.jsx",
+    "official": "ef797d09c8efce43e90c858aa051f3298dd6bf071fd0fe991b3d6b774c896817",
+    "recovered": "ef797d09c8efce43e90c858aa051f3298dd6bf071fd0fe991b3d6b774c896817",
+    "status": "identical"
+  },
+  {
+    "path": "old-frontend/src/data/mockData.js",
+    "official": "95d7669f92d707766f1a8ca89159edc247abf1c25187ee75086fe28f28123385",
+    "recovered": "95d7669f92d707766f1a8ca89159edc247abf1c25187ee75086fe28f28123385",
+    "status": "identical"
+  },
+  {
+    "path": "old-frontend/src/data/plans.js",
+    "official": "c0fc508d03fb4aeeb33459a69557a6d4aedeab80434e1098825fc85570f56f34",
+    "recovered": "c0fc508d03fb4aeeb33459a69557a6d4aedeab80434e1098825fc85570f56f34",
+    "status": "identical"
+  },
+  {
+    "path": "old-frontend/src/index.css",
+    "official": "b9731cb1007c6bfae859a8882b9b2ddda39e2c46b4bc6d43c33a4101a8751436",
+    "recovered": "b9731cb1007c6bfae859a8882b9b2ddda39e2c46b4bc6d43c33a4101a8751436",
+    "status": "identical"
+  },
+  {
+    "path": "old-frontend/src/legal/billing.docx",
+    "official": "63dba098adc230af625cb27e4940f591f0fcee78b0b5298237fbfb708f6c78f4",
+    "recovered": "63dba098adc230af625cb27e4940f591f0fcee78b0b5298237fbfb708f6c78f4",
+    "status": "identical"
+  },
+  {
+    "path": "old-frontend/src/legal/billing.html",
+    "official": "b471e0e32a3597a8c9e83731383ded236c0144864ea92b9f1f0ed74651b63208",
+    "recovered": "b471e0e32a3597a8c9e83731383ded236c0144864ea92b9f1f0ed74651b63208",
+    "status": "identical"
+  },
+  {
+    "path": "old-frontend/src/legal/email.docx",
+    "official": "e3e3f4dae5639a09b85c6722580758238ae1ce7987ca8bc5fb9da5a86e8ee594",
+    "recovered": "e3e3f4dae5639a09b85c6722580758238ae1ce7987ca8bc5fb9da5a86e8ee594",
+    "status": "identical"
+  },
+  {
+    "path": "old-frontend/src/legal/email.html",
+    "official": "bf209a7dcca8596a97c4b5806c1cd495a4c0081872e15acf99fa10c9a915265b",
+    "recovered": "bf209a7dcca8596a97c4b5806c1cd495a4c0081872e15acf99fa10c9a915265b",
+    "status": "identical"
+  },
+  {
+    "path": "old-frontend/src/legal/privacy.docx",
+    "official": "cc8a35625914cf834cb492972f7ef3bc317b7ad3368b5aa8c43aba52f365f187",
+    "recovered": "cc8a35625914cf834cb492972f7ef3bc317b7ad3368b5aa8c43aba52f365f187",
+    "status": "identical"
+  },
+  {
+    "path": "old-frontend/src/legal/privacy.html",
+    "official": "daa5f97df2b4c77bf056f426393dd0741dc11e7dbaedfcd65733c7380dc64951",
+    "recovered": "daa5f97df2b4c77bf056f426393dd0741dc11e7dbaedfcd65733c7380dc64951",
+    "status": "identical"
+  },
+  {
+    "path": "old-frontend/src/legal/terms.docx",
+    "official": "9b0fa370a341acded1aa45633a320d1ab5f3cbe870bf5bc3647b89bf3e261c8d",
+    "recovered": "9b0fa370a341acded1aa45633a320d1ab5f3cbe870bf5bc3647b89bf3e261c8d",
+    "status": "identical"
+  },
+  {
+    "path": "old-frontend/src/legal/terms.html",
+    "official": "43522ef1275902d46eb7c4912245dad2307a2dd5a4c1bde3656fceabc0daf9c7",
+    "recovered": "43522ef1275902d46eb7c4912245dad2307a2dd5a4c1bde3656fceabc0daf9c7",
+    "status": "identical"
+  },
+  {
+    "path": "old-frontend/src/legalDocuments.js",
+    "official": "b98575c883ef3d9c43cd466b1c34905a1d60932cf50836563c3a094e7a89dae7",
+    "recovered": "b98575c883ef3d9c43cd466b1c34905a1d60932cf50836563c3a094e7a89dae7",
+    "status": "identical"
+  },
+  {
+    "path": "old-frontend/src/lib/gmailConnection.js",
+    "official": "6bd82981d8453bd4d34f3ea6cc241c41a8609691f53195573d1e29feb1682974",
+    "recovered": "6bd82981d8453bd4d34f3ea6cc241c41a8609691f53195573d1e29feb1682974",
+    "status": "identical"
+  },
+  {
+    "path": "old-frontend/src/lib/useHunterAvailability.js",
+    "official": "2d1c02f1591d3d62931765bf7cc08f0540971718ee3366552b4802605483b053",
+    "recovered": "2d1c02f1591d3d62931765bf7cc08f0540971718ee3366552b4802605483b053",
+    "status": "identical"
+  },
+  {
+    "path": "old-frontend/src/lib/utils.js",
+    "official": "eda3beb73fdfba01f4aacb1b6c1913b02238bc20254793bc9c6ef3c0dc5e72ea",
+    "recovered": "eda3beb73fdfba01f4aacb1b6c1913b02238bc20254793bc9c6ef3c0dc5e72ea",
+    "status": "identical"
+  },
+  {
+    "path": "old-frontend/src/main.jsx",
+    "official": "7abbb3e6aeb1f3d5e2f48445676680759cadc897387745371070b385d013ac48",
+    "recovered": "7abbb3e6aeb1f3d5e2f48445676680759cadc897387745371070b385d013ac48",
+    "status": "identical"
+  },
+  {
+    "path": "old-frontend/src/mock-backend/demoData.json",
+    "official": "a2f3455a85a248a1aea78a852b65d74f6e8746d88ee33bffbf286709e3097a17",
+    "recovered": "a2f3455a85a248a1aea78a852b65d74f6e8746d88ee33bffbf286709e3097a17",
+    "status": "identical"
+  },
+  {
+    "path": "old-frontend/src/mock-backend/mockBackend.js",
+    "official": "8831d6001b6c97b65dd05ec6de1c018fdb5cbd64f74a41997a96e5e3674b4c52",
+    "recovered": "8831d6001b6c97b65dd05ec6de1c018fdb5cbd64f74a41997a96e5e3674b4c52",
+    "status": "identical"
+  },
+  {
+    "path": "old-frontend/src/pages/BookingSetup.jsx",
+    "official": "8aab11f6ed38ca6e407a65cb30f93b4915a4cadd489be075f7864cb0ab7e9c6e",
+    "recovered": "8aab11f6ed38ca6e407a65cb30f93b4915a4cadd489be075f7864cb0ab7e9c6e",
+    "status": "identical"
+  },
+  {
+    "path": "old-frontend/src/pages/Dashboard.jsx",
+    "official": "5464e5499de7e3c6ad89ad287fcbdc3408abc01601ed1eaa32735b0f23af2255",
+    "recovered": "5464e5499de7e3c6ad89ad287fcbdc3408abc01601ed1eaa32735b0f23af2255",
+    "status": "identical"
+  },
+  {
+    "path": "old-frontend/src/pages/DecisionMakers.jsx",
+    "official": "314f1c0965d103df6ba37b5cf94c771630fda5d86c844d4d48e915cc737e7616",
+    "recovered": "314f1c0965d103df6ba37b5cf94c771630fda5d86c844d4d48e915cc737e7616",
+    "status": "identical"
+  },
+  {
+    "path": "old-frontend/src/pages/FollowUps.jsx",
+    "official": "23f17356a95bc2a47aff66e46781b731bc71285ca7a9a1ea772b06ddeb390c17",
+    "recovered": "23f17356a95bc2a47aff66e46781b731bc71285ca7a9a1ea772b06ddeb390c17",
+    "status": "identical"
+  },
+  {
+    "path": "old-frontend/src/pages/GmailCallback.jsx",
+    "official": "35105b9da9edc1b7e4fb4412af1094619515b203caeffd5df2f97cb635e13e2d",
+    "recovered": "35105b9da9edc1b7e4fb4412af1094619515b203caeffd5df2f97cb635e13e2d",
+    "status": "identical"
+  },
+  {
+    "path": "old-frontend/src/pages/ICPBuilder.jsx",
+    "official": "753b36a8639e23998009052ea4ce16cb0cbbe53d1ab98d0b840d15d10a8b6f6d",
+    "recovered": "753b36a8639e23998009052ea4ce16cb0cbbe53d1ab98d0b840d15d10a8b6f6d",
+    "status": "identical"
+  },
+  {
+    "path": "old-frontend/src/pages/ICPReview.jsx",
+    "official": "22459d11ce0c8de513a1f67cf7a0f152c5db6cd28c2f2e778628b24aed64190d",
+    "recovered": "22459d11ce0c8de513a1f67cf7a0f152c5db6cd28c2f2e778628b24aed64190d",
+    "status": "identical"
+  },
+  {
+    "path": "old-frontend/src/pages/Leads.jsx",
+    "official": "8db6aca4deb520d21fbfd259e42e69c5ff59f7ae8c6670b306af025957633dff",
+    "recovered": "8db6aca4deb520d21fbfd259e42e69c5ff59f7ae8c6670b306af025957633dff",
+    "status": "identical"
+  },
+  {
+    "path": "old-frontend/src/pages/Login.jsx",
+    "official": "b6f58497f37f0fe244d233313914734ea16a3c7a5cc2d429aeeac8ba94873002",
+    "recovered": "b6f58497f37f0fe244d233313914734ea16a3c7a5cc2d429aeeac8ba94873002",
+    "status": "identical"
+  },
+  {
+    "path": "old-frontend/src/pages/NextBestAction.jsx",
+    "official": "9f3c46b748b0bbe94da930faa8d6298f73d273d0e8087ea553ea4385109b274c",
+    "recovered": "9f3c46b748b0bbe94da930faa8d6298f73d273d0e8087ea553ea4385109b274c",
+    "status": "identical"
+  },
+  {
+    "path": "old-frontend/src/pages/Outreach.jsx",
+    "official": "239b518a4c92fbb9d5e983b7838446c145db2cdcd73e5a6b0efdc7a415277dec",
+    "recovered": "239b518a4c92fbb9d5e983b7838446c145db2cdcd73e5a6b0efdc7a415277dec",
+    "status": "identical"
+  },
+  {
+    "path": "old-frontend/src/pages/Pipeline.css",
+    "official": "9ebb1f71d5c0a9db5563c5b94b8a4d53d6d75a4ed59785d3f675a95d8659cf6e",
+    "recovered": "9ebb1f71d5c0a9db5563c5b94b8a4d53d6d75a4ed59785d3f675a95d8659cf6e",
+    "status": "identical"
+  },
+  {
+    "path": "old-frontend/src/pages/Pipeline.jsx",
+    "official": "cb240e560c07edeffd01d99b4327df33693849869a84bf4ea633fc487fed0b6a",
+    "recovered": "cb240e560c07edeffd01d99b4327df33693849869a84bf4ea633fc487fed0b6a",
+    "status": "identical"
+  },
+  {
+    "path": "old-frontend/src/pages/ProspectIntelligence.jsx",
+    "official": "86ff80615ecbdadb8896b63fede05db0be52af8962a42ea2e2c637b72178113a",
+    "recovered": "86ff80615ecbdadb8896b63fede05db0be52af8962a42ea2e2c637b72178113a",
+    "status": "identical"
+  },
+  {
+    "path": "old-frontend/src/pages/Prospects.jsx",
+    "official": "df72b0368453219356d25d04a931d19252d93bb64f4a5f2699ea13c5ae73316a",
+    "recovered": "df72b0368453219356d25d04a931d19252d93bb64f4a5f2699ea13c5ae73316a",
+    "status": "identical"
+  },
+  {
+    "path": "old-frontend/src/pages/Reports.jsx",
+    "official": "ce8987a28c389ca62d9a9b81e5f96270ab9ce72ba8ec7779fc1dc1bc094c135b",
+    "recovered": "ce8987a28c389ca62d9a9b81e5f96270ab9ce72ba8ec7779fc1dc1bc094c135b",
+    "status": "identical"
+  },
+  {
+    "path": "old-frontend/src/pages/SettingsPage.jsx",
+    "official": "4ad2672d60c77230b0ee28f15d8a8970f99cf708a0a6fae55e67f7814ac6ab18",
+    "recovered": "4ad2672d60c77230b0ee28f15d8a8970f99cf708a0a6fae55e67f7814ac6ab18",
+    "status": "identical"
+  },
+  {
+    "path": "old-frontend/src/pages/StartupSetup.jsx",
+    "official": "c38b6c91c074144fa769319ff2f76fa33e8e4c747e19e40412737ae35bcaba93",
+    "recovered": "c38b6c91c074144fa769319ff2f76fa33e8e4c747e19e40412737ae35bcaba93",
+    "status": "identical"
+  },
+  {
+    "path": "old-frontend/tailwind.config.js",
+    "official": "ed105ec2ea5a02de7cb1184da97940a8480f653e950c6a76fe5bcdcd100a34a0",
+    "recovered": "ed105ec2ea5a02de7cb1184da97940a8480f653e950c6a76fe5bcdcd100a34a0",
+    "status": "identical"
+  },
+  {
+    "path": "old-frontend/vercel.json",
+    "official": "053aa3f510d0af35abf9edb739dd9f4afb62f532ebf498114c6af4fb46ba9c7b",
+    "recovered": "053aa3f510d0af35abf9edb739dd9f4afb62f532ebf498114c6af4fb46ba9c7b",
+    "status": "identical"
+  },
+  {
+    "path": "old-frontend/vite.config.js",
+    "official": "9f2956b559fb92f4aec6205813847d4ac7d7d0351f34d89a6e1cfe7025fd6d5c",
+    "recovered": "9f2956b559fb92f4aec6205813847d4ac7d7d0351f34d89a6e1cfe7025fd6d5c",
+    "status": "identical"
+  },
+  {
+    "path": "package.json",
+    "official": "856ab486341151509104888d41b2f83a2c791edf421d0ce0829677716784fd87",
+    "recovered": "06aec1e021d3729aa04f00577785adb5a1c0215b62f6d03163a18d4a1cfffc10",
+    "status": "modified",
+    "baseline_match": true
+  },
+  {
+    "path": "schema.sql",
+    "official": "4a01bd0e1b6010e806c1a3a1ffbc8673a286c8c4eb7ec17ec979b64399a5e1e5",
+    "recovered": "4a01bd0e1b6010e806c1a3a1ffbc8673a286c8c4eb7ec17ec979b64399a5e1e5",
+    "status": "identical"
+  }
+]

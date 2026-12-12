@@ -1,0 +1,12 @@
+.hunter-dialog { margin: auto; padding: 0; width: min(700px, 94vw); max-height: 88vh; border: 1px solid #d5dce8; border-radius: 14px; color: #172a46; }
+.hunter-dialog::backdrop { background: rgb(16 32 58 / 50%); }
+.hunter-dialog form { display: flex; flex-direction: column; max-height: 85vh; }
+.hunter-dialog header, .hunter-dialog footer, .hunter-dialog main { padding: 16px 22px; }
+.hunter-dialog main { overflow: auto; }
+.hunter-dialog header { display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #e3e8ef; }
+.hunter-dialog header button { font-size:24px; background:transparent; border:0; cursor:pointer; }
+.hunter-dialog footer { border-top:1px solid #e3e8ef; }
+.hunter-dialog fieldset { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(210px,100%),1fr)); gap:10px; border:0; padding:10px 0; }
+.hunter-dialog label { display:grid; gap:4px; font-size:14px; }
+.hunter-dialog summary { cursor:pointer; font-weight:600; padding:10px 0; }
+.hunter-dialog details { border-bottom:1px solid #e3e8ef; }

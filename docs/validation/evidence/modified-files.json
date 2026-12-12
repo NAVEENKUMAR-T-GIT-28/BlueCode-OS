@@ -1,0 +1,404 @@
+[
+  {
+    "path": "AGENTS.md",
+    "originalSHA256": null,
+    "finalSHA256": "8b205ef176b373c1f90dde08aa137055f1bf6e7b07130e08fc842c67b3c1c654",
+    "reason": "Document implementation, database, validation or operating procedures"
+  },
+  {
+    "path": "API_CONTRACTS.md",
+    "originalSHA256": null,
+    "finalSHA256": "7e59ec43a9faf9275eefa338d4409afe4be82f106bd4458a4025781365588bf2",
+    "reason": "Document implementation, database, validation or operating procedures"
+  },
+  {
+    "path": "ARCHITECTURE.md",
+    "originalSHA256": null,
+    "finalSHA256": "bb17453cc4475435e81d64a5616ad6ba085383c29aa5dab7e6df76ac096f2893",
+    "reason": "Document implementation, database, validation or operating procedures"
+  },
+  {
+    "path": "CHANGELOG.md",
+    "originalSHA256": null,
+    "finalSHA256": "9eab7632434fd45ae29be333daf12174e5a98052fc0660cf7b0a58df276f42d7",
+    "reason": "Document implementation, database, validation or operating procedures"
+  },
+  {
+    "path": "CLEANUP.md",
+    "originalSHA256": null,
+    "finalSHA256": "7c2d398d187706300b042ba2c26bf45f9c76cfb2d25d1a8764b681e76b72f124",
+    "reason": "Document implementation, database, validation or operating procedures"
+  },
+  {
+    "path": "DATABASE_RELATIONSHIPS.md",
+    "originalSHA256": null,
+    "finalSHA256": "9229f7f22974ffb4d2ba09e98c58f8fed1f1808fb71c8a3e27c644dd74101c41",
+    "reason": "Document implementation, database, validation or operating procedures"
+  },
+  {
+    "path": "DATABASE_SCHEMA.md",
+    "originalSHA256": null,
+    "finalSHA256": "a0c8a53eb3e6c59cbb69fe7b8a4358aa3d9d39e080989ec3ac1c41758cb4c018",
+    "reason": "Document implementation, database, validation or operating procedures"
+  },
+  {
+    "path": "DECISIONS.md",
+    "originalSHA256": null,
+    "finalSHA256": "ff4eaf18b762ac59eed2200e9249cd4c499ae4fe2d3c2b347e265d4a6306c358",
+    "reason": "Document implementation, database, validation or operating procedures"
+  },
+  {
+    "path": "DEVELOPMENT_STATUS.md",
+    "originalSHA256": null,
+    "finalSHA256": "8c208beb4e4fe6365c2c27e8a2e033754213a70070f1004272e5af1e2862d903",
+    "reason": "Document implementation, database, validation or operating procedures"
+  },
+  {
+    "path": "FULLSTACK_SETUP.md",
+    "originalSHA256": "b006bc09bcfdc85d05645f26f2ceaa0cb318ab1ded601a5a9e5912bbe9cf010f",
+    "finalSHA256": "f70c66d619b2a3b77086e03845719f3b6c087d51dd739cba4859cd0544473015",
+    "reason": "Document implementation, database, validation or operating procedures"
+  },
+  {
+    "path": "IMPLEMENTATION_PLAN.md",
+    "originalSHA256": null,
+    "finalSHA256": "cfc121e9c9d231e5560375b13917ad1fa65b6ffb7e6807e64f8d62c301f7552a",
+    "reason": "Document implementation, database, validation or operating procedures"
+  },
+  {
+    "path": "README.md",
+    "originalSHA256": "3437aa5fe0f156be66d00f31abf15fca62354570436f253848d01dda82d526c2",
+    "finalSHA256": "62c050fe257c4d042f959a3489cb178a1da74ccbf0d9884c1e0ede49edca2ce4",
+    "reason": "Document implementation, database, validation or operating procedures"
+  },
+  {
+    "path": "ROLLBACK.md",
+    "originalSHA256": null,
+    "finalSHA256": "16e567d17ff694740cc3b9c2bc46e0c6ba816e68ab084304a959f4d36aa32bcc",
+    "reason": "Document implementation, database, validation or operating procedures"
+  },
+  {
+    "path": "VALIDATION_REPORT.md",
+    "originalSHA256": null,
+    "finalSHA256": "e84dcd20adb2c05235fbef9847f0dafdf0917915f1177bfa016df46cca3c411c",
+    "reason": "Document implementation, database, validation or operating procedures"
+  },
+  {
+    "path": "backend/README.md",
+    "originalSHA256": "a0f5f6c50dd2419ec1b97663bb5a612a942128bbe7b4f483aa9b8c72cb2cb69a",
+    "finalSHA256": "c8c9c5d19aa2d967c044de4f22daa8ef9bbe41c34459102bddfaf63c9927668c",
+    "reason": "Document implementation, database, validation or operating procedures"
+  },
+  {
+    "path": "backend/docs/openapi.json",
+    "originalSHA256": null,
+    "finalSHA256": "23e19d1cab072327076aa0e34b8efb0451cb4ff40b1a4984085b6949d08f6e50",
+    "reason": "Align OpenAPI with mounted routes and Founder projections"
+  },
+  {
+    "path": "backend/src/app.js",
+    "originalSHA256": "58a8a330d8fb8e9a83e97cb62862b2b011e1f6096bffe3fe92ad1974935af4eb",
+    "finalSHA256": "423d116722eda709a3b80c2c0c0ac951419f071756d71e76e8218f6ca7f718f3",
+    "reason": "Preserve legacy API compatibility and tenant scoping or correct readiness and rate limiting"
+  },
+  {
+    "path": "backend/src/bootstrap/modules.js",
+    "originalSHA256": "ed2f602be7f52a49c7a101c361f3f03a0366e123f869930ac747ab10700034cd",
+    "finalSHA256": "5caa5f83775657b99241ad32143ffd3a272dbd567173f2c521d465f6da4d491c",
+    "reason": "Merge recovered targeted Founder API and validation"
+  },
+  {
+    "path": "backend/src/docs-openapi.js",
+    "originalSHA256": "4e74397d08ed44da7b2c779df95ed028f7a9834bdc5e97dcacf5d7416a35c523",
+    "finalSHA256": "3f15dbb9e66ba65f9283fefa4160eaf1a68046b9736cbfbc7ddad3e61ac81a5c",
+    "reason": "Align OpenAPI with mounted routes and Founder projections"
+  },
+  {
+    "path": "backend/src/modules/auth/routes/index.js",
+    "originalSHA256": "1ae3acca2ba961586bce1dd0b1692094fbc9b2f0b06966185d36852726f7cbcb",
+    "finalSHA256": "194a5c8413ce9bf4d80780330dd3a9a96094735a6c84a9f37d1548c14dc94c00",
+    "reason": "Merge recovered targeted Founder API and validation"
+  },
+  {
+    "path": "backend/src/modules/dashboard/routes/index.js",
+    "originalSHA256": "0c07842b30d549bfc799a2f115623f2aa3f94a28576d85aa3be532e974789579",
+    "finalSHA256": "c5a4dc941b118f17e1ffa1e74832038e789142692533200ad56a4ed60e172f2c",
+    "reason": "Merge recovered targeted Founder API and validation and apply final reviewed corrections"
+  },
+  {
+    "path": "backend/src/modules/founder/profile.js",
+    "originalSHA256": null,
+    "finalSHA256": "2691986cd1e72282e492be14c7afc4ea4dd3f610366d2e9b7b0ba3b1708cbe99",
+    "reason": "Merge recovered targeted Founder API and validation"
+  },
+  {
+    "path": "backend/src/modules/founder/reads.js",
+    "originalSHA256": null,
+    "finalSHA256": "aca0b71940b51ae9c2a159a23ba1ef5d2a6e5a8bda6518dbebf096cc250df22a",
+    "reason": "Merge recovered targeted Founder API and validation and apply final reviewed corrections"
+  },
+  {
+    "path": "backend/src/modules/founder/routes.js",
+    "originalSHA256": null,
+    "finalSHA256": "6adf9b76224c31616812ef180dc6d902209c4e68be2fc80d26eeba42c0b82f33",
+    "reason": "Merge recovered targeted Founder API and validation and apply final reviewed corrections"
+  },
+  {
+    "path": "backend/src/modules/icp/routes/index.js",
+    "originalSHA256": "59eaf409641389ad5a6324e6aacef6f5d9b6d073ee346797e5f9f64621ec9aa2",
+    "finalSHA256": "fe4bdcc086d015b5e7a8b76412335bb0623b24d1f125cb44996d8890f1071cc2",
+    "reason": "Merge recovered targeted Founder API and validation and apply final reviewed corrections"
+  },
+  {
+    "path": "backend/src/modules/outreach/routes/index.js",
+    "originalSHA256": "619a795a5ba37bd85de43f49086784512bf44864de033292e4a0a792b4d15d46",
+    "finalSHA256": "41cf969b647290e1584957647c196e01c043173368c1d52dd1559d2021eb8082",
+    "reason": "Preserve legacy API compatibility and tenant scoping or correct readiness and rate limiting"
+  },
+  {
+    "path": "backend/src/modules/prospects/routes/index.js",
+    "originalSHA256": "cf965d4b8e183852fe19cd31624dba6bff097d84d6d27282f075459f3191e458",
+    "finalSHA256": "9de3036c56cc6f095686f1a97f2fc901e5c1995fc8c16a8bf4f9beaf75924352",
+    "reason": "Preserve legacy API compatibility and tenant scoping or correct readiness and rate limiting"
+  },
+  {
+    "path": "backend/src/modules/workspace/routes/index.js",
+    "originalSHA256": "4ec9dae0404bcfc73e191fb830698776b211fe60f145e21bfeddd2a6e6669aa3",
+    "finalSHA256": "3ea116c4526be547e12da491faaa78194d380630074c6368053c147bc6263450",
+    "reason": "Preserve legacy API compatibility and tenant scoping or correct readiness and rate limiting"
+  },
+  {
+    "path": "backend/supabase/README.md",
+    "originalSHA256": null,
+    "finalSHA256": "78c76547aa9b86db2f9885670ccef42afebb3ba3064e5da4bf04912f68e72eef",
+    "reason": "Document implementation, database, validation or operating procedures"
+  },
+  {
+    "path": "backend/supabase/migrations/202612100001_founder_pages.sql",
+    "originalSHA256": null,
+    "finalSHA256": "c1576b0db49175f421eb1dcdb75e7f0d1c78319e990adca109e9697a97f47bb7",
+    "reason": "Merge recovered targeted Founder API and validation"
+  },
+  {
+    "path": "backend/supabase/schema.sql",
+    "originalSHA256": null,
+    "finalSHA256": "4b2e9d2d9064284a368db617f14dfa37bafa428ee6465daa9f41d76e0a481cc3",
+    "reason": "Define canonical database installation and reference catalog"
+  },
+  {
+    "path": "backend/supabase/seed.sql",
+    "originalSHA256": null,
+    "finalSHA256": "ad099068f59cc2c8d0d11c0be052143a23b40a90dc644c2bc352d781b8c777bd",
+    "reason": "Define canonical database installation and reference catalog"
+  },
+  {
+    "path": "backend/tests/app-import.test.js",
+    "originalSHA256": "91f9729cd319d8c6f51353e0e5c8121903f8ef017c2e3defaeaf81afba029555",
+    "finalSHA256": "7ae29bc2b9dee97480f25e98602f4c9ba7eb8de6419e31b004e43116ed7abcd5",
+    "reason": "Validate final routes, database ownership and integration behavior"
+  },
+  {
+    "path": "backend/tests/founder-isolation-usage.sql",
+    "originalSHA256": null,
+    "finalSHA256": "812323de8dbf2f6aaf31486b009fc7c0024675e1f7c0e2832388f9b005f023c2",
+    "reason": "Validate final routes, database ownership and integration behavior"
+  },
+  {
+    "path": "backend/tests/founder-profile.sql",
+    "originalSHA256": null,
+    "finalSHA256": "5c7b8c7cd0f443f4e4c1b82abd9b61d121ba649b2b425e1d9e8c29c17b832c7c",
+    "reason": "Merge recovered targeted Founder API and validation"
+  },
+  {
+    "path": "backend/tests/founder-reads.sql",
+    "originalSHA256": null,
+    "finalSHA256": "1338ffb7b5f4dc16a18efee95bc197be65d98d8e1e9833f1fa58b69b1100d6c4",
+    "reason": "Merge recovered targeted Founder API and validation"
+  },
+  {
+    "path": "backend/tests/validate-founder-windows.py",
+    "originalSHA256": null,
+    "finalSHA256": "2a9452fbb5871cfbcb185c247540887df1fe4b62a1d1ee33d6d5dadb5708ad50",
+    "reason": "Validate final routes, database ownership and integration behavior"
+  },
+  {
+    "path": "new-updated/src/App.jsx",
+    "originalSHA256": "c7683fea56f931f1d70f41563b25710aebf27bb289324a46b06eeb11443ebb29",
+    "finalSHA256": "c104ec6e9ba3da752e4d793386e23a24701c17e3f2d90fd2f58af93dfefa08d0",
+    "reason": "Merge recovered Founder page integration"
+  },
+  {
+    "path": "new-updated/src/api.js",
+    "originalSHA256": "f669e7cf9eb8dc5efa32fba61e2c684efb25a5c18d8f27ce6807ee7c6b95602b",
+    "finalSHA256": "b31e649c990cf8cf6f6912115e0ff227dad085f32cf0c3dd856e3f947a71d85e",
+    "reason": "Correct live Founder session, form or outreach behavior"
+  },
+  {
+    "path": "new-updated/src/components/FounderList.jsx",
+    "originalSHA256": null,
+    "finalSHA256": "233f93f6f944483fbfad94e62572064bec4521764247b10efd2ab62ba627a18b",
+    "reason": "Merge recovered Founder page integration"
+  },
+  {
+    "path": "new-updated/src/context/FounderContext.jsx",
+    "originalSHA256": null,
+    "finalSHA256": "3ccc7751b7edfd4321c2347245de1a67a9c54f11fa2db0865ebeb31c567053e5",
+    "reason": "Merge recovered Founder page integration and apply final reviewed corrections"
+  },
+  {
+    "path": "new-updated/src/context/PrototypeContext.jsx",
+    "originalSHA256": "ebb60fe4fc6cf9a319a2857e72efc4f898b9ac9e6473dec356113ec9b39cb033",
+    "finalSHA256": "3c2606633e5b0dea3e9784eefd26700310b8a4383a3216f3ed711f5fabfb3420",
+    "reason": "Merge recovered Founder page integration"
+  },
+  {
+    "path": "new-updated/src/main.jsx",
+    "originalSHA256": "82af3090817cdca1598955028364504f33e6943243b7ba7f60eeefd56860cc19",
+    "finalSHA256": "c5856c7816f12509b7cd361f537a814217ff6c3752ee948bd089537e4cdbf53b",
+    "reason": "Merge recovered Founder page integration"
+  },
+  {
+    "path": "new-updated/src/pages/BookingSetup.jsx",
+    "originalSHA256": "750c063c88669a04d8433bd1757b3e5f3231c4058225b2dc3890f1c1e92e8afc",
+    "finalSHA256": "8f7e3aa7ba0b61b71dd3e1140c314e2ed0d13c8c1b842b8465b0f401e902fd8e",
+    "reason": "Merge recovered Founder page integration"
+  },
+  {
+    "path": "new-updated/src/pages/Dashboard.jsx",
+    "originalSHA256": "3e163050772a39c1385308251533b7e351036721f569a0801e6919a29f70fdda",
+    "finalSHA256": "73beefdc65cd4d9db595ec16e59f68ea3bde16ba5dcea2ac6fbb3fcf3d05014e",
+    "reason": "Merge recovered Founder page integration and apply final reviewed corrections"
+  },
+  {
+    "path": "new-updated/src/pages/DecisionMakers.jsx",
+    "originalSHA256": "41cfbb016bbdb67e995a531e02597441baa7a89acbdbfd1be7358525cc20736d",
+    "finalSHA256": "0588be73d09793941b101b5e3af9027955a5e3ff1fc31df5c9f5ac538d6ab947",
+    "reason": "Merge recovered Founder page integration and apply final reviewed corrections"
+  },
+  {
+    "path": "new-updated/src/pages/ICPBuilder.jsx",
+    "originalSHA256": "8f0596f44d1002a6a71c2514c06bf8285f639efedf11bdcf06efdec41ef98989",
+    "finalSHA256": "ce4b560316fa9202e051477958483333e7335daf068a3c372f539dabd27c5f04",
+    "reason": "Merge recovered Founder page integration and apply final reviewed corrections"
+  },
+  {
+    "path": "new-updated/src/pages/ICPReview.jsx",
+    "originalSHA256": "0e83ffbca3672720d8c2618540d7a6725dafe4fe70a2c3fbf4f0abb7d84ac617",
+    "finalSHA256": "517a170223ec7a1d348a3eb5f37c6c83f46fd9dca451efbf77f5ff633eab0b0f",
+    "reason": "Merge recovered Founder page integration"
+  },
+  {
+    "path": "new-updated/src/pages/Leads.jsx",
+    "originalSHA256": "3102ded64bb3c49e5cafc6ca1b5655ee9748728782d39ea7f82fc3bf1dde6352",
+    "finalSHA256": "67d0501203b68370463e91dbced978e9e0701710d4e42fbcb902636eea47ff72",
+    "reason": "Merge recovered Founder page integration and apply final reviewed corrections"
+  },
+  {
+    "path": "new-updated/src/pages/Login.jsx",
+    "originalSHA256": "9e490272e055b33b53fdc115e2b163eaeccfe587be35d18f6632f331e4d1d185",
+    "finalSHA256": "55753be80c0a41790da56771e0a78f9dd89a24b30da96b2dada3aa4baad136a0",
+    "reason": "Correct live Founder session, form or outreach behavior"
+  },
+  {
+    "path": "new-updated/src/pages/NextBestAction.jsx",
+    "originalSHA256": "99b528b67e251255bc2c23c8f41b2b3bfd70d5bc46adf4b648c5076a3d757ddd",
+    "finalSHA256": "1111d5c1f43033d1d6f7961023b4ec21e687467979fe65038dc77b3b93bc010e",
+    "reason": "Merge recovered Founder page integration and apply final reviewed corrections"
+  },
+  {
+    "path": "new-updated/src/pages/Outreach.jsx",
+    "originalSHA256": "ea0ef3954013a117960d549e6dc8a66c33543d97f63c4214f5180c9a24540553",
+    "finalSHA256": "d1f461b1c54f0b79233c81cabcfb32d3cb90283546cf28476abe2dbb79c741db",
+    "reason": "Correct live Founder session, form or outreach behavior"
+  },
+  {
+    "path": "new-updated/src/pages/Pipeline.jsx",
+    "originalSHA256": "e2bb62dba42c65cce833a43790789314f1af6069e27820f63e9a0cb7bec11f9b",
+    "finalSHA256": "8f986acac641deaabcd853d624d9e1f03e3431a661a0fe4fb4d3c5d8bf2aa52b",
+    "reason": "Merge recovered Founder page integration and apply final reviewed corrections"
+  },
+  {
+    "path": "new-updated/src/pages/PlansPricing.jsx",
+    "originalSHA256": "680ff261531507aca3e1af1b25d4b47f3fdf153a8d31872cd06ad6f7124ddae4",
+    "finalSHA256": "a2699413d5116afbf8d7e1b5c033423a8c4e19d35af4c39ea1d302d8e103c1b4",
+    "reason": "Merge recovered Founder page integration"
+  },
+  {
+    "path": "new-updated/src/pages/ProspectIntelligence.jsx",
+    "originalSHA256": "dd3f7546615c01ea256937a64db6958610551f0f8de11962da2e4817ba2fc9ce",
+    "finalSHA256": "0d7cc05444f17974a6533ca29a5a11e72632e91b75420428d99f1ec8305912ed",
+    "reason": "Merge recovered Founder page integration and apply final reviewed corrections"
+  },
+  {
+    "path": "new-updated/src/pages/Prospects.jsx",
+    "originalSHA256": "1bbfe334bd920ce97b20ec9cd4ce8028f4d4ecf6ba8bdece49c189a070620147",
+    "finalSHA256": "4599eb3ec17ea0fc5bfb8e8d654015f99fdf77db3f673f3cbfc95b3c026952f6",
+    "reason": "Merge recovered Founder page integration and apply final reviewed corrections"
+  },
+  {
+    "path": "new-updated/src/pages/Reports.jsx",
+    "originalSHA256": "3c6b301a94b95194eed8d1235fdde117cde7f795a9216dab1f00d1a7fec2d509",
+    "finalSHA256": "1b9798ad502be057d2e29f9bff76c17630dc2f851d1e07c3f77d32a42157ea71",
+    "reason": "Merge recovered Founder page integration and apply final reviewed corrections"
+  },
+  {
+    "path": "new-updated/src/pages/SettingsPage.jsx",
+    "originalSHA256": "b7cdd3d87addbdeaac969b2db799e22a798de5244d84689988c046fa9a93dca0",
+    "finalSHA256": "5a9fe9e8edffeb6f30b1dffa2551489c9fb9ae74d99e2987cec47dc5453c5adc",
+    "reason": "Merge recovered Founder page integration and apply final reviewed corrections"
+  },
+  {
+    "path": "new-updated/src/pages/StartupSetup.jsx",
+    "originalSHA256": "fd3fb39f7154bcd6dffbc157eac817059a246f61aa6f0e99071b0afb7bccdf24",
+    "finalSHA256": "fa70f1a90e122440b52eebfa60163dc570ffc877de0c2052aa23deec28dafbe3",
+    "reason": "Merge recovered Founder page integration and apply final reviewed corrections"
+  },
+  {
+    "path": "new-updated/vite.config.js",
+    "originalSHA256": "3b78e9b1fe88abd996e2be7932c317d0ae0b1c054289fe55e6efdc44cae7134d",
+    "finalSHA256": "9f2956b559fb92f4aec6205813847d4ac7d7d0351f34d89a6e1cfe7025fd6d5c",
+    "reason": "Merge recovered Founder page integration"
+  },
+  {
+    "path": "package.json",
+    "originalSHA256": "856ab486341151509104888d41b2f83a2c791edf421d0ce0829677716784fd87",
+    "finalSHA256": "06aec1e021d3729aa04f00577785adb5a1c0215b62f6d03163a18d4a1cfffc10",
+    "reason": "Merge recovered corrected frontend development script"
+  },
+  {
+    "path": "validation-evidence/backend-tests.txt",
+    "originalSHA256": null,
+    "finalSHA256": "cfc2504f1ae6f6125550188be1d71279f1f50cdd9e19714a9a91b7158d6b1079",
+    "reason": "Record source comparison or final validation evidence"
+  },
+  {
+    "path": "validation-evidence/browser-network.json",
+    "originalSHA256": null,
+    "finalSHA256": "ce00f81246185ac6e6557d286f318d0c71f0e77a8d27cd84724cf86ae64d5dc2",
+    "reason": "Record source comparison or final validation evidence"
+  },
+  {
+    "path": "validation-evidence/database-catalog.json",
+    "originalSHA256": null,
+    "finalSHA256": "c6504548f400e51e59efdf9ffefda2716e424257b24f1dda2aff1c58397c6f48",
+    "reason": "Record source comparison or final validation evidence"
+  },
+  {
+    "path": "validation-evidence/founder-query-plans.txt",
+    "originalSHA256": null,
+    "finalSHA256": "b156b5a09beef8c8dfe262a75636dbd8c4aa6e036781b10b4a17cbfbf6dfe292",
+    "reason": "Record source comparison or final validation evidence"
+  },
+  {
+    "path": "validation-evidence/recovery-inventory.md",
+    "originalSHA256": null,
+    "finalSHA256": "14b0049a87db6f3f13841ddfea286d2cb3b41c387c58e3467477adb3cf156f12",
+    "reason": "Record source comparison or final validation evidence"
+  },
+  {
+    "path": "validation-evidence/source-comparison.json",
+    "originalSHA256": null,
+    "finalSHA256": "98146269e1c2bf7c417a2ccacd77a1001e68ed464112c21613b6d0ff680f3488",
+    "reason": "Record source comparison or final validation evidence"
+  }
+]

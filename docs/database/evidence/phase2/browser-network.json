@@ -1,0 +1,590 @@
+[
+  {
+    "path": "auth/login",
+    "method": "OPTIONS",
+    "status": 204,
+    "bytes": 0
+  },
+  {
+    "path": "auth/login",
+    "method": "POST",
+    "status": 200,
+    "bytes": 1976
+  },
+  {
+    "path": "auth/me?view=founder",
+    "method": "OPTIONS",
+    "status": 204,
+    "bytes": 0
+  },
+  {
+    "path": "auth/me?view=founder",
+    "method": "GET",
+    "status": 200,
+    "bytes": 1834
+  },
+  {
+    "path": "dashboard?view=founder",
+    "method": "OPTIONS",
+    "status": 204,
+    "bytes": 0
+  },
+  {
+    "path": "dashboard?view=founder",
+    "method": "GET",
+    "status": 200,
+    "bytes": 2084
+  },
+  {
+    "path": "auth/me?view=founder",
+    "method": "GET",
+    "status": 200,
+    "bytes": 1834
+  },
+  {
+    "path": "pipeline?q=&filter=all&page=1&limit=10",
+    "method": "OPTIONS",
+    "status": 204,
+    "bytes": 0
+  },
+  {
+    "path": "pipeline?q=&filter=all&page=1&limit=10",
+    "method": "GET",
+    "status": 200,
+    "bytes": 1977
+  },
+  {
+    "path": "auth/me?view=founder",
+    "method": "GET",
+    "status": 200,
+    "bytes": 1834
+  },
+  {
+    "path": "next-best-action",
+    "method": "OPTIONS",
+    "status": 204,
+    "bytes": 0
+  },
+  {
+    "path": "next-best-action",
+    "method": "GET",
+    "status": 200,
+    "bytes": 1700
+  },
+  {
+    "path": "auth/me?view=founder",
+    "method": "GET",
+    "status": 200,
+    "bytes": 1834
+  },
+  {
+    "path": "plans",
+    "method": "OPTIONS",
+    "status": 204,
+    "bytes": 0
+  },
+  {
+    "path": "plans",
+    "method": "GET",
+    "status": 200,
+    "bytes": 2508
+  },
+  {
+    "path": "auth/me?view=founder",
+    "method": "GET",
+    "status": 200,
+    "bytes": 1834
+  },
+  {
+    "path": "documents?view=outreach",
+    "method": "OPTIONS",
+    "status": 204,
+    "bytes": 0
+  },
+  {
+    "path": "documents?view=outreach",
+    "method": "GET",
+    "status": 200,
+    "bytes": 1542
+  },
+  {
+    "path": "outreach/approval-status",
+    "method": "OPTIONS",
+    "status": 204,
+    "bytes": 0
+  },
+  {
+    "path": "integrations/status",
+    "method": "OPTIONS",
+    "status": 204,
+    "bytes": 0
+  },
+  {
+    "path": "outreach?limit=25&offset=0",
+    "method": "OPTIONS",
+    "status": 204,
+    "bytes": 0
+  },
+  {
+    "path": "outreach/approval-status",
+    "method": "GET",
+    "status": 200,
+    "bytes": 1571
+  },
+  {
+    "path": "outreach?limit=25&offset=0",
+    "method": "GET",
+    "status": 200,
+    "bytes": 1654
+  },
+  {
+    "path": "outreach/c2bf024e-9e74-49ea-b18c-a067bec45b75",
+    "method": "OPTIONS",
+    "status": 204,
+    "bytes": 0
+  },
+  {
+    "path": "integrations/status",
+    "method": "GET",
+    "status": 200,
+    "bytes": 2025
+  },
+  {
+    "path": "outreach/c2bf024e-9e74-49ea-b18c-a067bec45b75",
+    "method": "GET",
+    "status": 200,
+    "bytes": 2245
+  },
+  {
+    "path": "auth/me?view=founder",
+    "method": "GET",
+    "status": 200,
+    "bytes": 1834
+  },
+  {
+    "path": "prospects?view=founder&q=&order=desc&page=1&limit=25",
+    "method": "OPTIONS",
+    "status": 204,
+    "bytes": 0
+  },
+  {
+    "path": "prospects?view=founder&q=&order=desc&page=1&limit=25",
+    "method": "GET",
+    "status": 200,
+    "bytes": 1687
+  },
+  {
+    "path": "integrations/status",
+    "method": "GET",
+    "status": 200,
+    "bytes": 2025
+  },
+  {
+    "path": "auth/me?view=founder",
+    "method": "GET",
+    "status": 200,
+    "bytes": 1834
+  },
+  {
+    "path": "leads?page=1&limit=25",
+    "method": "OPTIONS",
+    "status": 204,
+    "bytes": 0
+  },
+  {
+    "path": "leads?page=1&limit=25",
+    "method": "GET",
+    "status": 200,
+    "bytes": 1798
+  },
+  {
+    "path": "auth/me?view=founder",
+    "method": "GET",
+    "status": 200,
+    "bytes": 1834
+  },
+  {
+    "path": "decision-makers?q=&page=1&limit=25",
+    "method": "OPTIONS",
+    "status": 204,
+    "bytes": 0
+  },
+  {
+    "path": "decision-makers?q=&page=1&limit=25",
+    "method": "GET",
+    "status": 200,
+    "bytes": 1820
+  },
+  {
+    "path": "auth/me?view=founder",
+    "method": "GET",
+    "status": 200,
+    "bytes": 1834
+  },
+  {
+    "path": "prospects/0c674159-9ba4-4d44-b92b-13d8abf2b3e6?view=founder",
+    "method": "OPTIONS",
+    "status": 204,
+    "bytes": 0
+  },
+  {
+    "path": "prospects/0c674159-9ba4-4d44-b92b-13d8abf2b3e6?view=founder",
+    "method": "GET",
+    "status": 200,
+    "bytes": 2246
+  },
+  {
+    "path": "auth/me?view=founder",
+    "method": "GET",
+    "status": 200,
+    "bytes": 1834
+  },
+  {
+    "path": "reports?type=pilot&period=30",
+    "method": "OPTIONS",
+    "status": 204,
+    "bytes": 0
+  },
+  {
+    "path": "reports?type=pilot&period=30",
+    "method": "GET",
+    "status": 200,
+    "bytes": 1976
+  },
+  {
+    "path": "auth/me?view=founder",
+    "method": "GET",
+    "status": 200,
+    "bytes": 1834
+  },
+  {
+    "path": "settings",
+    "method": "OPTIONS",
+    "status": 204,
+    "bytes": 0
+  },
+  {
+    "path": "settings",
+    "method": "GET",
+    "status": 200,
+    "bytes": 2149
+  },
+  {
+    "path": "settings",
+    "method": "PATCH",
+    "status": 200,
+    "bytes": 1482
+  },
+  {
+    "path": "settings",
+    "method": "GET",
+    "status": 200,
+    "bytes": 2170
+  },
+  {
+    "path": "settings",
+    "method": "PATCH",
+    "status": 200,
+    "bytes": 1482
+  },
+  {
+    "path": "settings",
+    "method": "GET",
+    "status": 200,
+    "bytes": 2167
+  },
+  {
+    "path": "auth/me?view=founder",
+    "method": "GET",
+    "status": 200,
+    "bytes": 1834
+  },
+  {
+    "path": "settings",
+    "method": "GET",
+    "status": 200,
+    "bytes": 2167
+  },
+  {
+    "path": "auth/logout",
+    "method": "OPTIONS",
+    "status": 204,
+    "bytes": 0
+  },
+  {
+    "path": "auth/logout",
+    "method": "POST",
+    "status": 200,
+    "bytes": 1481
+  },
+  {
+    "path": "auth/me?view=founder",
+    "method": "GET",
+    "status": 401,
+    "bytes": 1605
+  },
+  {
+    "path": "auth/login",
+    "method": "POST",
+    "status": 200,
+    "bytes": 1976
+  },
+  {
+    "path": "auth/me?view=founder",
+    "method": "GET",
+    "status": 200,
+    "bytes": 1834
+  },
+  {
+    "path": "dashboard?view=founder",
+    "method": "GET",
+    "status": 200,
+    "bytes": 2083
+  },
+  {
+    "path": "auth/me?view=founder",
+    "method": "GET",
+    "status": 200,
+    "bytes": 1834
+  },
+  {
+    "path": "pipeline?q=&filter=all&page=1&limit=10",
+    "method": "GET",
+    "status": 200,
+    "bytes": 1977
+  },
+  {
+    "path": "auth/me?view=founder",
+    "method": "GET",
+    "status": 200,
+    "bytes": 1834
+  },
+  {
+    "path": "next-best-action",
+    "method": "GET",
+    "status": 200,
+    "bytes": 1700
+  },
+  {
+    "path": "auth/me?view=founder",
+    "method": "GET",
+    "status": 200,
+    "bytes": 1834
+  },
+  {
+    "path": "plans",
+    "method": "GET",
+    "status": 200,
+    "bytes": 2508
+  },
+  {
+    "path": "auth/me?view=founder",
+    "method": "GET",
+    "status": 200,
+    "bytes": 1834
+  },
+  {
+    "path": "documents?view=outreach",
+    "method": "GET",
+    "status": 200,
+    "bytes": 1542
+  },
+  {
+    "path": "outreach/approval-status",
+    "method": "GET",
+    "status": 200,
+    "bytes": 1571
+  },
+  {
+    "path": "integrations/status",
+    "method": "GET",
+    "status": 200,
+    "bytes": 2025
+  },
+  {
+    "path": "outreach?limit=25&offset=0",
+    "method": "GET",
+    "status": 200,
+    "bytes": 1654
+  },
+  {
+    "path": "outreach/4d2a166e-a5be-4a3c-87f5-766e7788babc",
+    "method": "OPTIONS",
+    "status": 204,
+    "bytes": 0
+  },
+  {
+    "path": "outreach/4d2a166e-a5be-4a3c-87f5-766e7788babc",
+    "method": "GET",
+    "status": 200,
+    "bytes": 2244
+  },
+  {
+    "path": "auth/me?view=founder",
+    "method": "GET",
+    "status": 200,
+    "bytes": 1834
+  },
+  {
+    "path": "prospects?view=founder&q=&order=desc&page=1&limit=25",
+    "method": "GET",
+    "status": 200,
+    "bytes": 1687
+  },
+  {
+    "path": "integrations/status",
+    "method": "GET",
+    "status": 200,
+    "bytes": 2025
+  },
+  {
+    "path": "auth/me?view=founder",
+    "method": "GET",
+    "status": 200,
+    "bytes": 1834
+  },
+  {
+    "path": "leads?page=1&limit=25",
+    "method": "GET",
+    "status": 200,
+    "bytes": 1798
+  },
+  {
+    "path": "auth/me?view=founder",
+    "method": "GET",
+    "status": 200,
+    "bytes": 1834
+  },
+  {
+    "path": "decision-makers?q=&page=1&limit=25",
+    "method": "GET",
+    "status": 200,
+    "bytes": 1820
+  },
+  {
+    "path": "auth/me?view=founder",
+    "method": "GET",
+    "status": 200,
+    "bytes": 1834
+  },
+  {
+    "path": "prospects/60297ea9-4818-443e-afd5-609556832980?view=founder",
+    "method": "OPTIONS",
+    "status": 204,
+    "bytes": 0
+  },
+  {
+    "path": "prospects/60297ea9-4818-443e-afd5-609556832980?view=founder",
+    "method": "GET",
+    "status": 200,
+    "bytes": 2246
+  },
+  {
+    "path": "auth/me?view=founder",
+    "method": "GET",
+    "status": 200,
+    "bytes": 1834
+  },
+  {
+    "path": "reports?type=pilot&period=30",
+    "method": "GET",
+    "status": 200,
+    "bytes": 1976
+  },
+  {
+    "path": "auth/me?view=founder",
+    "method": "GET",
+    "status": 200,
+    "bytes": 1834
+  },
+  {
+    "path": "settings",
+    "method": "GET",
+    "status": 200,
+    "bytes": 2149
+  },
+  {
+    "path": "settings",
+    "method": "PATCH",
+    "status": 200,
+    "bytes": 1482
+  },
+  {
+    "path": "settings",
+    "method": "GET",
+    "status": 200,
+    "bytes": 2170
+  },
+  {
+    "path": "settings",
+    "method": "PATCH",
+    "status": 200,
+    "bytes": 1482
+  },
+  {
+    "path": "settings",
+    "method": "GET",
+    "status": 200,
+    "bytes": 2167
+  },
+  {
+    "path": "auth/me?view=founder",
+    "method": "GET",
+    "status": 200,
+    "bytes": 1834
+  },
+  {
+    "path": "settings",
+    "method": "GET",
+    "status": 200,
+    "bytes": 2167
+  },
+  {
+    "path": "auth/logout",
+    "method": "POST",
+    "status": 200,
+    "bytes": 1481
+  },
+  {
+    "path": "auth/me?view=founder",
+    "method": "GET",
+    "status": 401,
+    "bytes": 1605
+  },
+  {
+    "path": "auth/me?view=founder",
+    "method": "GET",
+    "status": 200,
+    "bytes": 1834
+  },
+  {
+    "path": "integrations/status",
+    "method": "GET",
+    "status": 200,
+    "bytes": 2025
+  },
+  {
+    "path": "prospects?view=founder&q=&order=desc&page=1&limit=25",
+    "method": "GET",
+    "status": 200,
+    "bytes": 1687
+  },
+  {
+    "path": "auth/me?view=founder",
+    "method": "GET",
+    "status": 200,
+    "bytes": 1834
+  },
+  {
+    "path": "leads?page=1&limit=25",
+    "method": "GET",
+    "status": 200,
+    "bytes": 1798
+  },
+  {
+    "path": "auth/me?view=founder",
+    "method": "GET",
+    "status": 401,
+    "bytes": 1605
+  }
+]

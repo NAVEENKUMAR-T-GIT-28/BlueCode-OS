@@ -1,0 +1,1 @@
+Fresh and upgraded public schema dumps match. Schema version baseline fd5bebb. anon and authenticated denied EXECUTE; service_role granted and invocation passed on both. Four seeded plans on both. pg_cron excluded.

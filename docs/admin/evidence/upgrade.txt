@@ -1,0 +1,1 @@
+Passed populated baseline migration, mismatch rollback, delivery tenant derivation, preflight execution, repeated Testing seed, conflict rollback, four existing plans unchanged, SQL fixtures on both install paths and public schema/ACL parity. Referenced Testing Plan retirement rejected; eligible retirement and Admin upgrade passed. pg_cron excluded.

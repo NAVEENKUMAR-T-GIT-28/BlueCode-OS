@@ -1,0 +1,1 @@
+Passed populated baseline migration, mismatch rollback, delivery tenant derivation, preflight execution, repeated Testing seed, conflict rollback, four existing plans unchanged, SQL fixtures on both install paths and public schema/ACL parity. Synthetic mock table empty with zero normal incoming dependencies. pg_cron excluded.

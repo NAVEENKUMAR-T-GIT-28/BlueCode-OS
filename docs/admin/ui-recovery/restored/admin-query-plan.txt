@@ -1,0 +1,10 @@
+Aggregate  (cost=8.34..8.35 rows=1 width=40) (actual time=0.347..0.348 rows=1.00 loops=1)
+  Buffers: shared hit=25
+  ->  Index Scan using usage_startup_kind_idx on usage_events  (cost=0.28..8.34 rows=1 width=20) (actual time=0.069..0.213 rows=1205.00 loops=1)
+        Index Cond: ((startup_id = 'c5e293f9-5c6e-4da3-85cb-bb380518ed2a'::uuid) AND (created_at >= '2020-01-01 05:30:00+05:30'::timestamp with time zone) AND (created_at < '2020-01-02 05:30:00+05:30'::timestamp with time zone))
+        Index Searches: 1
+        Buffers: shared hit=25
+Planning:
+  Buffers: shared hit=119
+Planning Time: 2.173 ms
+Execution Time: 0.423 ms

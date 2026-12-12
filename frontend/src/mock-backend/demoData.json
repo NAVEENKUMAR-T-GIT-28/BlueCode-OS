@@ -1,0 +1,50 @@
+{
+  "user": {
+    "id": "demo-founder-1",
+    "name": "Alex Demo",
+    "email": "founder@example.com",
+    "password":"password"
+  },
+  "workspace": {
+    "account": {
+      "name": "Alex Demo",
+      "email": "founder@example.com"
+    },
+    "startup": {
+      "companyName": "BlueCode OS Demo",
+      "website": "https://bluecode.example",
+      "product": "Sales Intelligence Platform",
+      "problemSolved": "Helping founders identify high-intent prospects and automate verified outreach",
+      "geography": "India",
+      "documents": [],
+      "objective": "Book Qualified Discovery Conversations",
+      "trialCompleted": true,
+      "completedBillingMonths": 1
+    },
+    "icp": {
+      "industries": ["B2B SaaS", "Technology", "Cloud Software"],
+      "roles": ["VP of Operations", "Founder", "Head of Growth", "Director of Sales"],
+      "targetCompanySizes": ["11-50", "51-200", "201-500"],
+      "targetLocations": ["Bengaluru, India", "Chennai, India", "Hyderabad, India", "Mumbai, India", "Pune, India"],
+      "painPoints": "Difficulty identifying active buyer signals and manual personalized outreach",
+      "objective": "Book Qualified Discovery Conversations",
+      "discoveryCriteria": {
+        "industry": ["B2B SaaS", "Technology", "Cloud Software"],
+        "decisionMakerRoles": ["VP of Operations", "Founder", "Head of Growth", "Director of Sales"]
+      }
+    },
+    "icpDraft": null,
+    "bookingUrl": "https://cal.com/founder/demo-discovery",
+    "selectedPlan": "Growth",
+    "accountCreated": true,
+    "selectedProspectId": "p1",
+    "setupComplete": true,
+    "icpApproved": true
+  },
+  "subscription": {
+    "plan": "Growth",
+    "status": "trialing",
+    "endsAt": "2027-12-31T23:59:59.000Z",
+    "checkoutEnabled": false
+  }
+}
