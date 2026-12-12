@@ -164,3 +164,12 @@ For every session update task checkboxes, changed files, actual commands/results
 - User verified Sprint 2 onboarding and ICP approval; commit 5dc67f4 / checkpoint/bc-01-sprint-2. Trial claim, multi-ICP and session security acceptance still open.
 - Restore Scalar /reference and use backend/docs/openapi.json as the single active contract. Update paths, request/response schemas, cookie security and tests in every module patch. Do not advertise deferred routes.
 - Run pnpm openapi:validate, node --test tests/openapi.test.js and pnpm check each sprint. Structural tests do not replace runtime contract tests.
+
+### BC-07 Sprint 1 — subscription foundation
+
+- BC-01 Sprint 2 checkpoint 5dc67f4: onboarding and ICP approval verified by Founder.
+- Added catalog, effective entitlement read, history, trial cancellation and fail-closed checkout. Restored pricing UI and updated OpenAPI.
+- Paid lifecycle, atomic allowances, multi-ICP, popup, usage UI, historical report access and runtime tests remain open. No payment activation.
+- Legacy SQL cleanup is a separate explicit backup command after checking references.
+
+- Founder verified active trial, pricing catalog, frontend build, backend smoke and OpenAPI checks; legacy SQL folder removed with backup. Trial card now displays active status and expiry instead of a claim button. UI runtime recheck pending.

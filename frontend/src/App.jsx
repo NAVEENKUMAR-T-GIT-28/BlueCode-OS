@@ -140,7 +140,7 @@ export default function App() {
       />
       <Route element={<RequireAuth><FlowGate><AppLayout /></FlowGate></RequireAuth>}>
         <Route path="/dashboard" element={<OnboardingHome />} />
-        <Route path="/plans-pricing" element={<OnboardingHome plans />} />
+        <Route path="/plans-pricing" element={<PlansPricing />} />
         <Route path="/prospects" element={<OnboardingHome unavailable="Prospects" />} />
         <Route path="/prospects/:id" element={<OnboardingHome unavailable="ProspectIntelligence" />} />
         <Route path="/leads" element={<OnboardingHome unavailable="Leads" />} />
