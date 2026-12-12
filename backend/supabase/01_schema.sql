@@ -97,7 +97,6 @@ create table icps (
   unique (id, startup_id)
 );
 create index icps_startup_idx on icps (startup_id);
-create unique index icps_one_active_idx on icps (startup_id) where is_approved;  -- one approved ICP per startup (MVP)
 
 -- â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ 4. PROSPECTS â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 create table prospects (
@@ -429,8 +428,7 @@ begin
   values (v_startup_id, trim(p_name), lower(trim(p_email)), p_password_hash, 'owner')
   returning * into v_user;
 
-  insert into subscriptions (startup_id, plan_code, status, ends_at)
-  values (v_startup_id, 'trial', 'trialing', p_trial_ends_at);
+  -- Trial is claimed separately.
 
   insert into mailbox_connections (startup_id, provider)
   values (v_startup_id, 'google'), (v_startup_id, 'microsoft');
@@ -784,8 +782,7 @@ create trigger followup_history before insert or update on followup_sequences fo
 create function queue_gmail_followup(mid uuid, submitted timestamptz) returns void language sql set search_path=public,pg_temp as $$
  insert into followup_sequences(startup_id,outreach_id,original_id,original_sent_at,next_at,first_body,final_body)
  select m.startup_id,o.id,m.id,submitted,submitted,
- 'Hello, I wanted to follow up on my earlier email about ' || p.company || '. Would a brief conversation be useful?',
- 'Hello, one final follow-up on my earlier note about ' || p.company || '. If the timing is not right, I will leave it here. Thank you for your time.'
+ '', ''
  from mail_messages m join outreach o on o.id=m.outreach_id and o.startup_id=m.startup_id
  join prospects p on p.id=o.prospect_id
  where m.id=mid and m.submission='SUBMITTED' and m.thread_id is not null and m.gmail_id is not null and m.request_key='outreach:'||o.id
@@ -1593,7 +1590,7 @@ begin
   select * into draft from icps where startup_id=sid order by created_at desc,id limit 1 for update;
   if criteria is null then
     if draft.id is null then raise no_data_found; end if;
-    if reviewed_at is not null and draft.updated_at<>reviewed_at then
+    if reviewed_at is null or draft.updated_at<>reviewed_at then
       raise exception 'Criteria changed. Reload the review.' using errcode='P0001';
     end if;
   else
@@ -1615,7 +1612,7 @@ begin
   elsif draft.id is null then
     select p.max_icps into cap from subscriptions s join plans p on p.code=s.plan_code
       where s.startup_id=sid order by s.created_at desc,s.id desc limit 1;
-    if (select count(*) from icps where startup_id=sid)>=coalesce(cap,0) then
+    if (select count(*) from icps where startup_id=sid)>=coalesce(cap,1) then
       raise exception 'ICP allowance exhausted' using errcode='P0001';
     end if;
     insert into icps(startup_id,name,industries,roles,geography,company_size,pain_points,target_company_types,objective,exclusions)
@@ -1645,5 +1642,106 @@ end $$;
 create trigger founder_booking_stage before update of booking_url on public.startups
 for each row execute function public.guard_founder_booking();
 create or replace function public.bluecode_schema_version() returns integer
-language sql stable security definer set search_path=public,pg_temp as $$ select 13 $$;
+language sql stable security definer set search_path=public,pg_temp as $$ select 14 $$;
+commit;
+
+-- Final HLD/LLD foundation. Fresh install only.
+begin;
+alter table startups add column onboarding_completed_at timestamptz,
+ add column trial_offer_dismissed_at timestamptz;
+alter table subscriptions add column cancelled_at timestamptz,
+ add column cancel_at_period_end boolean not null default false,
+ add constraint subscription_period_valid check(ends_at is not null and ends_at>started_at),
+ add constraint subscription_trial_kind check(status<>'trialing' or plan_code='trial');
+create unique index subscription_one_trial on subscriptions(startup_id) where plan_code='trial';
+create unique index subscription_one_live on subscriptions(startup_id) where status in ('active','trialing');
+alter table subscriptions add unique(id,startup_id);
+create function claim_founder_trial(sid uuid, actor uuid) returns subscriptions
+language plpgsql set search_path=pg_catalog,public,pg_temp as $$
+declare result subscriptions; w startups;
+begin
+ select * into strict w from startups where id=sid for update;
+ if not exists(select 1 from users where id=actor and startup_id=sid) or w.status<>'active' then raise exception 'Denied'; end if;
+ if w.onboarding_completed_at is null or not w.setup_complete or not exists(select 1 from icps where startup_id=sid and is_approved) then raise exception 'Complete onboarding'; end if;
+ select * into result from subscriptions where startup_id=sid and plan_code='trial';
+ if found then return result; end if;
+ if exists(select 1 from subscriptions where startup_id=sid) then raise exception 'Trial unavailable'; end if;
+ insert into subscriptions(startup_id,plan_code,status,started_at,ends_at) values(sid,'trial','trialing',now(),now()+interval '15 days') returning * into result;
+ return result;
+end $$;
+create table founder_sessions(
+ id uuid primary key default gen_random_uuid(), startup_id uuid not null, user_id uuid not null,
+ refresh_digest text not null unique, created_at timestamptz not null default now(), expires_at timestamptz not null,
+ revoked_at timestamptz, foreign key(user_id,startup_id) references users(id,startup_id) on delete cascade,
+ check(expires_at>created_at));
+create table auth_challenges(
+ id uuid primary key default gen_random_uuid(), startup_id uuid not null,user_id uuid not null,
+ otp_digest text not null, reset_digest text unique, attempts int not null default 0 check(attempts between 0 and 5),
+ created_at timestamptz not null default now(), expires_at timestamptz not null, verified_at timestamptz,
+ reset_expires_at timestamptz, consumed_at timestamptz,
+ foreign key(user_id,startup_id) references users(id,startup_id) on delete cascade,check(expires_at>created_at));
+create index auth_challenges_user on auth_challenges(user_id,created_at desc);
+create index founder_sessions_user on founder_sessions(user_id,expires_at);
+create table discovery_jobs(
+ id uuid primary key default gen_random_uuid(),startup_id uuid not null,icp_id uuid not null,
+ criteria_snapshot jsonb not null,request_key text not null,requested_count int not null check(requested_count in (25,50,100)),
+ status text not null default 'queued' check(status in ('queued','discovering','qualifying','finding_contacts','completed','partial','paused','failed','cancelled')),
+ created_at timestamptz not null default now(),finished_at timestamptz,lease_until timestamptz,last_error text,
+ unique(id,startup_id),unique(startup_id,request_key),foreign key(icp_id,startup_id) references icps(id,startup_id));
+create unique index discovery_one_running on discovery_jobs(startup_id,icp_id) where status in ('queued','discovering','qualifying','finding_contacts');
+create table prospect_icps(
+ startup_id uuid not null,prospect_id uuid not null,icp_id uuid not null,created_at timestamptz not null default now(),
+ primary key(startup_id,prospect_id,icp_id),foreign key(prospect_id,startup_id) references prospects(id,startup_id) on delete cascade,
+ foreign key(icp_id,startup_id) references icps(id,startup_id));
+create table prospect_evaluations(
+ id uuid primary key default gen_random_uuid(),startup_id uuid not null,prospect_id uuid not null,icp_id uuid not null,
+ discovery_job_id uuid,criteria_snapshot jsonb not null, scoring_version text not null,prompt_version text not null,
+ mode text not null check(mode in ('icp_fit_only','full')), status text not null check(status in ('unscored','fit_processing','fit_passed','fit_failed','insufficient_data','intelligence_pending','intelligence_processing','qualified','not_qualified','failed')),
+ fit_score int check(fit_score between 0 and 100), final_score int check(final_score between 0 and 100),
+ components jsonb not null default '{}',evidence jsonb not null default '[]',reason text,operation_key text,
+ created_at timestamptz not null default now(),completed_at timestamptz,unique(id,startup_id),
+ foreign key(prospect_id,startup_id) references prospects(id,startup_id) on delete cascade,
+ foreign key(icp_id,startup_id) references icps(id,startup_id),foreign key(discovery_job_id,startup_id) references discovery_jobs(id,startup_id),
+ foreign key(startup_id,operation_key) references usage_events(startup_id,operation_key));
+create index evaluations_latest on prospect_evaluations(startup_id,prospect_id,created_at desc);
+alter table campaign_templates add column name text not null default 'Default',add column settings jsonb not null default '{}',add column version int not null default 1 check(version>0),add column active boolean not null default true;
+create table outreach_batches(
+ id uuid primary key default gen_random_uuid(),startup_id uuid not null,user_id uuid not null,request_key text not null,
+ requested_count int not null check(requested_count between 1 and 10),settings jsonb not null default '{}',
+ status text not null default 'queued',created_at timestamptz not null default now(),unique(id,startup_id),unique(startup_id,request_key),
+ foreign key(user_id,startup_id) references users(id,startup_id));
+alter table outreach add column batch_id uuid,add column evaluation_id uuid,
+ add foreign key(batch_id,startup_id) references outreach_batches(id,startup_id),
+ add foreign key(evaluation_id,startup_id) references prospect_evaluations(id,startup_id);
+create table outreach_draft_revisions(
+ id uuid primary key default gen_random_uuid(),startup_id uuid not null,outreach_id uuid not null,
+ stage smallint not null default 0 check(stage between 0 and 2),revision int not null check(revision>0),
+ subject text not null,body text not null,recipient text not null,content_hash text not null,
+ context_snapshot jsonb not null default '{}',settings jsonb not null default '{}',approved_by uuid,approved_at timestamptz,
+ created_at timestamptz not null default now(),unique(outreach_id,stage,revision),unique(id,startup_id),
+ foreign key(outreach_id,startup_id) references outreach(id,startup_id) on delete cascade,
+ foreign key(approved_by,startup_id) references users(id,startup_id),check((approved_by is null)=(approved_at is null)));
+create table outreach_restrictions(
+ startup_id uuid not null references startups(id) on delete cascade,domain text not null,
+ outreach_id uuid, state text not null check(state in ('reserved','uncertain','contacted','suppressed')),
+ created_at timestamptz not null default now(),first_contacted_at timestamptz,
+ primary key(startup_id,domain),check(domain=lower(btrim(domain)) and domain<>''),
+ foreign key(outreach_id,startup_id) references outreach(id,startup_id) on delete set null(outreach_id));
+alter table mail_messages add column draft_revision_id uuid,add column body text,add column accepted_at timestamptz,
+ add column internet_message_id text,add column in_reply_to text,
+ add foreign key(draft_revision_id,startup_id) references outreach_draft_revisions(id,startup_id);
+create unique index mail_one_dispatch on mail_messages(startup_id) where submission in ('SENDING','DELIVERY_UNKNOWN');
+create index mail_accepted_period on mail_messages(startup_id,accepted_at) where submission='SUBMITTED';
+-- Disable old automatic campaign and follow-up dispatch entry points until explicit-send services replace them.
+revoke execute on function claim_campaign_delivery(),claim_due_followup(),reserve_followup_message(uuid,uuid,jsonb) from service_role;
+-- New tables are backend-only, consistent with the existing Supabase service-role model.
+do $$ declare t text; begin
+ foreach t in array array['founder_sessions','auth_challenges','discovery_jobs','prospect_icps','prospect_evaluations','outreach_batches','outreach_draft_revisions','outreach_restrictions'] loop
+ execute format('alter table public.%I enable row level security',t);
+ execute format('revoke all on public.%I from public,anon,authenticated',t);
+ execute format('grant select,insert,update,delete on public.%I to service_role',t);
+ end loop;
+end $$;
+revoke all on function claim_founder_trial(uuid,uuid) from public,anon,authenticated;
+grant execute on function claim_founder_trial(uuid,uuid) to service_role;
 commit;
