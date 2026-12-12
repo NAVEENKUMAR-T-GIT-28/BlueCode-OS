@@ -1,0 +1,179 @@
+#requires -Version 7.0
+# Run in a new pwsh process. Optional real inference uses only local Ollama and Langfuse.
+# Default verifies through 3A.4. Select synthetic E2E with -IncludeE2E or
+# synthetic plus live E2E with -LiveOllamaBaseUrl http://127.0.0.1:11400.
+param([string]$LiveOllamaBaseUrl, [switch]$RecoveryOnly, [switch]$IncludeE2E)
+$ErrorActionPreference='Stop'
+$PSNativeCommandUseErrorActionPreference=$false
+Set-Location (Join-Path $PSScriptRoot '..')
+if ((git rev-parse --show-toplevel) -ne "$env:USERPROFILE/Downloads/Bluecode-OS".Replace('\','/')) { throw 'Unexpected repository' }
+if ((git branch --show-current) -ne 'main') { throw 'Expected main branch' }
+$schema21='56ae790:backend/supabase/01_schema.sql'
+if ((git cat-file -t $schema21) -ne 'blob' -or $LASTEXITCODE -ne 0) { throw "Missing historical schema: $schema21" }
+$runE2E=$IncludeE2E -or $LiveOllamaBaseUrl
+if ($RecoveryOnly -and $runE2E) { throw 'Recovery checks are local fixtures only' }
+if ($runE2E -and !(Test-Path -LiteralPath 'tests/qualification-e2e.mjs' -PathType Leaf)) { throw 'Missing qualification E2E fixture' }
+$env:RUN_DB_INTEGRATION='false'
+$env:DOTENV_CONFIG_PATH='NUL'
+$env:SUPABASE_URL='https://fixture.invalid'
+$env:SUPABASE_SERVICE_ROLE_KEY='test-only-key'
+$env:JWT_SECRET='test-only-fixture-secret-with-at-least-32-chars'
+$env:NODE_ENV='test'
+if ($LiveOllamaBaseUrl -and $LiveOllamaBaseUrl -notmatch '^http://127\.0\.0\.1:[0-9]{1,5}$') {
+  throw 'Use an explicit loopback Ollama URL'
+}
+function Assert-VerificationStep([string]$Step) { if($LASTEXITCODE -ne 0){throw "$Step failed"} }
+if ($RecoveryOnly) {
+  node --check tests/qualification-concurrency.mjs
+  Assert-VerificationStep 'Recovery harness syntax'
+  node --test tests/ai-runtime-accounting.test.js tests/ai-runtime-integration.test.js
+  Assert-VerificationStep 'Runtime accounting and replay'
+} else {
+if ((pnpm --version) -ne '9.15.0') { throw 'Resolve the backend packageManager pin before running checks' }
+pnpm check
+Assert-VerificationStep 'Syntax and import'
+node --test tests/core-readiness.test.js
+Assert-VerificationStep 'Readiness'
+pnpm openapi:validate
+Assert-VerificationStep 'OpenAPI structure'
+node --test tests/openapi.test.js
+Assert-VerificationStep 'OpenAPI tests'
+$tests=@(Get-ChildItem ./tests/ai-runtime-*.test.js | ForEach-Object { $_.FullName })
+if(!$tests.Count){throw 'Missing AI tests'}
+node --test $tests
+Assert-VerificationStep 'AI runtime'
+}
+$canonical=(Get-Content -Raw supabase/01_schema.sql).Replace("`r","").TrimEnd()
+$deployed=(Get-Content -Raw supabase/upgrade_21_to_22.sql).Replace("`r","").TrimEnd()
+$upgrade=(Get-Content -Raw supabase/upgrade_22_to_23.sql).Replace("`r","").TrimEnd()
+if (!$canonical.Contains($deployed)) {throw 'Deployed schema 22 differs'}
+if (!$canonical.EndsWith($upgrade,[StringComparison]::Ordinal)) {throw 'Schema and upgrade differ'}
+
+$name='bc03-3a3-'+[guid]::NewGuid().ToString('N')
+$root=Join-Path $env:TEMP $name
+$dataDir=Join-Path $root 'data'
+$port=0
+$pass=Join-Path $root 'local-only'
+function Assert-LocalCommand {if($LASTEXITCODE -ne 0){throw "Failed $LASTEXITCODE"}}
+
+if ((initdb --version) -notmatch 'PostgreSQL.*18\.') { throw 'Use PostgreSQL 18' }
+if (Test-Path -LiteralPath $root) { throw 'Temporary path already exists' }
+$probe=[System.Net.Sockets.TcpListener]::new([System.Net.IPAddress]::Loopback,$port)
+$probe.Start()
+$port=$probe.LocalEndpoint.Port
+$probe.Stop()
+$pgArgs=@('-X','-w','-h','127.0.0.1','-p',"$port",'-U','bc03_local','-v','ON_ERROR_STOP=1')
+New-Item -ItemType Directory -Path $root | Out-Null
+$savedPassword=$env:PGPASSWORD
+$env:PGPASSWORD=[guid]::NewGuid().ToString('N')
+[IO.File]::WriteAllText($pass,$env:PGPASSWORD)
+$started=$false
+try {
+ initdb -D $dataDir -U bc03_local --auth=scram-sha-256 --pwfile=$pass -E UTF8 --locale=C --no-sync | Out-Null
+ Assert-LocalCommand
+ pg_ctl -D $dataDir -l "$root\log" -o "-h 127.0.0.1 -p $port" -w start
+ Assert-LocalCommand
+ $started=$true
+ $actual=psql @pgArgs -d postgres -Atc "show data_directory"
+ Assert-LocalCommand
+ if ([IO.Path]::GetFullPath($actual) -ne $dataDir) { throw 'Wrong database' }
+ psql @pgArgs -d postgres -c 'select inet_server_addr(),inet_server_port(),version()' -c 'create role anon; create role authenticated; create role service_role bypassrls;' -c 'create database upgrade_test' -c 'create database fresh_test'
+ Assert-LocalCommand
+ foreach($database in @('upgrade_test','fresh_test')) {
+  psql @pgArgs -d $database -c 'create schema extensions; create extension pgcrypto schema extensions; grant usage on schema extensions to service_role;'
+  Assert-LocalCommand
+ }
+
+ # Use the original checkpoint, never the current schema as an upgrade.
+ git show $schema21 | Set-Content -LiteralPath "$root\schema21.sql" -Encoding utf8NoBOM
+ Assert-LocalCommand
+ psql @pgArgs -q -d upgrade_test -f "$root\schema21.sql" -f supabase/02_seed.sql -c 'select public.bluecode_schema_version()'
+ Assert-LocalCommand
+@'
+set role service_role;
+insert into startups(id,company_name,setup_complete,product,problem_solved) values(gen_random_uuid(),'Fixture',true,'Product','Problem') returning id as sid \gset
+insert into users(startup_id,name,email,password_hash) values(:'sid','Synthetic',:'sid'||'@example.invalid','unused') returning id as actor \gset
+insert into subscriptions(startup_id,plan_code,ends_at) values(:'sid','trial',now()+interval '1 day');
+select (public.founder_manage_icp(:'sid',:'actor',null,'{"industries":["IT"],"roles":["Owner"],"company_size":"11-50","geography":"India","pain_points":"Time","target_company_types":"B2B","name":"Test","objective":"Book qualified discovery conversations"}',null)).id as iid \gset
+select (public.founder_manage_icp(:'sid',:'actor',:'iid',null,updated_at)).approved_at as approved from icps where id=:'iid' \gset
+insert into prospects(startup_id,company,industry,location,company_size,description) values(:'sid','Synthetic','IT','India','11-50','B2B company') returning id as pid \gset
+insert into prospect_icps values(:'sid',:'pid',:'iid',default);
+update icps set geography='Edited' where id=:'iid';
+select is_approved,approved_at=updated_at as current_revision from icps where id=:'iid';
+select public.begin_fit_evaluation(:'sid',:'actor',:'pid',:'iid',null,'stale') #>> '{input,criteria,geography,0}' as accepted_geography;
+select status,icp_revision=:'approved' as used_old_approval from prospect_evaluations where startup_id=:'sid';
+select (public.founder_manage_icp(:'sid',:'actor',null,
+  (to_jsonb(i) || '{"name":"Unchanged","geography":"India"}'::jsonb),null)).id as kept from icps i where id=:'iid' \gset
+select (public.founder_manage_icp(:'sid',:'actor',:'kept',null,updated_at)).is_approved from icps where id=:'kept';
+insert into prospect_icps values(:'sid',:'pid',:'kept',default);
+-- Real schema 21 reservations carried across both upgrades.
+select public.begin_fit_evaluation(:'sid',:'actor',:'pid',:'kept',null,'prior-jobless')->>'evaluationId' as prior \gset
+insert into prospects(startup_id,company) values(:'sid','Job fixture') returning id as other \gset
+insert into prospect_icps values(:'sid',:'other',:'kept',default);
+insert into discovery_jobs(startup_id,icp_id,criteria_snapshot,request_key,requested_count)
+values(:'sid',:'kept','{}','prior-job',25) returning id as job \gset
+select public.begin_fit_evaluation(:'sid',:'actor',:'other',:'kept',:'job','prior-linked')->>'evaluationId' as linked \gset
+'@ | psql @pgArgs -d upgrade_test
+ Assert-LocalCommand
+ $catalog='select md5(jsonb_agg(p order by code)::text) from plans p'
+ $before=psql @pgArgs -d upgrade_test -Atc $catalog
+ Assert-LocalCommand
+ $history='select md5(jsonb_agg(e order by id)::text) from prospect_evaluations e'
+ $prior=psql @pgArgs -d upgrade_test -Atc $history
+ Assert-LocalCommand
+ psql @pgArgs -d upgrade_test -q -f supabase/upgrade_21_to_22.sql
+ Assert-LocalCommand
+ psql @pgArgs -d upgrade_test -q -f supabase/upgrade_22_to_23.sql
+ Assert-LocalCommand
+ $retained=psql @pgArgs -d upgrade_test -Atc $history
+ Assert-LocalCommand
+ if (!$prior -or $prior -ne $retained) {throw 'Migration changed evaluation history'}
+ 'PASS schema 21 in-flight rows unchanged across upgrades'
+ psql @pgArgs -d fresh_test -q -f supabase/01_schema.sql -f supabase/02_seed.sql
+ Assert-LocalCommand
+ foreach($database in @('upgrade_test','fresh_test')) {
+   $after=psql @pgArgs -d $database -Atc $catalog
+   Assert-LocalCommand
+   if(!$before -or $before -ne $after){throw 'Catalog changed'}
+   if ($RecoveryOnly) {
+     node tests/qualification-concurrency.mjs $port $database $dataDir --recovery-only
+     Assert-LocalCommand
+     continue
+   }
+   psql @pgArgs -d $database -f tests/qualification-integrity.sql
+   Assert-LocalCommand
+   psql @pgArgs -d $database -f tests/qualification-tenants.sql
+   Assert-LocalCommand
+   node tests/qualification-concurrency.mjs $port $database $dataDir
+   Assert-LocalCommand
+   if (!$runE2E) { continue }
+   if ($LiveOllamaBaseUrl -and $database -eq 'fresh_test') {
+     node --env-file=.env tests/qualification-e2e.mjs $port $database $dataDir $LiveOllamaBaseUrl
+   } else {
+     node tests/qualification-e2e.mjs $port $database $dataDir
+   }
+   Assert-LocalCommand
+ }
+ if ($RecoveryOnly) { return }
+ $repeat=psql @pgArgs -d upgrade_test -f supabase/upgrade_22_to_23.sql 2>&1
+ if ($LASTEXITCODE -eq 0 -or "$repeat" -notmatch 'Expected schema 22') { throw 'Incorrect migration precondition' }
+ 'PASS repeated upgrade refused'
+
+} finally {
+ $env:PGPASSWORD=$savedPassword
+ if ($started) {
+   pg_ctl -D $dataDir -m fast -w stop
+   Assert-LocalCommand
+ }
+ if ((Get-Item -LiteralPath $root).LinkType -or (Resolve-Path -LiteralPath $root).Path -ne (Join-Path $env:TEMP $name) -or (Test-Path -LiteralPath "$dataDir\postmaster.pid")) {throw 'Cleanup guard'}
+ Remove-Item -LiteralPath $root -Recurse -Force
+ "Temporary cluster directory remains: $(Test-Path -LiteralPath $root)"
+}
+
+git --no-pager diff --check
+Assert-VerificationStep 'Git whitespace'
+git --no-pager diff --stat
+git status --short
+# Keep baseline legacy failures visible and propagate the actual exit status.
+pnpm test
+exit $LASTEXITCODE

@@ -1,0 +1,197 @@
+// Only run from verify-qualification.ps1 in the synthetic, loopback-only cluster.
+import {execFile} from 'node:child_process';
+import {promisify} from 'node:util';
+import {randomUUID} from 'node:crypto';
+import {resolve} from 'node:path';
+import assert from 'node:assert/strict';
+import {createAccounting} from '../src/ai/runtime/accounting.js';
+import {createEngine} from '../src/ai/runtime/engine.js';
+
+const [port,database,dataDir]=process.argv.slice(2);
+const recoveryOnly=process.argv[5]==='--recovery-only';
+assert.ok(['upgrade_test','fresh_test'].includes(database) && /^\d+$/.test(port));
+assert.match(dataDir, /[\\/]bc03-3a3-[a-f0-9]{32}[\\/]data$/);
+const exec=promisify(execFile);
+async function query(sql) {
+  const {stdout}=await exec('psql',[
+    '-X','-qAtw','-h','127.0.0.1','-p',port,'-d',database,'-U','bc03_local',
+    '-v','ON_ERROR_STOP=1','-c',sql
+  ],{windowsHide:true,timeout:30000});
+  return stdout.trim();
+}
+assert.equal(resolve(await query('show data_directory')),resolve(dataDir));
+assert.equal(await query("select inet_server_addr()='127.0.0.1'::inet and bluecode_schema_version()=23"),'t');
+const service="set role service_role; set statement_timeout='15s';";
+const run=sql=>query(service+sql);
+
+// Transaction A holds the real business locks. B starts its competing call only
+// after A signals readiness. A must observe B blocked by its own backend PID
+// before committing. Advisory locks are distinct signals, never the contested lock.
+async function race(label,first,second,expected) {
+  const signal=id=>`select pid from pg_locks where locktype='advisory' and granted
+    and classid=0 and objid=${id} and database=(select oid from pg_database where datname=current_database())`;
+  const waitFor=condition=>`do $$ begin
+    for attempt in 1..1000 loop
+      if ${condition} then return; end if;
+      perform pg_sleep(0.01);
+    end loop;
+    raise exception 'Concurrency barrier timeout';
+  end $$;`;
+  const start="begin; select pg_backend_pid();";
+  const a=run(`${start} ${first}
+    select pg_advisory_xact_lock(31001);
+    ${waitFor(`exists (${signal(31002)} and pg_backend_pid()=any(pg_blocking_pids(pid)))`)}
+    commit;`);
+  const b=run(`${start} select pg_advisory_xact_lock(31002);
+    ${waitFor(`exists (${signal(31001)})`)}
+    ${second} commit;`);
+  const outcomes=await Promise.allSettled([a,b]);
+  for (const outcome of outcomes) if(outcome.status==='rejected') throw outcome.reason;
+  const sessions=outcomes.map(x=>x.value.split(/\s+/));
+  assert.notEqual(sessions[0][0],sessions[1][0]);
+  assert.deepEqual(sessions.map(x=>x.slice(1).join(' ')),expected,label);
+  console.log('PASS',database,label,'blocked sessions',sessions.map(x=>x[0]).join('/'),expected.join('/'));
+}
+
+const uuid=()=>`'${randomUUID()}'`;
+const sid=uuid(),actor=uuid(),iid=uuid(),pid=uuid();
+const identity=`${sid},${actor}`;
+const criteria='{"name":"Test","industries":["IT"],"roles":["Owner"],"company_size":"11-50","geography":"India","pain_points":"Time","target_company_types":"B2B"}';
+await run(`
+  insert into startups(id,company_name,setup_complete,product,problem_solved)
+    values(${sid},'Race',true,'Product','Problem');
+  insert into users(id,startup_id,name,email,password_hash)
+    values(${actor},${sid},'Test',${sid}||'@example.invalid','unused');
+  insert into subscriptions(startup_id,plan_code,ends_at) values(${sid},'trial',now()+interval '1 day');
+  insert into icps(id,startup_id,industries,roles,company_size,geography,pain_points,target_company_types)
+    values(${iid},${sid},array['IT'],array['Owner'],'11-50','India','Time','B2B');
+  insert into prospects(id,startup_id,company) values(${pid},${sid},'Candidate');
+  insert into prospect_icps(startup_id,prospect_id,icp_id) values(${sid},${pid},${iid});
+`);
+const manage=body=>`select (founder_manage_icp(${identity},${iid},${body},updated_at)).is_approved
+  from icps where id=${iid};`;
+assert.equal(await run(manage('null')),'t');
+const begin=key=>`begin_fit_evaluation(${identity},${pid},${iid},null,'${key}')`;
+const expectError=(call,message)=>`do $$ begin
+  perform ${call};
+  raise exception 'Unexpected success';
+exception when raise_exception then
+  if sqlerrm <> '${message}' then raise; end if;
+end $$; select 'rejected';`;
+await race('logical duplicate',`select ${begin('race-a')} ? 'evaluationId';`,
+  expectError(begin('race-b'),'Duplicate evaluation'),['t','rejected']);
+assert.equal(await run(`select count(*) from prospect_evaluations where startup_id=${sid};`),'1');
+assert.equal(await run(`select count(*) from usage_events where startup_id=${sid};`),'0');
+
+// Separate complete, synthetic ledger controls. Production snapshots remain unchanged.
+async function ledgerFixture() {
+  const company=uuid(),eid=randomUUID(),op=`fit:${eid}`;
+  await run(`
+    insert into prospects(id,startup_id,company) values(${company},${sid},'Ledger fixture');
+    insert into prospect_icps(startup_id,prospect_id,icp_id) values(${sid},${company},${iid});
+    insert into prospect_evaluations(id,startup_id,prospect_id,icp_id,icp_revision,criteria_snapshot,
+      scoring_version,prompt_version,mode,status,request_key)
+    select '${eid}',startup_id,${company},icp_id,icp_revision,
+      jsonb_set(criteria_snapshot,'{company}','{"industry":"IT","size":"11-50","type":"B2B","geography":"India","description":"Fixture"}'),
+      '1','1','icp_fit_only','fit_processing','${eid}'
+    from prospect_evaluations where startup_id=${sid} and request_key='race-a';
+  `);
+  return {
+    eid,company,op,
+    reserve:`select reserve_ai_execution(${identity},'${op}','intelligence.icp_fit','1','fixture');`,
+    settle:`select settle_ai_execution(${identity},'${op}','confirmed',
+      '{"inputTokens":10,"outputTokens":5,"totalTokens":15,"latencyMs":25}');`,
+    finish:`select finish_fit_evaluation(${identity},'${eid}',
+      '{"status":"fit_passed","fitScore":70,"confidence":80,"reason":"Synthetic","components":{"relevance":50},
+        "evidenceReferences":["company_description"],"aiReceipt":{"operationKey":"${op}"}}');`
+  };
+}
+const active=await ledgerFixture();
+await race('AI reservation',active.reserve,active.reserve,['reserved','duplicate']);
+
+// Both reserving sessions have exited. A restarted worker has only persisted
+// state. Never call a provider to learn whether a pending request ran.
+const input=JSON.parse(await run(`select criteria_snapshot-'mappingBlockedReason'
+  from prospect_evaluations where startup_id=${sid} and id='${active.eid}' and status='fit_processing';`));
+const user={id:actor.slice(1,-1),startupId:sid.slice(1,-1)};
+let dispatches=0;
+async function assertNoReplay(outcome) {
+  assert.equal(await run(`select count(*)=1 and bool_and(operation_key='${active.op}'
+    and allowance_category='ai' and outcome='${outcome}' and units=0)
+    from usage_events where startup_id=${sid};`),'t');
+  const accounting=createAccounting({db:{rpc:async(name,args)=>{
+    assert.equal(name,'reserve_ai_execution');
+    assert.deepEqual(args,{sid:user.startupId,actor:user.id,op:active.op,
+      workflow:'intelligence.icp_fit',version:'1',model:'fixture'});
+    return {data:await run(active.reserve)};
+  }}});
+  const engine=createEngine({accounting,observability:{record:async()=> 'disabled'},
+    provider:{model:'fixture',generate:async()=>{dispatches++; throw Error('Unexpected redispatch');}}});
+  await assert.rejects(engine.execute({workflowId:'intelligence.icp_fit',input,user,operationKey:active.op}),
+    {message:'AI_DUPLICATE_OPERATION'});
+  assert.equal(dispatches,0);
+  assert.equal(await run(expectError(`begin_fit_evaluation(${identity},${active.company},${iid},null,'recover')`,
+    'Duplicate evaluation')),'rejected');
+}
+await assertNoReplay('pending');
+await assert.rejects(run(active.finish),e=>e.stderr.includes('Invalid AI receipt'));
+// An ambiguous outcome must remain held until explicit receipt reconciliation.
+assert.equal(await run(`select settle_ai_execution(${identity},'${active.op}','uncertain',
+  '{"inputTokens":null,"outputTokens":null,"totalTokens":null,"latencyMs":null}');`),'settled');
+await assertNoReplay('uncertain');
+await assert.rejects(run(active.finish),e=>e.stderr.includes('Invalid AI receipt'));
+console.log('PASS',database,'pending and uncertain recovery: zero dispatches, premature qualification rejected');
+
+// A recovered receipt, never a second inference, supplies the terminal outcome.
+await race('AI settlement',active.settle,active.settle,['settled','duplicate']);
+await assertNoReplay('confirmed');
+await assert.rejects(run(active.settle.replace('"latencyMs":25','"latencyMs":26')),
+  e=>e.stderr.includes('Receipt already settled'));
+await race('qualification settlement',active.finish,active.finish,['qualified','duplicate']);
+const durableState=()=>run(`select jsonb_build_array(
+  (select jsonb_agg(u order by id) from usage_events u where startup_id=${sid}),
+  (select to_jsonb(e) from prospect_evaluations e where startup_id=${sid} and id='${active.eid}'));`);
+const settled=await durableState();
+assert.equal(await run(active.settle),'duplicate');
+assert.equal(await run(active.finish),'duplicate');
+assert.equal(await durableState(),settled);
+const [events,evaluation]=JSON.parse(settled);
+assert.equal(events.length,2);
+const [ai,qualified]=events;
+assert.deepEqual([ai.operation_key,ai.outcome,ai.units,ai.cost_inr],[active.op,'confirmed',0,0]);
+assert.deepEqual(ai.runtime_ai.receipt,{inputTokens:10,outputTokens:5,totalTokens:15,latencyMs:25});
+assert.deepEqual([qualified.operation_key,qualified.allowance_category,qualified.outcome,qualified.units],
+  ['qualified:'+evaluation.prospect_id,'qualified','confirmed',1]);
+assert.equal(qualified.subscription_id,ai.subscription_id);
+assert.equal(evaluation.status,'qualified');
+assert.equal(evaluation.operation_key,active.op);
+console.log('PASS',database,'one confirmed receipt, one qualified unit, unchanged after replay');
+
+if (!recoveryOnly) await verifyEditRaces();
+async function verifyEditRaces() {
+const stale=await ledgerFixture();
+assert.equal(await run(stale.reserve),'reserved');
+assert.equal(await run(stale.settle),'settled');
+await race('edit before completion',manage(`'${criteria}'`),stale.finish,['f','failed']);
+assert.equal(await run(`select status='failed' and reason='STALE_ICP_REVISION' and confidence is null
+  and fit_score is null and exact_fit_score is null and components='{}' and evidence='[]'
+  and operation_key='fit:${stale.eid}' from prospect_evaluations where id='${stale.eid}';`),'t');
+assert.equal(await run(manage('null')),'t');
+await race('edit before reservation',manage(`'${criteria}'`),expectError(begin('stale'),'Invalid evaluation context'),['f','rejected']);
+const reviewed=await run(`select updated_at from icps where id=${iid};`);
+const revised=JSON.stringify({...JSON.parse(criteria),geography:'Europe'});
+await race('edit before approval',manage(`'${revised}'`),
+  expectError(`founder_manage_icp(${identity},${iid},null,'${reviewed}')`,
+    'Criteria changed. Reload the review.'),['f','rejected']);
+assert.equal(await run(`select not is_approved and approved_at is null and geography='Europe'
+  from icps where id=${iid};`),'t');
+assert.equal(await run(manage('null')),'t');
+assert.equal(await run(`select approved_at=updated_at from icps where id=${iid};`),'t');
+assert.equal(await run(`select count(*) from prospect_evaluations where startup_id=${sid};`),'3');
+assert.equal(await run(`select count(*)=3 and
+   count(*) filter(where allowance_category='qualified' and outcome='confirmed' and units=1)=1 and
+   count(*) filter(where allowance_category='ai' and outcome='confirmed' and cost_inr=0
+      and runtime_ai #>> '{receipt,totalTokens}'='15')=2
+   from usage_events where startup_id=${sid};`),'t');
+console.log('PASS',database,'exactly one qualified unit and two distinct AI receipts');
+}
