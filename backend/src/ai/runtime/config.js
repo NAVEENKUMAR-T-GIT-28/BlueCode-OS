@@ -1,0 +1,21 @@
+// Isolated BC03 runtime. No legacy mock or fallback configuration.
+export function runtimeConfig(env = process.env) {
+  const fail = () => { throw new Error('AI_CONFIGURATION_ERROR'); };
+  const integer = (key, fallback, min, max) => {
+    const raw = env[key] ?? String(fallback);
+    if (!/^\d+$/.test(raw)) fail();
+    const n = Number(raw); if (!Number.isSafeInteger(n) || n < min || n > max) fail(); return n;
+  };
+  if (!['development','test'].includes(env.NODE_ENV ?? 'development')) fail();
+  if ((env.AI_PROVIDER ?? 'ollama') !== 'ollama' || (env.OLLAMA_THINK ?? 'false') !== 'false') fail();
+  const base = new URL(env.OLLAMA_BASE_URL ?? 'http://127.0.0.1:11434');
+  if (base.protocol !== 'http:' || !['127.0.0.1','localhost','[::1]'].includes(base.hostname) || base.username || base.password || base.pathname !== '/' || base.search || base.hash) fail();
+  const model = env.OLLAMA_MODEL ?? 'qwen3:4b';
+  if (!/^[a-zA-Z0-9_.:-]+$/.test(model)) fail();
+  const context = integer('OLLAMA_NUM_CTX',4096,512,32768);
+  const output = integer('OLLAMA_MAX_OUTPUT_TOKENS',512,1,8192);
+  const temperature = Number(env.OLLAMA_TEMPERATURE ?? '0');
+  const keepAlive = env.OLLAMA_KEEP_ALIVE ?? '5m';
+  if (output >= context || !Number.isFinite(temperature) || temperature < 0 || temperature > 2 || !/^\d+[smh]$/.test(keepAlive)) fail();
+  return Object.freeze({base:base.origin,model,context,output,temperature,keepAlive,think:false,concurrency:integer('AI_MAX_CONCURRENCY',1,1,1),timeout:integer('AI_TIMEOUT_MS',60000,1000,300000)});
+}

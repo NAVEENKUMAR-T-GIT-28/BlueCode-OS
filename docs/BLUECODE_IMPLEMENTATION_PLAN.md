@@ -186,3 +186,6 @@ For every session update task checkboxes, changed files, actual commands/results
 
 ### BC07 multi-ICP frontend
 - Baseline 7499d1b; schema 17 unchanged. Existing builder and review support selected profiles and revision-aware writes after onboarding. No CSS or dependency changes. Runtime verification pending.
+
+### BC03 Sprint 1A
+- Isolated Ollama runtime configuration and transport; no active routes, no database writes. Legacy engine remains inactive pending replacement and BC07 accounting integration. Workflow schema validation and observability pending.
