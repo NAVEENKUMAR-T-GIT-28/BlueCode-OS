@@ -1,0 +1,56 @@
+object,kind,schema_create_line,literal_backend_call_sites,call_site_count
+activities,table,252,backend/src/modules/admin/services/overview.js:37; backend/src/modules/dashboard/routes/index.js:25; backend/src/modules/dashboard/routes/index.js:32; backend/src/modules/workspace/routes/index.js:57; backend/src/modules/workspace/routes/index.js:280; backend/src/modules/workspace/routes/index.js:285; backend/src/shared/helpers.js:39,7
+admin_audit_events,table,491,backend/src/app.js:80; backend/src/core/middleware/adminAuth.js:50; backend/src/modules/admin/routes/projections.js:49; backend/src/modules/admin/services/overview.js:39,4
+admin_sessions,table,479,backend/src/app.js:79; backend/src/core/middleware/adminAuth.js:31; backend/src/modules/admin/routes/auth.js:43,3
+admin_user_directory,view,1323,,0
+admin_users,table,465,backend/src/app.js:78; backend/src/core/middleware/adminAuth.js:30; backend/src/modules/admin/routes/auth.js:16; backend/src/modules/admin/services/seedSuperAdmin.js:14; backend/src/modules/admin/services/seedSuperAdmin.js:17; backend/src/modules/admin/services/seedSuperAdmin.js:22,6
+admin_workspace_directory,view,1316,,0
+audit_events,table,264,backend/src/infrastructure/database/supabase.js:17; backend/src/modules/admin/services/overview.js:38,2
+campaign_deliveries,table,604,,0
+campaign_senders,table,630,,0
+campaign_templates,table,599,,0
+decision_makers,table,156,backend/src/modules/admin/services/overview.js:31; backend/src/modules/prospects/routes/index.js:141; backend/src/modules/prospects/routes/index.js:153; backend/src/modules/prospects/routes/index.js:163; backend/src/modules/prospects/routes/index.js:172; backend/src/modules/prospects/routes/index.js:182; backend/src/modules/workspace/routes/index.js:225; backend/src/modules/workspace/routes/index.js:232; backend/src/modules/workspace/routes/index.js:233; backend/src/modules/workspace/services/demoSeed.js:22; backend/src/modules/workspace/services/demoSeed.js:28,11
+documents,table,328,backend/src/app.js:77; backend/src/modules/founder/profile.js:51; backend/src/modules/founder/routes.js:41; backend/src/modules/workspace/routes/index.js:59; backend/src/modules/workspace/routes/index.js:104; backend/src/modules/workspace/routes/index.js:109; backend/src/modules/workspace/routes/index.js:110; backend/src/modules/workspace/routes/index.js:113,8
+email_events,table,239,backend/src/modules/admin/services/overview.js:35,1
+follow_ups,table,222,backend/src/modules/dashboard/routes/index.js:21; backend/src/modules/dashboard/routes/index.js:37; backend/src/modules/dashboard/routes/index.js:61; backend/src/modules/dashboard/routes/index.js:70; backend/src/modules/outreach/services/delivery.js:88,5
+followup_sequences,table,753,backend/src/modules/followups/worker.js:77; backend/src/modules/followups/worker.js:109,2
+founder_contacts,view,1218,,0
+founder_pipeline_rows,view,1129,,0
+founder_prospect_cards,view,1120,backend/src/app.js:82,1
+hunter_allowances,table,516,,0
+hunter_requests,table,521,backend/src/infrastructure/providers/hunter/client.js:18; backend/src/infrastructure/providers/hunter/client.js:20,2
+hunter_suppressions,table,526,backend/src/modules/followups/worker.js:27; backend/src/modules/outreach/services/delivery.js:24; backend/src/modules/prospects/services/discovery.js:19,3
+icps,table,82,backend/src/modules/admin/services/overview.js:29; backend/src/modules/founder/profile.js:88; backend/src/modules/founder/routes.js:26; backend/src/modules/icp/routes/index.js:12; backend/src/modules/prospects/services/discovery.js:14; backend/src/modules/workspace/routes/index.js:48; backend/src/modules/workspace/routes/index.js:152; backend/src/modules/workspace/routes/index.js:168; backend/src/modules/workspace/routes/index.js:173; backend/src/modules/workspace/routes/index.js:175,10
+legal_acceptances,table,346,backend/src/app.js:74,1
+mail_messages,table,679,backend/src/app.js:76; backend/src/modules/admin/services/projections.js:87; backend/src/modules/followups/routes.js:41; backend/src/modules/followups/worker.js:37; backend/src/modules/followups/worker.js:71; backend/src/modules/outreach/routes/tracking.js:10; backend/src/modules/outreach/services/delivery.js:17; backend/src/modules/outreach/services/delivery.js:41; backend/src/modules/outreach/services/delivery.js:43; backend/src/modules/outreach/services/delivery.js:52; backend/src/modules/outreach/services/delivery.js:56; backend/src/modules/outreach/services/delivery.js:59; backend/src/modules/outreach/services/delivery.js:98,13
+mail_observations,table,699,backend/src/modules/followups/worker.js:30; backend/src/modules/outreach/routes/tracking.js:13; backend/src/modules/outreach/services/delivery.js:25; backend/src/modules/outreach/services/delivery.js:79; backend/src/modules/outreach/services/delivery.js:114,5
+mailbox_connections,table,367,backend/src/app.js:75; backend/src/modules/integrations/routes/index.js:13; backend/src/modules/integrations/routes/mailAuth.js:48; backend/src/modules/integrations/routes/mailAuth.js:55; backend/src/modules/outreach/services/delivery.js:9,5
+outreach,table,183,backend/src/modules/admin/services/overview.js:33; backend/src/modules/dashboard/routes/index.js:23; backend/src/modules/outreach/routes/index.js:25; backend/src/modules/outreach/routes/index.js:37; backend/src/modules/outreach/routes/index.js:58; backend/src/modules/outreach/routes/index.js:67; backend/src/modules/outreach/services/delivery.js:87; backend/src/modules/outreach/services/delivery.js:137; backend/src/modules/outreach/services/generation.js:11; backend/src/modules/outreach/services/generation.js:31; backend/src/modules/workspace/routes/index.js:53; backend/src/modules/workspace/routes/index.js:243; backend/src/modules/workspace/routes/index.js:260; backend/src/modules/workspace/routes/index.js:271,14
+outreach_replies,table,205,backend/src/modules/admin/services/overview.js:34; backend/src/modules/followups/routes.js:43; backend/src/modules/followups/worker.js:35; backend/src/modules/outreach/services/delivery.js:82; backend/src/modules/workspace/routes/index.js:265; backend/src/modules/workspace/routes/index.js:273; backend/src/modules/workspace/routes/index.js:274,7
+plans,table,41,backend/src/modules/admin/routes/projections.js:70; backend/src/modules/admin/routes/startups.js:32; backend/src/modules/admin/services/overview.js:28; backend/src/modules/founder/reads.js:108; backend/src/modules/founder/reads.js:124,5
+prospect_signals,table,141,backend/src/modules/admin/services/overview.js:32; backend/src/modules/prospects/routes/index.js:121; backend/src/modules/prospects/routes/index.js:123; backend/src/modules/workspace/routes/index.js:224; backend/src/modules/workspace/routes/index.js:230; backend/src/modules/workspace/routes/index.js:231,6
+prospects,table,103,backend/src/modules/admin/services/overview.js:30; backend/src/modules/dashboard/routes/index.js:16; backend/src/modules/prospects/routes/index.js:39; backend/src/modules/prospects/routes/index.js:67; backend/src/modules/prospects/routes/index.js:77; backend/src/modules/prospects/routes/index.js:82; backend/src/modules/prospects/routes/index.js:95; backend/src/modules/prospects/routes/index.js:104; backend/src/modules/prospects/services/discovery.js:67; backend/src/modules/workspace/routes/index.js:49; backend/src/modules/workspace/routes/index.js:183; backend/src/modules/workspace/routes/index.js:212; backend/src/modules/workspace/routes/index.js:214; backend/src/modules/workspace/routes/index.js:229; backend/src/modules/workspace/routes/index.js:240; backend/src/modules/workspace/services/demoSeed.js:15; backend/src/modules/workspace/services/demoSeed.js:19,17
+startups,table,13,backend/src/app.js:73; backend/src/core/middleware/auth.js:44; backend/src/modules/admin/routes/startups.js:20; backend/src/modules/admin/services/overview.js:25; backend/src/modules/founder/profile.js:58; backend/src/modules/founder/profile.js:87; backend/src/modules/founder/routes.js:20; backend/src/modules/founder/routes.js:28; backend/src/modules/outreach/services/generation.js:17; backend/src/modules/startup/routes/index.js:22; backend/src/modules/startup/routes/index.js:31; backend/src/modules/workspace/routes/index.js:46; backend/src/modules/workspace/routes/index.js:124; backend/src/modules/workspace/routes/index.js:145,14
+subscriptions,table,59,backend/src/ai/usage.js:9; backend/src/core/middleware/auth.js:50; backend/src/modules/admin/routes/startups.js:37; backend/src/modules/admin/services/overview.js:27; backend/src/modules/dashboard/routes/index.js:79; backend/src/modules/founder/profile.js:53; backend/src/modules/founder/reads.js:42; backend/src/modules/startup/routes/index.js:23,8
+usage_accounting,view,1087,,0
+usage_events,table,70,backend/src/modules/admin/services/overview.js:36; backend/src/modules/outreach/services/generation.js:20; backend/src/shared/usageOperation.js:10; backend/src/shared/usageOperation.js:14; backend/src/shared/usageOperation.js:26,5
+users,table,27,backend/src/ai/usage.js:8; backend/src/core/middleware/auth.js:39; backend/src/modules/admin/services/overview.js:26; backend/src/modules/auth/routes/index.js:42; backend/src/modules/auth/routes/index.js:45; backend/src/modules/auth/routes/index.js:51; backend/src/modules/followups/worker.js:25; backend/src/modules/founder/profile.js:59; backend/src/modules/workspace/routes/index.js:47; backend/src/modules/workspace/routes/index.js:148,10
+admin_end_session,rpc,,backend/src/modules/admin/routes/auth.js:53,1
+admin_metrics,rpc,,backend/src/modules/admin/services/projections.js:69; backend/src/modules/admin/services/projections.js:90,2
+admin_start_session,rpc,,backend/src/modules/admin/routes/auth.js:30,1
+admin_update_resource,rpc,,backend/src/modules/admin/services/projections.js:109,1
+admin_user_usage,rpc,,backend/src/modules/admin/routes/projections.js:35,1
+allowance_usage,rpc,,backend/src/modules/founder/reads.js:125,1
+bluecode_schema_version,rpc,,backend/src/app.js:81; backend/src/modules/admin/routes/projections.js:53,2
+claim_due_followup,rpc,,backend/src/modules/followups/worker.js:105,1
+founder_contact_counts,rpc,,backend/src/modules/founder/reads.js:83,1
+founder_counts,rpc,,backend/src/modules/founder/reads.js:14,1
+founder_pipeline_counts,rpc,,backend/src/modules/founder/reads.js:95; backend/src/modules/founder/reads.js:102,2
+founder_report,rpc,,backend/src/modules/founder/reads.js:123,1
+founder_save_profile,rpc,,backend/src/modules/founder/profile.js:77,1
+founder_usage,rpc,,backend/src/modules/dashboard/routes/index.js:81,1
+founder_write_icp,rpc,,backend/src/modules/icp/routes/index.js:18; backend/src/modules/workspace/routes/index.js:165; backend/src/modules/workspace/routes/index.js:166,3
+hunter_save,rpc,,backend/src/modules/prospects/services/discovery.js:32,1
+hunter_suppress,rpc,,backend/src/modules/prospects/services/discovery.js:27,1
+register_startup_user,rpc,,backend/src/modules/auth/routes/index.js:30,1
+reserve_followup_message,rpc,,backend/src/modules/outreach/services/delivery.js:40,1
