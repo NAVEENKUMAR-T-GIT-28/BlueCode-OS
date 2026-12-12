@@ -1981,3 +1981,40 @@ revoke all on function public.begin_fit_evaluation(uuid,uuid,uuid,uuid,uuid,time
 grant execute on function public.begin_fit_evaluation(uuid,uuid,uuid,uuid,uuid,timestamptz,text,jsonb),public.finish_fit_evaluation(uuid,uuid,uuid,jsonb) to service_role;
 create or replace function public.bluecode_schema_version() returns integer language sql stable security invoker set search_path=pg_catalog,public,pg_temp as $$ select 19 $$;
 commit;
+
+begin;
+do $$ begin if public.bluecode_schema_version()<>19 then raise exception 'Expected schema 19'; end if; end $$;
+alter table public.prospect_evaluations add column qualification_blocked_reason text;
+create or replace function public.finish_fit_evaluation(sid uuid, actor uuid, eid uuid, result jsonb) returns text language plpgsql set search_path=pg_catalog,public,pg_temp as $$
+declare e prospect_evaluations; s text; fit numeric; op text; q text; r text; blocked text; current_cycle uuid;
+begin
+ perform 1 from startups where id=sid for update;
+ if not found or not exists(select 1 from users where id=actor and startup_id=sid) then raise exception 'Denied'; end if;
+ select * into strict e from prospect_evaluations where id=eid and startup_id=sid and request_key is not null for update;
+ if e.status<>'fit_processing' then return 'duplicate'; end if;
+ s:=result->>'status'; fit:=(result->>'fitScore')::numeric; op:=result->'aiReceipt'->>'operationKey';
+ if s is null or s not in ('fit_passed','fit_failed','insufficient_data','failed') or (s='fit_passed' and (fit is null or fit<70 or fit>100)) or (s='fit_failed' and fit>=70) or (s in ('insufficient_data','failed') and fit is not null) then raise exception 'Invalid result'; end if;
+ if op is not null and (op<>'fit:'||eid::text or not exists(select 1 from usage_events where startup_id=sid and user_id=actor and operation_key=op and allowance_category='ai' and outcome='confirmed' and runtime_ai->>'workflow'='intelligence.icp_fit')) then raise exception 'Invalid AI receipt'; end if;
+ if fit is not null and op is null then raise exception 'Missing AI receipt'; end if;
+ if not exists(select 1 from icps where id=e.icp_id and startup_id=sid and is_approved and approved_at=e.icp_revision) then s:='failed'; fit:=null; end if;
+ if s='fit_passed' then
+ select id into current_cycle from subscriptions where startup_id=sid and status in ('active','trialing') and started_at<=clock_timestamp() and ends_at>clock_timestamp();
+ q:='qualified:'||e.prospect_id::text;
+ if current_cycle is null then blocked:='SUBSCRIPTION_REQUIRED';
+ elsif exists(select 1 from usage_events where startup_id=sid and operation_key=q and subscription_id is distinct from current_cycle) then blocked:='REQUALIFICATION_POLICY_UNRESOLVED';
+ elsif not exists(select 1 from usage_events where startup_id=sid and operation_key=q and allowance_category='qualified' and outcome='confirmed' and units=1 and subscription_id=current_cycle) then
+ r:=reserve_allowance(sid,actor,q,'qualified',1,0);
+ if r<>'reserved' then blocked:=r; else
+ r:=settle_allowance(sid,actor,q,'confirmed',1,0);
+ if r<>'settled' then raise exception 'Qualification settlement failed'; end if;
+ end if;
+ end if;
+ if blocked is null then s:='qualified'; end if;
+ end if;
+ update prospect_evaluations set status=s,qualification_blocked_reason=blocked,exact_fit_score=fit,fit_score=floor(fit)::int,confidence=(result->>'confidence')::numeric,components=coalesce(result->'components','{}'),evidence=coalesce(result->'evidenceReferences','[]'),reason=result->>'reason',operation_key=op,completed_at=clock_timestamp() where id=eid;
+ return coalesce(blocked,s);
+end $$;
+revoke all on function public.finish_fit_evaluation(uuid,uuid,uuid,jsonb) from public,anon,authenticated;
+grant execute on function public.finish_fit_evaluation(uuid,uuid,uuid,jsonb) to service_role;
+create or replace function public.bluecode_schema_version() returns integer language sql stable security invoker set search_path=pg_catalog,public,pg_temp as $$ select 20 $$;
+commit;

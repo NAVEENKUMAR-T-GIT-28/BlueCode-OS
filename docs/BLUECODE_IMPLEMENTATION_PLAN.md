@@ -209,3 +209,6 @@ Metadata-only Langfuse ingestion integrated with isolated runtime; accounting an
 
 ### BC03 Sprint 2B
 - Schema 19 extends existing evaluations; internal begin/finish RPCs bind tenant, approved revision and prospect association. Qualified allowance charged once per prospect lifetime; exact score retained separately from integer projection. No public route. Server snapshot mapping and live SQL verification remain pending.
+
+### BC03 Sprint 3A — partial accounting correction
+Schema 20 retains completed fit scores and separate qualification blocked reasons. Cross-cycle reuse fails closed pending policy. Snapshot integration and live acceptance remain pending.
