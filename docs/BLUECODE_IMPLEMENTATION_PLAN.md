@@ -212,3 +212,6 @@ Metadata-only Langfuse ingestion integrated with isolated runtime; accounting an
 
 ### BC03 Sprint 3A — partial accounting correction
 Schema 20 retains completed fit scores and separate qualification blocked reasons. Cross-cycle reuse fails closed pending policy. Snapshot integration and live acceptance remain pending.
+
+### BC03 Sprint 3A.2 — persisted snapshot reservation (schema 21)
+Atomic tenant-scoped snapshot and approved revision selection; same prospect/ICP/revision/rubric/prompt/mode duplicate requests rejected under workspace lock. No caller snapshot or revision. Unknown company type and unmapped free-text exclusions fail closed; explicit reevaluation policy, live database concurrency and acceptance remain pending.
