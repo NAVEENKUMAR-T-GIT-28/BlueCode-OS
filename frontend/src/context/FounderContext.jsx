@@ -44,7 +44,7 @@ function SessionProvider({children}) {
 }
 
 const forms={'/startup-setup':'/startup?view=founder','/settings':'/settings','/icp-builder':'/icp?view=founder',
-  '/icp-review':'/icp?view=founder','/outreach':'/documents?view=outreach'};
+  '/icp-review':'/icp?view=founder'};
 const companyKeys=["companyName","industry","customIndustry","companySize","country","businessAddress","website","product","problemSolved","customers","geography","portfolioUrl","portfolioLinkName","senderEmail","sendingDomain"];
 const accountKeys=['name','designation','mobileNumber','contactEmail'];
 const diff=(before,after,keys)=>Object.fromEntries(keys.filter(k=>after[k]!==undefined&&after[k]!==before[k]).map(k=>[k,after[k]]));
@@ -86,6 +86,6 @@ export function FounderForm({children}) {
   }
   const value={...session,...data,account,startup,icp,saveForm,saveIcp,
     approveIcp:async()=>{await write('/icp/approve','POST',{updated_at:data.icp.updated_at});session.refreshSession()},
-    updateBookingUrl:async bookingUrl=>{if (bookingUrl !== session.bookingUrl) { await write('/startup?view=founder','PATCH',{startup:{bookingUrl}});session.refreshSession() }}};
+    updateBookingUrl:async bookingUrl=>{if (bookingUrl !== session.bookingUrl) await write('/startup?view=founder','PATCH',{startup:{bookingUrl}}); await write('/onboarding/complete','POST',{});session.refreshSession()}};
   return <PrototypeContext.Provider value={value}>{children}</PrototypeContext.Provider>;
 }

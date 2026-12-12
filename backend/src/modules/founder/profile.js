@@ -84,12 +84,12 @@ export async function saveProfile(user,body,onboarding=false) {
 }
 export async function navigation(user) {
   const [s,i]=await Promise.all([
-    db.from('startups').select('companyName:company_name,setup_complete,product,problem_solved,industry,custom_industry,booking_url').eq('id',user.startupId).single().then(ok),
+    db.from('startups').select('companyName:company_name,setup_complete,product,problem_solved,industry,custom_industry,booking_url,onboarding_completed_at,trial_offer_dismissed_at').eq('id',user.startupId).single().then(ok),
     db.from('icps').select('id,name,is_approved,industries,roles,company_size,geography,pain_points').eq('startup_id',user.startupId).order('created_at',{ascending:false}).order('id').limit(1).maybeSingle().then(ok)
   ]);
   const setupComplete=!!(s.setup_complete && s.companyName.trim() && s.product.trim() && s.problem_solved?.trim() && (s.industry!=='Other'||s.custom_industry?.trim()));
   const validItems=v=>Array.isArray(v)&&v.length>0&&v.every(x=>x?.trim());
   const completeIcp=!!(i?.name?.trim() && i.company_size?.trim() && i.geography?.trim() && i.pain_points?.trim() && validItems(i.roles) && validItems(i.industries));
   const icpApproved=!!(completeIcp && i.is_approved);
-  return {setupComplete,onboardingComplete:!!(setupComplete && icpApproved && /^https:\/\/[^\s]+$/i.test(s.booking_url)),bookingUrl:s.booking_url??'',startup:{companyName:s.companyName},icp:completeIcp?{id:i.id,name:i.name}:null,icpApproved};
+  return {setupComplete,onboardingComplete:!!s.onboarding_completed_at,trialOfferDismissed:!!s.trial_offer_dismissed_at,bookingUrl:s.booking_url??'',startup:{companyName:s.companyName},icp:completeIcp?{id:i.id,name:i.name}:null,icpApproved};
 }

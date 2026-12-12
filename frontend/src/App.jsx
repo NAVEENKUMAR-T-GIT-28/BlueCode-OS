@@ -10,6 +10,7 @@ import ICPBuilder from "./pages/ICPBuilder";
 import ICPReview from "./pages/ICPReview";
 import BookingSetup from "./pages/BookingSetup";
 import Dashboard from "./pages/Dashboard";
+import OnboardingHome from "./pages/OnboardingHome";
 import Prospects from "./pages/Prospects";
 import ProspectIntelligence from "./pages/ProspectIntelligence";
 import Leads from "./pages/Leads";
@@ -68,7 +69,7 @@ function FlowGate({ children }) {
     icp,
     icpApproved,
     bookingUrl,
-    setupComplete
+    setupComplete, onboardingComplete
   } = usePrototype();
 
   const location = useLocation();
@@ -82,13 +83,13 @@ function FlowGate({ children }) {
   })();
 
   // New workspaces complete company setup first, then build and review the ICP.
-  const requiredPath = !setupComplete
+  const requiredPath = onboardingComplete ? null : !setupComplete
     ? "/startup-setup"
     : !icp
       ? "/icp-builder"
       : !icpApproved
         ? "/icp-review"
-        : !hasBookingUrl
+        : !hasBookingUrl || !onboardingComplete
           ? "/booking-setup"
           : null;
 
@@ -138,17 +139,17 @@ export default function App() {
         element={<RequireAuth><FlowGate><BookingSetup /></FlowGate></RequireAuth>}
       />
       <Route element={<RequireAuth><FlowGate><AppLayout /></FlowGate></RequireAuth>}>
-        <Route path="/dashboard" element={<Dashboard />} />
-        <Route path="/plans-pricing" element={<PlansPricing />} />
-        <Route path="/prospects" element={<Prospects />} />
-        <Route path="/prospects/:id" element={<ProspectIntelligence />} />
-        <Route path="/leads" element={<Leads />} />
-        <Route path="/decision-makers" element={<DecisionMakers />} />
-        <Route path="/outreach" element={<Outreach />} />
-        <Route path="/follow-ups" element={<FollowUps />} />
-        <Route path="/next-best-action" element={<NextBestAction />} />
-        <Route path="/pipeline" element={<Pipeline />} />
-        <Route path="/reports" element={<Reports />} />
+        <Route path="/dashboard" element={<OnboardingHome />} />
+        <Route path="/plans-pricing" element={<OnboardingHome plans />} />
+        <Route path="/prospects" element={<OnboardingHome unavailable="Prospects" />} />
+        <Route path="/prospects/:id" element={<OnboardingHome unavailable="ProspectIntelligence" />} />
+        <Route path="/leads" element={<OnboardingHome unavailable="Leads" />} />
+        <Route path="/decision-makers" element={<OnboardingHome unavailable="DecisionMakers" />} />
+        <Route path="/outreach" element={<OnboardingHome unavailable="Outreach" />} />
+        <Route path="/follow-ups" element={<OnboardingHome unavailable="FollowUps" />} />
+        <Route path="/next-best-action" element={<OnboardingHome unavailable="NextBestAction" />} />
+        <Route path="/pipeline" element={<OnboardingHome unavailable="Pipeline" />} />
+        <Route path="/reports" element={<OnboardingHome unavailable="Reports" />} />
         <Route path="/settings" element={<SettingsPage />} />
       </Route>
 

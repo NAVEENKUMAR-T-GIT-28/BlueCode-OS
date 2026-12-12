@@ -151,3 +151,10 @@ For every session update task checkboxes, changed files, actual commands/results
 - Cookie sessions, registration without trial, refresh rotation, logout, legal validation and frontend transport implemented. Exact origin plus required custom CSRF header; same-site deployment required.
 - Forgot password, OTP and Nodemailer explicitly deferred. No SQL changes.
 - Syntax checks only; live auth and frontend build pending. Onboarding routes remain disabled until Sprint 2.
+
+### BC-01 Sprint 2 initial onboarding delivery
+
+- Sprint 1 commit 7207e5d: registration, session creation, frontend build and four bootstrap tests user verified.
+- Mount scoped profile and ICP routes, persist onboarding completion, explicit trial claim and dismissal, placeholder business pages without provider calls.
+- Multi-ICP CRUD, full settings cleanup, final session race tests and full UI integration remain open. Password recovery deferred.
+- No SQL changes; live validation pending.
