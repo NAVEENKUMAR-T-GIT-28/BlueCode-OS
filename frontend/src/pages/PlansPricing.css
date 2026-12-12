@@ -1,0 +1,54 @@
+.plans-page { display: grid; gap: 18px; min-width: 0; }
+.plans-page > .page-header { margin-bottom: 0; }
+.pricing-current-panel,.pricing-usage-panel,.pricing-history-panel { min-width: 0; padding: 20px; }
+.pricing-current-panel .panel-heading,.pricing-usage-panel .panel-heading,.pricing-history-panel .panel-heading { margin-bottom: 16px; }
+.pricing-current-panel .panel-heading h2,.pricing-usage-panel .panel-heading h2,.pricing-history-panel .panel-heading h2 { margin: 3px 0 5px; font-size: 17px; }
+.pricing-current-panel .panel-heading p,.pricing-usage-panel .panel-heading p { margin: 0; color: #8290a5; font-size: 12px; line-height: 1.6; }
+.pricing-current-panel > .button { min-height: 38px; }
+.subscription-section { margin-top: 0; }
+.pricing-section-heading { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; margin-bottom: 12px; }
+.pricing-section-heading h2 { margin: 3px 0 0; color: #26344d; font-size: 17px; }
+.pricing-section-heading > span { color: #8995a9; font-size: 11px; }
+.pricing-plan-card { gap: 11px; padding: 21px; box-shadow: var(--shadow); }
+.pricing-plan-card.subscription-growth { border-color: #8ba3f0; box-shadow: 0 8px 24px #315fe810; }
+.pricing-plan-card .subscription-price { margin-top: 2px; }
+.pricing-plan-card .subscription-period { margin-top: -8px; }
+.pricing-plan-card .subscription-heading .pill { margin-left: auto; }
+.pricing-feature-list { gap: 10px !important; margin-top: 3px !important; padding-top: 15px !important; }
+.pricing-feature-list li { align-items: flex-start !important; font-size: 12px !important; line-height: 1.45; }
+.pricing-feature-list li svg { margin-top: 1px; }
+.pricing-feature-list li strong { color: #263753; }
+.pricing-plan-card > .button { margin-top: auto; min-height: 42px; justify-content: center; }
+.pricing-plan-card > .button { opacity: 1; cursor: pointer; }
+.pricing-plan-card > .button:disabled { opacity: .55; cursor: not-allowed; }
+.pricing-plan-card .subscription-total { margin-top: auto; color: #287951; }
+.pricing-unavailable { display: flex; align-items: center; gap: 7px; margin-top: auto; padding: 11px 0; color: #8995a9; font-size: 12px; }
+.pricing-alert { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border: 1px solid #f1d6d4; border-radius: 10px; background: #fffafa; color: #9c342b; font-size: 12px; }
+.pricing-alert strong { display: block; }
+.pricing-alert.is-info { border-color: #e2eaff; background: #f7f9ff; color: #526790; line-height: 1.5; }
+.pricing-usage-panel .panel-heading > svg,.pricing-history-panel .panel-heading > svg { color: #5272cf; flex-shrink: 0; }
+.pricing-usage-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; }
+.pricing-usage-card { min-width: 0; padding: 13px 14px; border: 1px solid #e9edf4; border-radius: 10px; background: #fbfcff; }
+.pricing-usage-card > div { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
+.pricing-usage-card strong { color: #34445f; font-size: 12px; }
+.pricing-usage-card span { color: #315fe8; font-size: 11px; white-space: nowrap; }
+.pricing-usage-card p { margin: 7px 0; color: #8995a9; font-size: 11px; }
+.pricing-usage-card p b { color: #263753; }
+.pricing-usage-card progress { display: block; width: 100%; height: 6px; border: 0; border-radius: 8px; overflow: hidden; appearance: none; }
+.pricing-usage-card progress::-webkit-progress-bar { background: #e9edf5; border-radius: 8px; }
+.pricing-usage-card progress::-webkit-progress-value { background: #5272dc; border-radius: 8px; }
+.pricing-usage-card progress::-moz-progress-bar { background: #5272dc; border-radius: 8px; }
+.pricing-empty { padding: 16px; border: 1px dashed #dce3ef; border-radius: 10px; color: #8995a9; font-size: 12px; text-align: center; }
+.pricing-history-list { display: grid; }
+.pricing-history-list article { display: flex; align-items: center; gap: 11px; padding: 12px 0; border-top: 1px solid #eef1f6; }
+.pricing-history-list article:first-child { border-top: 0; }
+.pricing-history-icon { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 10px; background: #edf2ff; color: #4169df; flex-shrink: 0; }
+.pricing-history-list article > div { display: grid; gap: 4px; min-width: 0; flex: 1; }
+.pricing-history-list article strong { color: #34445f; font-size: 12px; text-transform: capitalize; }
+.pricing-history-list article small { color: #8995a9; font-size: 11px; }
+@media(max-width:700px) {
+ .pricing-current-panel,.pricing-usage-panel,.pricing-history-panel { padding: 15px; }
+ .pricing-section-heading { align-items: flex-start; flex-direction: column; }
+ .pricing-usage-grid { grid-template-columns: 1fr; }
+ .pricing-history-list article { align-items: flex-start; }
+}
