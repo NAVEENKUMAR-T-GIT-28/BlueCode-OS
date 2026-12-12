@@ -1,56 +1,104 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import {randomUUID} from 'node:crypto';
 
-process.env.JWT_SECRET = 'only-for-the-local-prospect-contract-test';
-process.env.SUPABASE_URL = 'https://fixture.invalid';
-process.env.SUPABASE_SERVICE_ROLE_KEY = 'local-test';
-const { createApp } = await import('../src/app.js');
-const { signToken } = await import('../src/core/middleware/auth.js');
+Object.assign(process.env,{JWT_SECRET:'only-for-the-local-prospect-contract-test',
+ SUPABASE_URL:'https://fixture.invalid',SUPABASE_SERVICE_ROLE_KEY:'local-test',
+ HUNTER_API_KEY:'fixture',Hunter_Lock_Key:'false'});
+const {createApp}=await import('../src/app.js');
+const {signToken}=await import('../src/core/middleware/auth.js');
 
-test('founder can load workspace separately and resolve outreach against the prospect list', async t => {
-  const user = { id: 'user-1', startup_id: 'startup-1', role: 'owner' };
-  const prospect = { id: 'row-1', client_ref: 'legacy-1', company: 'Acme', company_size: '11-50',
-    icp_fit_score: 73, decision_makers: [{ name: 'Alex', is_primary: true }],
-    prospect_signals: [{ signal_type: 'trigger', description: 'Expansion' }] };
-  const rows = { users: [user], startups: [{ id: user.startup_id, status: 'active' }],
-    subscriptions: [{ status: 'active' }], icps: [], activities: [], documents: [],
-    outreach: [{ id: 'draft-1', prospect_id: prospect.id, prospect }], prospects: [prospect] };
-  const app = createApp({ nodeEnv: 'test', corsOrigins: [] });
-  const server = await new Promise(resolve => { const s = app.listen(0, () => resolve(s)); });
-  t.after(() => new Promise(resolve => server.close(resolve)));
-  const request = globalThis.fetch;
-  let prospectReads = 0;
-  t.mock.method(globalThis, 'fetch', async (input, init) => {
-    const url = new URL(input);
-    assert.equal(url.hostname, 'fixture.invalid');
-    const table = url.pathname.split('/').pop();
-    if (table === 'prospects') {
-      prospectReads++;
-      assert.equal(url.searchParams.get('startup_id'), 'eq.startup-1');
-      assert.match(url.searchParams.get('select'), /prospect_signals/);
-    }
-    const single = new Headers(init.headers).get('accept')?.includes('vnd.pgrst.object');
-    return Response.json(single ? rows[table][0] : rows[table], { headers: { 'content-range': '0-0/1' } });
-  });
-  const get = async path => {
-    const response = await request(`http://127.0.0.1:${server.address().port}/api/${path}`, {
-      headers: { Authorization: `Bearer ${signToken(user)}` }
-    });
-    assert.equal(response.status, 200);
-    return response.json();
-  };
-  const workspace = await get('workspace');
-  assert.equal(prospectReads, 0);
-  assert.equal('prospects' in workspace.data, false);
-  const list = await get('prospects?view=ui');
-  assert.equal(prospectReads, 1);
-  const [company] = list.data;
-  assert.equal(company.id, workspace.data.outreach[0].prospectId);
-  assert.equal(company.person, 'Alex');
-  assert.equal(company.score, 73);
-  assert.equal(company.size, '11-50');
-  assert.equal(company.trigger, 'Expansion');
-  const expanded = await get('workspace?includeProspects=true');
-  assert.equal(prospectReads, 2);
-  assert.deepEqual(expanded.data.prospects, list.data);
+// Exercise the active cookie and targeted read contracts. The legacy global
+// workspace endpoint must not be remounted to satisfy a prospect list request.
+test('Founder loads workspace context and resolves outreach identity through scoped prospect reads',async t=>{
+ const user={id:randomUUID(),startup_id:randomUUID(),role:'owner'};
+ const session={id:randomUUID(),user_id:user.id,startup_id:user.startup_id,expires_at:new Date(Date.now()+60000).toISOString()};
+ const outreach={prospectId:randomUUID()};
+ const company={id:outreach.prospectId,company:'Acme',company_size:'11-50',exact_fit_score:73,
+   contacts:[{name:'Alex',primary:true}],signals:[{type:'trigger',description:'Expansion'}]};
+ const origin='http://localhost:5173';
+ const app=createApp({corsOrigins:[origin]});
+ const server=app.listen(0,'127.0.0.1');
+ await new Promise(resolve=>server.once('listening',resolve));
+ t.after(()=>new Promise(resolve=>server.close(resolve)));
+ const base='http://127.0.0.1:'+server.address().port+'/api';
+ const request=globalThis.fetch;
+ const cookie='bc_access='+signToken(user,session);
+ const rpc=[],statuses=[];
+ const icpId=randomUUID(),jobId=randomUUID(),contact=randomUUID(),evaluation=randomUUID();
+ const rows={founder_sessions:session,users:user,startups:{status:'active'},icps:[{id:icpId,is_approved:true}]};
+ t.mock.method(globalThis,'fetch',async(input,init)=>{
+   const url=new URL(input);
+   if(url.origin===new URL(base).origin){
+     assert.equal(init.credentials,'include');
+     assert.equal(init.headers.get('X-CSRF-Token'),'bluecode-browser');
+     init.headers.set('Cookie',cookie);
+     init.headers.set('Origin',origin);
+     const response=await request(input,init);
+     statuses.push(response.status);
+     return response;
+   }
+   assert.equal(url.hostname,'fixture.invalid');
+   const name=url.pathname.split('/').pop();
+   if(url.pathname.includes('/rpc/')){
+     const body=JSON.parse(init.body);
+     assert.equal(body.sid,user.startup_id);
+     assert.equal(body.actor,user.id);
+     rpc.push(name);
+     if(name==='read_discovery')return Response.json({items:[company],total:1});
+     if(name==='choose_primary'){
+       assert.equal(body.contact,contact);
+       assert.equal(body.evaluation,evaluation);
+       return Response.json(true);
+     }
+     assert.ok(['submit_discovery','discovery_progress'].includes(name));
+     if(name==='submit_discovery'){
+       assert.equal(body.iid,icpId);
+       assert.equal(body.batch,25);
+     }
+     return Response.json({jobId,status:'queued',requestedCount:25,effectiveCount:25});
+   }
+   if(name!=='startups')assert.equal(url.searchParams.get('startup_id'),'eq.'+user.startup_id);
+   return Response.json(rows[name]);
+ });
+ const source=await readFile(new URL('../../frontend/src/api.js',import.meta.url),'utf8');
+ const client=source.replaceAll('import.meta.env',JSON.stringify({VITE_API_URL:base}));
+ const {api,post}=await import('data:text/javascript;base64,'+Buffer.from('const localStorage={removeItem(){}};\n'+client).toString('base64'));
+ const workspace=await api('/icp/profiles');
+ assert.equal(workspace.items[0].id,icpId);
+ assert.equal('prospects' in workspace,false);
+ assert.equal(rpc.length,0);
+ const list=await api('/prospects?icpId='+icpId);
+ const [record]=list.items;
+ assert.equal(record.id,outreach.prospectId);
+ assert.equal(record.contacts.find(c=>c.primary).name,'Alex');
+ assert.equal(record.exact_fit_score,73);
+ assert.equal(record.company_size,'11-50');
+ assert.equal(record.signals.find(s=>s.type==='trigger').description,'Expansion');
+ assert.deepEqual((await api('/prospects/'+record.id)).items,list.items);
+ await api('/leads');
+ await api('/decision-makers');
+ assert.deepEqual(rpc,Array(4).fill('read_discovery'));
+ const payload={icpId,idempotencyKey:randomUUID(),batchSize:25};
+ await assert.rejects(post('/prospects/discover',{...payload,remaining:20}),{status:400});
+ assert.equal((await request(base+'/prospects/discover',{method:'POST',headers:{origin,cookie}})).status,403);
+ assert.equal((await post('/prospects/discover',payload)).jobId,jobId);
+ assert.equal(statuses.at(-1),202);
+ await api('/prospects/discovery-jobs/'+jobId);
+ assert.deepEqual(rpc.slice(4),['submit_discovery','discovery_progress']);
+ const choose=body=>api('/decision-makers/'+contact,{method:'PATCH',body:JSON.stringify(body)});
+ await assert.rejects(choose({primary:true}),{status:400});
+ assert.deepEqual(await choose({primary:true,evaluationId:evaluation}),{primary:true});
+ assert.equal(rpc.filter(x=>x==='choose_primary').length,1);
+});
+
+test('Founder can browse draft and stale profiles but search only a current approval',async()=>{
+ const {discoveryProfiles}=await import('../../frontend/src/lib/discoveryProfiles.mjs');
+ const approved={id:'a',name:'Current',is_approved:true,approved_at:'v1',updated_at:'v1'};
+ const profiles=discoveryProfiles([approved,{...approved,id:'b',updated_at:'v2'},
+   {...approved,id:'c',is_approved:false},{id:'d',name:'Draft'}]);
+ assert.deepEqual(profiles.map(p=>p.id),['a','b','c','d']);
+ assert.deepEqual(profiles.filter(p=>p.searchable).map(p=>p.id),['a']);
+ assert.ok(profiles.slice(1).every(p=>p.label.includes('read only')));
 });

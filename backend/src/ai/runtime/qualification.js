@@ -19,8 +19,10 @@ function confirmedResult(status, result) {
 
 // Only identifiers cross the caller boundary. The reservation RPC owns the snapshot.
 export async function qualifyProspect({db,engine,user,prospectId,icpId,jobId=null,requestKey,...extra}) {
- // BC-02 must supply a verifiable persisted job revision before this can open.
- if (jobId!==null) throw new Error('INVALID_EVALUATION_CONTEXT');
+ // SQL verifies this lease against the job, actor, item and approved revision.
+ const uuid=/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i;
+ if (jobId!==null && (!uuid.test(jobId)||!uuid.test(prospectId)||typeof requestKey!=='string'||
+     !uuid.test(requestKey.slice(0,36))||requestKey.slice(36)!==':'+prospectId)) throw new Error('INVALID_EVALUATION_CONTEXT');
  if (!user?.id||!user?.startupId||!prospectId||!icpId||typeof requestKey!=='string'||!requestKey.trim()||requestKey.length>120||Reflect.ownKeys(extra).length) throw new Error('INVALID_EVALUATION_CONTEXT');
  fitConfig();
  const call=async(name,args)=>{let r;try{r=await db.rpc(name,args);}catch{throw new Error('EVALUATION_RPC_UNCERTAIN');}if(r?.error)throw new Error('EVALUATION_RPC_REJECTED');return r?.data;};

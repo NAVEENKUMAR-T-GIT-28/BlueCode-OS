@@ -3,7 +3,7 @@
   "info": {
     "title": "BlueCode OS API",
     "version": "2.2.0",
-    "description": "Active routes at BC-01 Sprint 2. Password recovery, Admin and provider workflows are deferred. Cookie authentication uses browser-managed HttpOnly cookies. Scalar requests use the same backend origin; allow that exact origin in development for mutations."
+    "description": "Active Founder cookie API including user-initiated discovery. Provider operations run outside submission."
   },
   "servers": [
     {
@@ -3098,6 +3098,22 @@
           }
         ],
         "responses": {
+          "201": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "icp": {
+                      "type": "object",
+                      "additionalProperties": true
+                    }
+                  }
+                }
+              }
+            }
+          },
           "400": {
             "description": "Invalid input",
             "content": {
@@ -3154,22 +3170,6 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "201": {
-            "description": "Successful response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "icp": {
-                      "type": "object",
-                      "additionalProperties": true
-                    }
-                  }
                 }
               }
             }
@@ -3587,6 +3587,1035 @@
           }
         }
       }
+    },
+    "/api/prospects/discover": {
+      "post": {
+        "summary": "Queue approved ICP search",
+        "tags": [
+          "Discovery"
+        ],
+        "security": [
+          {
+            "accessCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Queue approved ICP search",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DiscoveryJob"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Request refused or unavailable"
+          },
+          "401": {
+            "description": "Request refused or unavailable"
+          },
+          "403": {
+            "description": "Request refused or unavailable"
+          },
+          "404": {
+            "description": "Request refused or unavailable"
+          },
+          "409": {
+            "description": "Request refused or unavailable"
+          },
+          "423": {
+            "description": "Request refused or unavailable"
+          },
+          "429": {
+            "description": "Request refused or unavailable"
+          },
+          "503": {
+            "description": "Request refused or unavailable"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "icpId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "batchSize": {
+                    "type": "integer",
+                    "enum": [
+                      25,
+                      50,
+                      100
+                    ]
+                  },
+                  "idempotencyKey": {
+                    "type": "string",
+                    "format": "uuid"
+                  }
+                },
+                "required": [
+                  "icpId",
+                  "batchSize",
+                  "idempotencyKey"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/prospects/discovery-jobs/{id}": {
+      "get": {
+        "summary": "Read stored progress",
+        "tags": [
+          "Discovery"
+        ],
+        "security": [
+          {
+            "accessCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Read stored progress",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DiscoveryJob"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Request refused or unavailable"
+          },
+          "401": {
+            "description": "Request refused or unavailable"
+          },
+          "403": {
+            "description": "Request refused or unavailable"
+          },
+          "404": {
+            "description": "Request refused or unavailable"
+          },
+          "409": {
+            "description": "Request refused or unavailable"
+          },
+          "423": {
+            "description": "Request refused or unavailable"
+          },
+          "429": {
+            "description": "Request refused or unavailable"
+          },
+          "503": {
+            "description": "Request refused or unavailable"
+          }
+        }
+      }
+    },
+    "/api/prospects/discovery-jobs/{id}/cancel": {
+      "post": {
+        "summary": "Cancel undispatched work",
+        "tags": [
+          "Discovery"
+        ],
+        "security": [
+          {
+            "accessCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Cancel undispatched work",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DiscoveryJob"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Request refused or unavailable"
+          },
+          "401": {
+            "description": "Request refused or unavailable"
+          },
+          "403": {
+            "description": "Request refused or unavailable"
+          },
+          "404": {
+            "description": "Request refused or unavailable"
+          },
+          "409": {
+            "description": "Request refused or unavailable"
+          },
+          "423": {
+            "description": "Request refused or unavailable"
+          },
+          "429": {
+            "description": "Request refused or unavailable"
+          },
+          "503": {
+            "description": "Request refused or unavailable"
+          }
+        }
+      }
+    },
+    "/api/prospects": {
+      "get": {
+        "summary": "List persisted companies",
+        "tags": [
+          "Discovery"
+        ],
+        "security": [
+          {
+            "accessCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          },
+          {
+            "name": "icpId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "priority",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "List persisted companies",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DiscoveryPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Request refused or unavailable"
+          },
+          "401": {
+            "description": "Request refused or unavailable"
+          },
+          "403": {
+            "description": "Request refused or unavailable"
+          },
+          "404": {
+            "description": "Request refused or unavailable"
+          },
+          "409": {
+            "description": "Request refused or unavailable"
+          },
+          "423": {
+            "description": "Request refused or unavailable"
+          },
+          "429": {
+            "description": "Request refused or unavailable"
+          },
+          "503": {
+            "description": "Request refused or unavailable"
+          }
+        }
+      }
+    },
+    "/api/prospects/{id}": {
+      "get": {
+        "summary": "Company by prospect ID",
+        "tags": [
+          "Discovery"
+        ],
+        "security": [
+          {
+            "accessCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          },
+          {
+            "name": "icpId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "priority",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Company by prospect ID",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DiscoveryPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Request refused or unavailable"
+          },
+          "401": {
+            "description": "Request refused or unavailable"
+          },
+          "403": {
+            "description": "Request refused or unavailable"
+          },
+          "404": {
+            "description": "Request refused or unavailable"
+          },
+          "409": {
+            "description": "Request refused or unavailable"
+          },
+          "423": {
+            "description": "Request refused or unavailable"
+          },
+          "429": {
+            "description": "Request refused or unavailable"
+          },
+          "503": {
+            "description": "Request refused or unavailable"
+          }
+        }
+      }
+    },
+    "/api/prospects/{id}/intelligence": {
+      "get": {
+        "summary": "History by prospect ID",
+        "tags": [
+          "Discovery"
+        ],
+        "security": [
+          {
+            "accessCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          },
+          {
+            "name": "icpId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "priority",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "History by prospect ID",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DiscoveryPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Request refused or unavailable"
+          },
+          "401": {
+            "description": "Request refused or unavailable"
+          },
+          "403": {
+            "description": "Request refused or unavailable"
+          },
+          "404": {
+            "description": "Request refused or unavailable"
+          },
+          "409": {
+            "description": "Request refused or unavailable"
+          },
+          "423": {
+            "description": "Request refused or unavailable"
+          },
+          "429": {
+            "description": "Request refused or unavailable"
+          },
+          "503": {
+            "description": "Request refused or unavailable"
+          }
+        }
+      }
+    },
+    "/api/prospects/{id}/decision-makers": {
+      "get": {
+        "summary": "Eligible company contacts",
+        "tags": [
+          "Discovery"
+        ],
+        "security": [
+          {
+            "accessCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          },
+          {
+            "name": "icpId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "priority",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Eligible company contacts",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DiscoveryPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Request refused or unavailable"
+          },
+          "401": {
+            "description": "Request refused or unavailable"
+          },
+          "403": {
+            "description": "Request refused or unavailable"
+          },
+          "404": {
+            "description": "Request refused or unavailable"
+          },
+          "409": {
+            "description": "Request refused or unavailable"
+          },
+          "423": {
+            "description": "Request refused or unavailable"
+          },
+          "429": {
+            "description": "Request refused or unavailable"
+          },
+          "503": {
+            "description": "Request refused or unavailable"
+          }
+        }
+      }
+    },
+    "/api/leads": {
+      "get": {
+        "summary": "Qualified evaluations",
+        "tags": [
+          "Discovery"
+        ],
+        "security": [
+          {
+            "accessCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          },
+          {
+            "name": "icpId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "priority",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Qualified evaluations",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DiscoveryPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Request refused or unavailable"
+          },
+          "401": {
+            "description": "Request refused or unavailable"
+          },
+          "403": {
+            "description": "Request refused or unavailable"
+          },
+          "404": {
+            "description": "Request refused or unavailable"
+          },
+          "409": {
+            "description": "Request refused or unavailable"
+          },
+          "423": {
+            "description": "Request refused or unavailable"
+          },
+          "429": {
+            "description": "Request refused or unavailable"
+          },
+          "503": {
+            "description": "Request refused or unavailable"
+          }
+        }
+      }
+    },
+    "/api/leads/{id}": {
+      "get": {
+        "summary": "Lead by evaluation ID",
+        "tags": [
+          "Discovery"
+        ],
+        "security": [
+          {
+            "accessCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          },
+          {
+            "name": "icpId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "priority",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Lead by evaluation ID",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DiscoveryPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Request refused or unavailable"
+          },
+          "401": {
+            "description": "Request refused or unavailable"
+          },
+          "403": {
+            "description": "Request refused or unavailable"
+          },
+          "404": {
+            "description": "Request refused or unavailable"
+          },
+          "409": {
+            "description": "Request refused or unavailable"
+          },
+          "423": {
+            "description": "Request refused or unavailable"
+          },
+          "429": {
+            "description": "Request refused or unavailable"
+          },
+          "503": {
+            "description": "Request refused or unavailable"
+          }
+        }
+      }
+    },
+    "/api/decision-makers": {
+      "get": {
+        "summary": "Companies with contacts",
+        "tags": [
+          "Discovery"
+        ],
+        "security": [
+          {
+            "accessCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          },
+          {
+            "name": "icpId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "priority",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Companies with contacts",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DiscoveryPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Request refused or unavailable"
+          },
+          "401": {
+            "description": "Request refused or unavailable"
+          },
+          "403": {
+            "description": "Request refused or unavailable"
+          },
+          "404": {
+            "description": "Request refused or unavailable"
+          },
+          "409": {
+            "description": "Request refused or unavailable"
+          },
+          "423": {
+            "description": "Request refused or unavailable"
+          },
+          "429": {
+            "description": "Request refused or unavailable"
+          },
+          "503": {
+            "description": "Request refused or unavailable"
+          }
+        }
+      }
+    },
+    "/api/decision-makers/{id}": {
+      "patch": {
+        "summary": "Choose primary contact",
+        "tags": [
+          "Discovery"
+        ],
+        "security": [
+          {
+            "accessCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Choose primary contact",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "primary": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Request refused or unavailable"
+          },
+          "401": {
+            "description": "Request refused or unavailable"
+          },
+          "403": {
+            "description": "Request refused or unavailable"
+          },
+          "404": {
+            "description": "Request refused or unavailable"
+          },
+          "409": {
+            "description": "Request refused or unavailable"
+          },
+          "423": {
+            "description": "Request refused or unavailable"
+          },
+          "429": {
+            "description": "Request refused or unavailable"
+          },
+          "503": {
+            "description": "Request refused or unavailable"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "primary": {
+                    "type": "boolean",
+                    "enum": [
+                      true
+                    ]
+                  },
+                  "evaluationId": {
+                    "type": "string",
+                    "format": "uuid"
+                  }
+                },
+                "required": [
+                  "primary",
+                  "evaluationId"
+                ]
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -3617,6 +4646,128 @@
           },
           "requestId": {
             "type": "string"
+          }
+        }
+      },
+      "DiscoveryJob": {
+        "type": "object",
+        "properties": {
+          "jobId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "icpId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "revision": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "status": {
+            "type": "string"
+          },
+          "requestedCount": {
+            "type": "integer"
+          },
+          "effectiveCount": {
+            "type": "integer"
+          },
+          "discovered": {
+            "type": "integer"
+          },
+          "evaluated": {
+            "type": "integer"
+          },
+          "qualified": {
+            "type": "integer"
+          },
+          "searched": {
+            "type": "integer"
+          },
+          "reason": {
+            "type": "string",
+            "nullable": true
+          }
+        }
+      },
+      "DiscoveryPage": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "company": {
+                  "type": "string"
+                },
+                "evaluation_id": {
+                  "type": "string",
+                  "format": "uuid",
+                  "nullable": true
+                },
+                "status": {
+                  "type": "string",
+                  "nullable": true
+                },
+                "current_revision": {
+                  "type": "boolean",
+                  "nullable": true
+                },
+                "exact_fit_score": {
+                  "type": "number",
+                  "nullable": true
+                },
+                "priority": {
+                  "type": "string"
+                },
+                "evidence": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "nullable": true
+                },
+                "contacts": {
+                  "type": "array",
+                  "items": {
+                    "type": "object"
+                  }
+                },
+                "observed_at": {
+                  "type": "string",
+                  "format": "date-time",
+                  "nullable": true
+                },
+                "discovery_job_id": {
+                  "type": "string",
+                  "format": "uuid",
+                  "nullable": true
+                }
+              }
+            }
+          },
+          "total": {
+            "type": "integer"
+          },
+          "page": {
+            "type": "integer"
+          },
+          "limit": {
+            "type": "integer"
+          },
+          "latestJob": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DiscoveryJob"
+              }
+            ]
           }
         }
       }

@@ -11,10 +11,7 @@ import ICPReview from "./pages/ICPReview";
 import BookingSetup from "./pages/BookingSetup";
 import Dashboard from "./pages/Dashboard";
 import OnboardingHome from "./pages/OnboardingHome";
-import Prospects from "./pages/Prospects";
-import ProspectIntelligence from "./pages/ProspectIntelligence";
-import Leads from "./pages/Leads";
-import DecisionMakers from "./pages/DecisionMakers";
+import Discovery from "./pages/Discovery";
 import Outreach from "./pages/Outreach";
 import FollowUps from "./pages/FollowUps";
 import NextBestAction from "./pages/NextBestAction";
@@ -141,10 +138,10 @@ export default function App() {
       <Route element={<RequireAuth><FlowGate><AppLayout /></FlowGate></RequireAuth>}>
         <Route path="/dashboard" element={<OnboardingHome />} />
         <Route path="/plans-pricing" element={<PlansPricing />} />
-        <Route path="/prospects" element={<OnboardingHome unavailable="Prospects" />} />
-        <Route path="/prospects/:id" element={<OnboardingHome unavailable="ProspectIntelligence" />} />
-        <Route path="/leads" element={<OnboardingHome unavailable="Leads" />} />
-        <Route path="/decision-makers" element={<OnboardingHome unavailable="DecisionMakers" />} />
+        <Route path="/prospects" element={<Discovery key="prospects" view="prospects" />} />
+        <Route path="/prospects/:id" element={<Discovery key="history" view="history" />} />
+        <Route path="/leads" element={<Discovery key="leads" view="leads" />} />
+        <Route path="/decision-makers" element={<Discovery key="decision-makers" view="decision-makers" />} />
         <Route path="/outreach" element={<OnboardingHome unavailable="Outreach" />} />
         <Route path="/follow-ups" element={<OnboardingHome unavailable="FollowUps" />} />
         <Route path="/next-best-action" element={<OnboardingHome unavailable="NextBestAction" />} />

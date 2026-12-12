@@ -21,7 +21,7 @@ declare
  receipt jsonb:='{"inputTokens":1,"outputTokens":1,"totalTokens":2,"latencyMs":1}';
  finish jsonb:='{"status":"insufficient_data","fitScore":null}';
 begin
- assert current_user='service_role' and bluecode_schema_version()=23;
+ assert current_user='service_role' and bluecode_schema_version()=24;
  assert not exists(select from pg_class where oid in ('public.icps'::regclass,
    'public.prospects'::regclass,'public.prospect_icps'::regclass,'public.prospect_evaluations'::regclass,
    'public.usage_events'::regclass) and (not relrowsecurity

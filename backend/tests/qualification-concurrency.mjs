@@ -20,7 +20,7 @@ async function query(sql) {
   return stdout.trim();
 }
 assert.equal(resolve(await query('show data_directory')),resolve(dataDir));
-assert.equal(await query("select inet_server_addr()='127.0.0.1'::inet and bluecode_schema_version()=23"),'t');
+assert.equal(await query("select inet_server_addr()='127.0.0.1'::inet and bluecode_schema_version()=24"),'t');
 const service="set role service_role; set statement_timeout='15s';";
 const run=sql=>query(service+sql);
 

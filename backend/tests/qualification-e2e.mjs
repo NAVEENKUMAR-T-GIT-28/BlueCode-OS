@@ -24,7 +24,7 @@ async function query(sql) {
   return (await child).stdout.trim();
 }
 assert.equal(resolve(await query('show data_directory')),resolve(dataDir));
-assert.equal(await query("select inet_server_addr()='127.0.0.1'::inet and bluecode_schema_version()=23;"),'t');
+assert.equal(await query("select inet_server_addr()='127.0.0.1'::inet and bluecode_schema_version()=24;"),'t');
 const run=sql=>query('set role service_role; '+sql);
 const json=async sql=>JSON.parse(await run(sql));
 // Encode even synthetic model output as data, never interpolate it as SQL.

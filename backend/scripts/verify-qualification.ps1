@@ -2,7 +2,7 @@
 # Run in a new pwsh process. Optional real inference uses only local Ollama and Langfuse.
 # Default verifies through 3A.4. Select synthetic E2E with -IncludeE2E or
 # synthetic plus live E2E with -LiveOllamaBaseUrl http://127.0.0.1:11400.
-param([string]$LiveOllamaBaseUrl, [switch]$RecoveryOnly, [switch]$IncludeE2E)
+param([string]$LiveOllamaBaseUrl, [switch]$RecoveryOnly, [switch]$IncludeE2E, [switch]$DiscoveryOnly)
 $ErrorActionPreference='Stop'
 $PSNativeCommandUseErrorActionPreference=$false
 Set-Location (Join-Path $PSScriptRoot '..')
@@ -23,7 +23,11 @@ if ($LiveOllamaBaseUrl -and $LiveOllamaBaseUrl -notmatch '^http://127\.0\.0\.1:[
   throw 'Use an explicit loopback Ollama URL'
 }
 function Assert-VerificationStep([string]$Step) { if($LASTEXITCODE -ne 0){throw "$Step failed"} }
-if ($RecoveryOnly) {
+if ($DiscoveryOnly) {
+  if ($RecoveryOnly -or $runE2E) { throw "Choose one verification mode" }
+  node --check tests/discovery-db.mjs
+  Assert-VerificationStep "Discovery syntax"
+} elseif ($RecoveryOnly) {
   node --check tests/qualification-concurrency.mjs
   Assert-VerificationStep 'Recovery harness syntax'
   node --test tests/ai-runtime-accounting.test.js tests/ai-runtime-integration.test.js
@@ -47,7 +51,9 @@ $canonical=(Get-Content -Raw supabase/01_schema.sql).Replace("`r","").TrimEnd()
 $deployed=(Get-Content -Raw supabase/upgrade_21_to_22.sql).Replace("`r","").TrimEnd()
 $upgrade=(Get-Content -Raw supabase/upgrade_22_to_23.sql).Replace("`r","").TrimEnd()
 if (!$canonical.Contains($deployed)) {throw 'Deployed schema 22 differs'}
-if (!$canonical.EndsWith($upgrade,[StringComparison]::Ordinal)) {throw 'Schema and upgrade differ'}
+$next=(Get-Content -Raw supabase/upgrade_23_to_24.sql).Replace("`r","").TrimEnd()
+$latest=(Get-Content -Raw supabase/upgrade_24_to_25.sql).Replace("`r","").TrimEnd()
+if (!$canonical.Contains($upgrade) -or !$canonical.Contains($next) -or !$canonical.EndsWith($latest,[StringComparison]::Ordinal)) {throw 'Schema and upgrade differ'}
 
 $name='bc03-3a3-'+[guid]::NewGuid().ToString('N')
 $root=Join-Path $env:TEMP $name
@@ -125,6 +131,10 @@ select public.begin_fit_evaluation(:'sid',:'actor',:'other',:'kept',:'job','prio
  Assert-LocalCommand
  psql @pgArgs -d upgrade_test -q -f supabase/upgrade_22_to_23.sql
  Assert-LocalCommand
+ psql @pgArgs -d upgrade_test -q -f supabase/upgrade_23_to_24.sql
+ Assert-LocalCommand
+ psql @pgArgs -d upgrade_test -q -f supabase/upgrade_24_to_25.sql
+ Assert-LocalCommand
  $retained=psql @pgArgs -d upgrade_test -Atc $history
  Assert-LocalCommand
  if (!$prior -or $prior -ne $retained) {throw 'Migration changed evaluation history'}
@@ -140,6 +150,9 @@ select public.begin_fit_evaluation(:'sid',:'actor',:'other',:'kept',:'job','prio
      Assert-LocalCommand
      continue
    }
+   node tests/discovery-db.mjs $port $database $dataDir
+   Assert-LocalCommand
+   if ($DiscoveryOnly) { continue }
    psql @pgArgs -d $database -f tests/qualification-integrity.sql
    Assert-LocalCommand
    psql @pgArgs -d $database -f tests/qualification-tenants.sql
@@ -157,7 +170,12 @@ select public.begin_fit_evaluation(:'sid',:'actor',:'other',:'kept',:'job','prio
  if ($RecoveryOnly) { return }
  $repeat=psql @pgArgs -d upgrade_test -f supabase/upgrade_22_to_23.sql 2>&1
  if ($LASTEXITCODE -eq 0 -or "$repeat" -notmatch 'Expected schema 22') { throw 'Incorrect migration precondition' }
+ $again=psql @pgArgs -d upgrade_test -f supabase/upgrade_23_to_24.sql 2>&1
+ if ($LASTEXITCODE -eq 0 -or "$again" -notmatch 'Expected schema 23') {throw 'Discovery upgrade precondition'}
+ $latestAgain=psql @pgArgs -d upgrade_test -f supabase/upgrade_24_to_25.sql 2>&1
+ if ($LASTEXITCODE -eq 0 -or "$latestAgain" -notmatch 'Expected schema 24') {throw 'Discovery limit upgrade precondition'}
  'PASS repeated upgrade refused'
+ if ($DiscoveryOnly) {return}
 
 } finally {
  $env:PGPASSWORD=$savedPassword

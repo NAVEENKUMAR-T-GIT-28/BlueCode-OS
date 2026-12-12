@@ -9,7 +9,7 @@ const source=await readFile(new URL('../../frontend/src/legalDocuments.js',impor
 const manifest=await import('data:text/javascript;base64,'+Buffer.from(
   source.replace(/^import (\w+) from "[^"]+\?raw";/gm,"const $1='';")).toString('base64'));
 const accepted=manifest.LEGAL_DOCUMENTS.map(({id:documentId,title:documentTitle,version,sha256})=>({
-  documentId,documentTitle,version,sha256,openedAt:null,readAt:null,accepted:true,acceptedAt:new Date().toISOString()
+  documentId,documentTitle,version,sha256,openedAt:new Date().toISOString(),readAt:new Date().toISOString(),accepted:true,acceptedAt:new Date().toISOString()
 }));
 test('registration and OpenAPI agree with each Founder policy file',()=>{
   assert.deepEqual(legalConsentsSchema.parse(accepted),accepted);
@@ -18,6 +18,7 @@ test('registration and OpenAPI agree with each Founder policy file',()=>{
     accepted.map(d=>[d.documentId,d.documentTitle,d.version]));
 });
 for(const [name,items] of [
+  ['missing timestamps',accepted.map(item=>({...item,openedAt:null,readAt:null}))],
   ['missing',accepted.slice(1)],['duplicate',[...accepted.slice(1),accepted[1]]],
   ...Object.entries({unaccepted:{accepted:false},unsupported:{documentId:'ai'},version:{version:'demo-2026-11-06'},
     swapped:{version:accepted[1].version},title:{documentTitle:accepted[1].documentTitle},hash:{sha256:'incorrect'}})
