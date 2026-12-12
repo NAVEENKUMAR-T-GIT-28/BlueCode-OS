@@ -1,5 +1,7 @@
-# Fresh database foundation (schema 14)
+# Fresh Supabase setup
 
-Use a new disposable Supabase PostgreSQL 15+ project with pgcrypto and pg_cron. Run 01_schema.sql then 02_seed.sql. Never run against an existing database. Historical sql-upgrades are reference only. No customer or demo seed is required.
+Use a new empty Supabase project only. Run `01_schema.sql` once in SQL Editor, then `02_seed.sql`. PostgreSQL 15+ required. No migration or demo seed. No scheduled provider jobs enabled.
 
-This is a structural foundation, not a completed runtime contract. Existing backend requires refactoring before use. Old automatic dispatch RPC grants are removed.
+Run `select public.bluecode_schema_version();` (expected 15), then `select code,price_inr,max_icps,max_emails from public.plans order by price_inr;` (four rows). Application backend uses server-only service role; never expose it to browser. Do not start legacy workers or backend until refactored.
+
+Runtime SQL validation pending. This is initialization, not final workflow acceptance. See ../../docs/BLUECODE_IMPLEMENTATION_PLAN.md.

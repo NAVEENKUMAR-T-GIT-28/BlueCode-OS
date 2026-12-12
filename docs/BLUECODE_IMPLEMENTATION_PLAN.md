@@ -126,6 +126,14 @@ No feature development until explicitly authorized. Preserve aggregate-only acce
 |---|---|---|---|---|
 | 2026-12-12 | 00 | User confirmed clean baseline | a0eb5b2 / checkpoint/baseline-00 | None |
 | 2026-12-12 | 01 | User confirmed assessment commit | 654da0f / checkpoint/db-01 | SQL implementation |
-| 2026-12-12 | 01 | User confirmed consolidated patch applied; no runtime validation | Not confirmed | Finish Phase 01 |
+| 2026-12-12 | 01 | User confirmed consolidated patch applied; no runtime validation | 30777f6 / checkpoint/db-foundation | Finish Phase 01 |
 
 For every session update task checkboxes, changed files, actual commands/results (including failures and skipped tests), decisions, blockers, commit/tag and next task. Keep this file authoritative for progress; do not rewrite LLD requirements to match incomplete code. Update plan before committing; record actual commit hash in the next session or use Git tag as reference to avoid self-referential hashes.
+
+
+### Fresh initialization update
+
+- Documentation cleanup confirmed: c369c8e, 143 removed, nine retained.
+- Schema v15: single transaction, backend-only public schema grants, obsolete dispatch RPCs removed, explicit onboarding completion, provider cron disabled.
+- Seed unchanged (four reference plans). SQL execution and workflow acceptance pending. Do not mark Phase 01 complete.
+- Next: user runs schema and seed in new Supabase; verify results, then implement backend and remaining workflow invariants.

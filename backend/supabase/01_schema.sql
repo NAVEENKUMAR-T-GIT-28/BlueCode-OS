@@ -1,15 +1,18 @@
+-- BlueCode OS fresh Supabase initialization (PostgreSQL 15+).
+-- Run only in a new project. All application DDL is transactional.
+begin;
+set local search_path = public, extensions, pg_catalog;
 -- Fresh installation. Requires PostgreSQL 15+, Supabase roles, pgcrypto and pg_cron.
 -- 0014_workspace.sql
 -- Workspace, subscriptions, outreach drafts and founder registration.
--- Fresh Supabase installations only. See DATABASE_SCHEMA.md before applying to an existing project.
-begin;
+-- Fresh Supabase installations only. Do not apply to an existing project.
 
 create extension if not exists pgcrypto;
 
 create or replace function set_updated_at() returns trigger language plpgsql as $$
 begin new.updated_at = now(); return new; end $$;
 
--- â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ 1. TENANT + USERS â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+
 create table startups (
   id               uuid primary key default gen_random_uuid(),
   company_name     text not null default '',
@@ -37,7 +40,7 @@ create table users (
 create unique index users_email_key on users (lower(email));
 create unique index users_one_user_per_startup_key on users (startup_id);
 
--- â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ 2. PLANS / TRIAL / USAGE â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+
 create table plans (
   code                text primary key,            -- 'trial','starter','growth','pro'
   name                text not null,
@@ -78,7 +81,7 @@ create table usage_events (
 );
 create index usage_startup_kind_idx on usage_events (startup_id, kind, created_at);
 
--- â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ 3. ICP â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+
 create table icps (
   id            uuid primary key default gen_random_uuid(),
   startup_id    uuid not null references startups(id) on delete cascade,
@@ -98,7 +101,7 @@ create table icps (
 );
 create index icps_startup_idx on icps (startup_id);
 
--- â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ 4. PROSPECTS â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+
 create table prospects (
   id                 uuid primary key default gen_random_uuid(),
   startup_id         uuid not null references startups(id) on delete cascade,
@@ -178,7 +181,7 @@ create index dm_prospect_idx on decision_makers (prospect_id);
 create unique index dm_email_key on decision_makers (prospect_id, lower(email)) where email is not null;
 create unique index dm_one_primary_idx on decision_makers (prospect_id) where is_primary;
 
--- â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ 5. OUTREACH â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+
 create table outreach (
   id                 uuid primary key default gen_random_uuid(),
   startup_id         uuid not null,
@@ -247,7 +250,7 @@ create table email_events (
 );
 create unique index email_events_idem_key on email_events (provider_id, event_type) where provider_id is not null;
 
--- â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ 6. ACTIVITY + AUDIT â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+
 create table activities (
   id           bigint generated always as identity primary key,
   startup_id   uuid not null references startups(id) on delete cascade,
@@ -269,7 +272,7 @@ create table audit_events (
   created_at  timestamptz not null default now()
 );
 
--- â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ 7. HOUSEKEEPING â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+
 create trigger trg_startups_upd  before update on startups  for each row execute function set_updated_at();
 create trigger trg_icps_upd      before update on icps      for each row execute function set_updated_at();
 create trigger trg_prospects_upd before update on prospects for each row execute function set_updated_at();
@@ -306,7 +309,7 @@ alter table activities enable row level security;
 alter table audit_events enable row level security;
 
 
--- â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ 8. WORKSPACE COMPATIBILITY FIELDS â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+
 alter table startups add column ui jsonb not null default '{}';
 alter table prospects add column client_ref text;
 alter table prospects add column ui jsonb not null default '{}';
@@ -453,12 +456,9 @@ $$;
 revoke all on function register_startup_user(text, text, text, timestamptz, jsonb, text, text) from public, anon, authenticated;
 grant execute on function register_startup_user(text, text, text, timestamptz, jsonb, text, text) to service_role;
 
-commit;
-
 -- 0015_admin_and_campaigns.sql
 -- Administration, Hunter discovery, campaign quotas and retention.
--- Fresh Supabase installations only. See DATABASE_SCHEMA.md before applying to an existing project.
-begin;
+-- Fresh Supabase installations only. Do not apply to an existing project.
 
 create table if not exists public.admin_users (
   id uuid primary key default gen_random_uuid(),
@@ -662,15 +662,12 @@ begin
 end $$;
 revoke all on function claim_campaign_delivery() from public,anon,authenticated;
 grant execute on function claim_campaign_delivery() to service_role;
-create extension if not exists pg_cron;
-select cron.schedule('hunter-retention','* * * * *','select public.purge_expired_provider_data()');
-
-commit;
+-- No background jobs enabled during initialization.
+-- Retention scheduling is deferred until provider retention policy is verified.
 
 -- 0016_gmail_and_access.sql
 -- Gmail delivery, tracking, schema readiness and service role privileges.
--- Fresh Supabase installations only. See DATABASE_SCHEMA.md before applying to an existing project.
-begin;
+-- Fresh Supabase installations only. Do not apply to an existing project.
 
 alter table mailbox_connections add column gmail_refresh_cipher text;
 
@@ -743,10 +740,8 @@ alter default privileges in schema public
 alter default privileges in schema public
   grant all privileges on sequences to service_role;
 
-commit;
-
 -- 0017_followup_sequences.sql
-begin;
+
 -- One automation per real Gmail outreach. Legacy follow_ups remain historical records.
 create table followup_sequences (
  id uuid primary key default gen_random_uuid(),
@@ -837,10 +832,9 @@ begin
 end $$;
 revoke all on function reserve_followup_message(uuid,uuid,jsonb) from public,anon,authenticated;
 grant execute on function reserve_followup_message(uuid,uuid,jsonb) to service_role;
-commit;
 
 -- 0018_followup_deadlines.sql
-begin;
+
 alter table followup_sequences add column review_until timestamptz, add column parent_message_header text;
 -- Previously an unapproved draft could wait indefinitely without a scheduled date.
 update followup_sequences set next_at=now() where status='due' and next_at is null;
@@ -857,10 +851,8 @@ create or replace function claim_due_followup() returns setof followup_sequences
  from candidate where s.id=candidate.id returning s.*
 $$;
 
-commit;
-
 -- 0019_hunter_contact_refresh.sql
-begin;
+
 -- Refresh Hunter contacts in place to preserve references from existing outreach.
 create or replace function hunter_save(p_sid uuid,p_icp uuid,p_company jsonb,p_contact jsonb)
 returns jsonb language plpgsql set search_path=public as $$
@@ -910,11 +902,9 @@ begin
  end if;
  return to_jsonb(p);
 end $$;
-commit;
 
 -- 202612100001_founder_pages.sql
 -- Founder projections and targeted writes. Apply after validating the deployment ledger.
-begin;
 
 alter table icps add column target_company_types text;
 
@@ -1231,10 +1221,8 @@ alter function public.purge_expired_provider_data() set search_path = pg_catalog
 revoke execute on function public.purge_expired_provider_data() from public, anon, authenticated;
 grant execute on function public.purge_expired_provider_data() to service_role;
 
-commit;
-
 -- Phase 2 tenant and resource accounting integrity.
-begin;
+
 alter table public.users add constraint users_id_tenant_key unique (id, startup_id);
 alter table public.decision_makers add constraint decision_makers_id_prospect_tenant_key unique (id, prospect_id, startup_id);
 alter table public.mail_messages add constraint mail_messages_id_outreach_tenant_key unique (id, outreach_id, startup_id);
@@ -1307,9 +1295,7 @@ alter table public.plans add constraint plans_nonnegative_limits check (
   and duration_days >= 0
 );
 alter table public.usage_events add constraint usage_events_nonnegative check (units >= 0 and cost_inr >= 0 and cost_inr <> 'NaN'::numeric);
-commit;
 
-begin;
 create view public.admin_workspace_directory with (security_invoker=true) as
 select s.id,s.company_name,s.status,s.created_at,s.product,s.geography,
  u.id as founder_id,u.name as founder_name,u.email as founder_email,
@@ -1426,9 +1412,7 @@ begin
 end $$;
 revoke all on function public.admin_start_session(uuid,integer,uuid,timestamptz,text),public.admin_end_session(uuid,uuid,uuid,text) from public,anon,authenticated;
 grant execute on function public.admin_start_session(uuid,integer,uuid,timestamptz,text),public.admin_end_session(uuid,uuid,uuid,text) to service_role;
-commit;
 
-begin;
 -- AI-01A, additive to schema 11. Limits belong to the subscription row.
 -- NULL and zero both deny positive budgets. No automatic expiry or reset.
 alter table public.subscriptions add column ai_token_limit bigint check (ai_token_limit >= 0);
@@ -1569,9 +1553,6 @@ grant execute on function public.reserve_ai_run(uuid,uuid,text,jsonb,integer),pu
 
 create or replace function public.bluecode_schema_version() returns integer
 language sql stable security definer set search_path=public,pg_temp as $$ select 12 $$;
-commit;
-
-begin;
 
 -- Serialize create/edit/approve against the same workspace as founder_save_profile.
 create function public.founder_write_icp(sid uuid, actor uuid, criteria jsonb, reviewed_at timestamptz)
@@ -1643,10 +1624,9 @@ create trigger founder_booking_stage before update of booking_url on public.star
 for each row execute function public.guard_founder_booking();
 create or replace function public.bluecode_schema_version() returns integer
 language sql stable security definer set search_path=public,pg_temp as $$ select 14 $$;
-commit;
 
 -- Final HLD/LLD foundation. Fresh install only.
-begin;
+
 alter table startups add column onboarding_completed_at timestamptz,
  add column trial_offer_dismissed_at timestamptz;
 alter table subscriptions add column cancelled_at timestamptz,
@@ -1744,4 +1724,36 @@ do $$ declare t text; begin
 end $$;
 revoke all on function claim_founder_trial(uuid,uuid) from public,anon,authenticated;
 grant execute on function claim_founder_trial(uuid,uuid) to service_role;
+
+-- Disable obsolete automatic dispatch functions completely.
+drop function public.claim_campaign_delivery();
+drop function public.claim_due_followup();
+drop function public.reserve_followup_message(uuid,uuid,jsonb);
+-- Completion is persisted once, and is not reset by subsequent ICP edits.
+create function public.complete_founder_onboarding(sid uuid, actor uuid) returns timestamptz
+language plpgsql set search_path=pg_catalog,public,pg_temp as $$
+declare w startups;
+begin
+ select * into strict w from startups where id=sid for update;
+ if not exists(select 1 from users where id=actor and startup_id=sid) or w.status<>'active' then raise exception 'Denied'; end if;
+ if w.onboarding_completed_at is not null then return w.onboarding_completed_at; end if;
+ if not w.setup_complete or nullif(btrim(w.booking_url),'') is null or not exists(select 1 from icps where startup_id=sid and is_approved) then raise exception 'Complete onboarding'; end if;
+ update startups set onboarding_completed_at=now() where id=sid returning onboarding_completed_at into w.onboarding_completed_at;
+ return w.onboarding_completed_at;
+end $$;
+-- Backend-only application objects; no direct browser database access.
+do $$ declare obj record; begin
+ for obj in select tablename from pg_tables where schemaname='public' loop
+  execute format('alter table public.%I enable row level security',obj.tablename);
+  execute format('revoke all on public.%I from public,anon,authenticated',obj.tablename);
+  execute format('grant select,insert,update,delete on public.%I to service_role',obj.tablename);
+ end loop;
+end $$;
+revoke all on all functions in schema public from public,anon,authenticated;
+revoke all on all tables in schema public from public,anon,authenticated;
+revoke all on all sequences in schema public from public,anon,authenticated;
+grant usage,select on all sequences in schema public to service_role;
+grant execute on function public.complete_founder_onboarding(uuid,uuid) to service_role;
+create or replace function public.bluecode_schema_version() returns integer
+language sql stable security invoker set search_path=pg_catalog,public,pg_temp as $$ select 15 $$;
 commit;
