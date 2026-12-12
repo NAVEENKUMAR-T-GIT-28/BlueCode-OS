@@ -1,6 +1,6 @@
 # BlueCode OS — Master implementation plan
 
-Updated: 2026-12-12 | Branch: main | Status: Phase 01 in progress
+Updated: 2026-12-12 | Branch: main | Status: BC-03 development batch verified, Phase 05 open, owner review pending
 
 ## Authority and execution rules
 
@@ -9,6 +9,10 @@ Read `docs/architecture/HLD.md` and the relevant `docs/architecture/lld/BC-*.md`
 Work directly in `C:\Users\navee\Downloads\Bluecode-OS` using a coding agent with repository access. Inspect Git status before edits; preserve unrelated user changes. Implement, run tests, update this file with evidence, review diff, then commit and tag. Do not push, access hosted databases, send live email or invoke paid providers without authorization. Use disposable databases and test doubles; no mock production data. Never commit secrets. Do not mark a phase complete on static inspection alone. Intermediate phases may break legacy application contracts; record those breaks and their owning phase. No need for approval between routine tasks within an authorized phase; stop for material unresolved product decisions or unsafe operations.
 
 ## Current checkpoint
+
+- Git baseline `56ae790` (schema 21). Owner confirmed hosted schema 23. Four local checkpoints await approval. See [consolidated instructions and remaining implementation](#consolidated-checkpoints-and-remaining-implementation--owner-review) below for current scope. The historical log and original phase checklists are not a direction to repeat completed work.
+
+### Historical foundation baseline
 
 - [x] BASE-00: commit `a0eb5b2`, tag `checkpoint/baseline-00`.
 - [x] DB-01 assessment: commit `654da0f`, tag `checkpoint/db-01`.
@@ -23,11 +27,11 @@ Reference evidence: `docs/refactor/DB-01_SCHEMA_ASSESSMENT.md`, `DB-01_DEPENDENC
 | Phase | Scope | Status | Completion tag |
 |---|---|---|---|
 | 00 | Baseline | Complete | checkpoint/baseline-00 |
-| 01 | Database foundation | In progress | checkpoint/db-final |
-| 02 | Backend core | Pending | checkpoint/backend-core |
-| 03 | BC-01 identity/onboarding | Pending | checkpoint/bc-01 |
-| 04 | BC-07 subscriptions | Pending | checkpoint/bc-07 |
-| 05 | BC-03 AI engine | Pending | checkpoint/bc-03 |
+| 01 | Database foundation | Schema 23 verified for fit, other workflow gates open | checkpoint/db-final |
+| 02 | Backend core | Bootstrap active, module integration open | checkpoint/backend-core |
+| 03 | BC-01 identity/onboarding | Auth and onboarding active, security and regression open | checkpoint/bc-01 |
+| 04 | BC-07 subscriptions | Trial, accounting and multi-ICP foundation active, lifecycle open | checkpoint/bc-07 |
+| 05 | BC-03 AI engine | Development fit verified through 3A.5, phase open | checkpoint/bc-03 |
 | 06 | BC-02 discovery | Pending | checkpoint/bc-02 |
 | 07 | BC-04 outreach | Pending | checkpoint/bc-04 |
 | 08 | BC-05 follow-ups/replies | Pending | checkpoint/bc-05 |
@@ -35,7 +39,7 @@ Reference evidence: `docs/refactor/DB-01_SCHEMA_ASSESSMENT.md`, `DB-01_DEPENDENC
 | 10 | Founder integration | Pending | checkpoint/founder-final |
 | 11 | Admin | Hold | Not assigned |
 
-## Phase 01 — Finish database foundation (active)
+## Phase 01 — Finish database foundation (original checklist)
 
 Implement DB-02–05 remaining tasks in one phase, not more assessment-only packages.
 
@@ -118,7 +122,7 @@ No feature development until explicitly authorized. Preserve aggregate-only acce
 - Production follow-up timing, send rate, retention and provider terms; reply AI classification details.
 - SMTP deployment, cookie domains and public HTTPS tracking configuration.
 - Live PayU integration and Admin development explicitly deferred.
-- Current DB runtime tests not yet executed; existing application contracts may be incompatible with v14 until refactored.
+- Schema 23 fit verification recorded below. Remaining database gates belong to their consuming workflows.
 
 ## Maintenance log (append after each implementation session)
 
@@ -215,3 +219,163 @@ Schema 20 retains completed fit scores and separate qualification blocked reason
 
 ### BC03 Sprint 3A.2 — persisted snapshot reservation (schema 21)
 Atomic tenant-scoped snapshot and approved revision selection; same prospect/ICP/revision/rubric/prompt/mode duplicate requests rejected under workspace lock. No caller snapshot or revision. Unknown company type and unmapped free-text exclusions fail closed; explicit reevaluation policy, live database concurrency and acceptance remain pending.
+
+### BC03 Sprint 3A.3 — qualification integrity (2026-12-12, pending review)
+- [x] Reproduced on checkpoint `56ae790` with synthetic data. A direct criteria edit that retained the approval flag let schema 21 reserve edited geography under an old approval. Transaction timestamps also collided on repeated writes.
+- [x] Proposed schema 22 in `backend/supabase/upgrade_21_to_22.sql` and the canonical schema. ICP timestamps advance on collisions. Begin, fit AI reservation and finish require current approval. The runtime rejects caller scoring configuration. Readiness requires 22. No catalog, scoring, deduplication key or cycle policy change.
+- [x] Owner decision. Temporarily reject all job-linked qualification before usage while BC-02 lacks an authoritative job revision contract. BC-02 must define and persist that contract and prove the selected approved revision matches before integration. Do not guess snapshot keys. Jobless evaluation still uses persisted evidence. No authoritative prospect company type exists, so normal snapshots remain insufficient for weighted scoring. Synthetic ledger tests do not establish real inference.
+- [x] `pwsh -NoProfile -File backend/scripts/verify-qualification.ps1` on Node 25.9.0, pnpm 9.15.0 and isolated PostgreSQL 18.6. Syntax 109, import 1, readiness 4, OpenAPI structure and 1 test, AI runtime 44 passed. Populated upgrade and fresh SQL suites passed with pgcrypto in extensions, including unchanged catalog, duplicate rejection, exhaustion and stale completion. Repeat upgrade rejected. Full `pnpm test` exited 1 with 85 passed, 20 failed and one hosted test disabled. Same 20 failures before edits (79 passed, one skipped), covering the retired AI engine, follow-up worker, outreach, prospect reads and registration contract.
+- [x] Owner subsequently confirmed hosted schema 22 and invoker permissions. Preserve the deployed 21-to-22 migration.
+
+### BC03 Sprint 3A.3 — independent review corrections (pending approval)
+- [x] The runtime accepts only matching completion outcomes. Duplicate or unexpected responses raise errors without returning a provisional fit. Proposed schema 23 updates finish_fit_evaluation to reject invalid scores and status combinations, check deterministic exclusions, and record stale completions as failed with STALE_ICP_REVISION. Preserve input snapshots and accounting links. No historical rows are updated by the migration.
+- [x] Both ICP approval RPCs use database timestamps. Active Founder paths return the original review token. Independent application timestamps that differ from the stored revision remain ineligible. No changes to the ICP routes or revision trigger.
+- [x] Ran `pwsh -NoProfile -File backend/scripts/verify-qualification.ps1` on disposable PostgreSQL 18.6. Populated upgrade and fresh installation passed, including catalog, invoker grants, schema 21 in-flight preservation, 17 invalid payloads and valid score boundaries. Seven two-session races per path verified blocking for duplicate evaluation, AI reservation, AI settlement, qualification settlement, and edits against completion, reservation and approval. No real inference was performed.
+- [x] Syntax 109 JS files plus the concurrency MJS harness, OpenAPI structure and 53 targeted tests passed. Full backend suite exited 1 with 88 passed, the same 20 failures by name and one skipped hosted test, compared with 85/20/1 before these corrections.
+- [x] Owner subsequently confirmed hosted schema 23, all three invoker RPCs restricted to service_role, expected catalog, one approved ICP, zero approval mismatches and zero in-flight evaluations at the check. Keep both deployed upgrades immutable. The last Git checkpoint remains `56ae790`. Sprint 3A.3 changes are uncommitted.
+
+### BC03 Sprint 3A.4 — tenant isolation verification (2026-12-12)
+- [x] Phase 05 tenant isolation gate. Added `backend/tests/qualification-tenants.sql` to `backend/scripts/verify-qualification.ps1`. Two synthetic Founders under service_role verified workspace, actor, prospect, ICP and evaluation ownership, composite foreign keys, RLS flags, restricted table privileges, independent request keys, expired evidence, suspended and unsubscribed access, cancellation and actor-bound settlement. Initial fixture omitted the required ICP objective. Corrected the fixture and passed both populated upgrade and fresh PostgreSQL 18.6 paths. No hosted changes.
+- [x] Local backend readiness passed. Configured Ollama port 11434 refused connections. Local qwen3:4b on 11400 passed system.readiness with 19 input and 10 output tokens, INR 0, 14830.543 ms and Langfuse delivered. From backend in a new PowerShell process use `$env:OLLAMA_BASE_URL='http://127.0.0.1:11400'` then `node --env-file=.env scripts/ai-runtime-smoke.js`. No .env edit. Added sanitized diagnostics in `scripts/ai-runtime-smoke.js` and three passing tests in `tests/ai-runtime-smoke.test.js`.
+- Verification already running when the owner switched to single steps: `pwsh -NoProfile -File backend/scripts/verify-qualification.ps1 -LiveOllamaBaseUrl http://127.0.0.1:11400`. Syntax 110 JS files, OpenAPI structure, 56 targeted tests (1 import, 4 readiness, 1 contract, 50 AI), both tenant suites, integrity suites and 14 two-session races passed. Preserved in-progress `backend/tests/qualification-e2e.mjs`. Both paths stopped at unknown type on real snapshots and passed five simulated controls each. The separate synthetic live Ollama fit control returned failed with trace delivered instead of qualified. Cause undetermined. Harness exited 1 before repeat-upgrade and full regression. Cluster stopped and temporary directory removed. Last full baseline remains 88 passed, 20 failed, 1 skipped.
+
+### BC03 Sprint 3A.4 — interrupted reservation recovery (2026-12-12)
+- [x] Phase 05, BC-03.10 and BC-07 SUB-03. Extended the existing pending ledger fixture in `backend/tests/qualification-concurrency.mjs`. After reservation sessions exited, fresh runtime attempts with the same operation key were blocked while pending, uncertain and confirmed. No inference was dispatched. A different request key could not reserve the same logical evaluation. Premature qualification was rejected while pending or uncertain.
+- [x] Ran `pwsh -NoProfile -File backend/scripts/verify-qualification.ps1 -RecoveryOnly` with exit 0. Harness syntax passed, Node accounting and integration tests 9/9, PostgreSQL 18.6 recovery scenarios 2/2 (populated upgrade and fresh schema 23). Four independent-session races per path passed, 8/8 total. A supplied synthetic receipt reconciled each uncertain operation once. A conflicting receipt was rejected. Each fixture retained one confirmed 15-token AI receipt and one qualified unit. Replaying settlement and completion returned duplicate and left both rows and the evaluation unchanged. Cluster stopped and temporary directory removed.
+- Scope: evidence-backed reconciliation only. No automatic receipt discovery, production changes, migration, hosted access, tenant-suite rerun, live inference or full regression in this step. No defect demonstrated. The separate live fit failure remains open.
+- [x] Sprint 3A.4 acceptance review completed using the owner's independent results below.
+
+### BC03 Sprint 3A.4 — acceptance review (2026-12-12)
+- **Decision: PASS for the Sprint 3A.4 technical criteria.** Recommend acceptance to the owner and independent reviewer. Formal sign-off, Git checkpoints and the transition to 3A.5 remain pending. Phase 05 and BC-03 remain open.
+- Phase 05 and BC-03 §§8.1–8.2, 10–11. Two-Founder tests verified workspace, actor, prospect, ICP and evaluation isolation, grants and entitlement enforcement. Independent PostgreSQL sessions verified duplicate suppression, stale revisions and single settlement. After interruption, pending and uncertain operations blocked new inference. Receipt reconciliation and completion replay left one confirmed AI event and one qualified unit per eligible fixture. This evidence covers database accounting and runtime dispatch guards. It does not certify exactly-once execution by an external provider.
+- **Automatic receipt discovery is not a Sprint 3A.4 requirement.** BC-03 §10.1 permits holding an unknown outcome for explicit resolution when provider reconciliation is unavailable. BC-07 SUB-03 §§5.1–5.3 and T34 require retaining the reservation and reconciling against evidence without blind replay. The supplied-receipt recovery test meets this requirement. Automatic receipt lookup and worker lease recovery were not demonstrated.
+- Owner evidence, reused without rerunning the suite: syntax 110/110, targeted 56/56 including runtime 50/50, recovery 9/9 (RecoveryOnly exit 0). Populated upgrade, fresh install, tenant isolation, concurrency, interrupted recovery, exactly-once accounting, synthetic qualification scenarios and temporary cluster cleanup passed. Local Ollama readiness on port 11400 used qwen3:4b, 29 tokens, INR 0, 9224.5961 ms and delivered Langfuse telemetry. Readiness does not clear the separate live fit failure.
+- **Open regression tracking.** Full verification exited 1 with 112 total, 91 passed, 20 failed and 1 skipped. No new failures reported. Keep all 20 visible: BC-03 retired engine contract (11, ai-engine), BC-05 worker (6, followup-worker), BC-04 outreach (1, outreach-email), BC-02 prospect read (1, prospect-read) and BC-01 registration/OpenAPI (1, registration-contract). The hosted integration test remains skipped. No waiver or production release approval.
+
+### BC-03 accelerated verification (2026-12-12)
+- [x] Task 1. The wrapper checks the expected repository and main branch, verifies the historical Git blob at `56ae790:backend/supabase/01_schema.sql` before setup and uses it for the upgrade regardless of current HEAD. Disposable cluster and cleanup guards retained. Use `-IncludeE2E` for synthetic E2E or `-LiveOllamaBaseUrl http://127.0.0.1:11400` for synthetic plus live. Neither can be combined with recovery-only.
+- [x] `pwsh -NoProfile -File backend/scripts/verify-qualification.ps1 -RecoveryOnly` exited 0. Node 9/9, PostgreSQL 18.6 populated and fresh 2/2, eight session races, one receipt and one qualified unit per fixture, cleanup confirmed. Six in-memory preflight checks passed (default, synthetic, live, conflicting switches, non-loopback URL, missing schema). HEAD remained 56ae790. No commit created to simulate a later checkpoint.
+- [x] Task 1 optional routing. Ran the wrapper preflight and disposable database sections in memory with `-IncludeE2E`, excluding the separate Node suite and final regression commands. Exit 0. Upgrade and fresh integrity and tenant suites passed, 14 races, 2 unknown-type guards and 10 synthetic controls passed. Repeat migration refused and temporary cluster removed. Sandbox DNS failed to resolve the pnpm pin, then `pnpm --version` in backend outside the sandbox confirmed 9.15.0.
+- [x] Task 2, Sprint 3A.5. After the initial approval block the owner explicitly authorized local synthetic inference and sanitized loopback telemetry. Added allowlisted diagnostics before assertion in qualification-e2e.mjs (node --check passed). Ran the same targeted database sections as Task 1 with `-LiveOllamaBaseUrl http://127.0.0.1:11400`. Reproduced HTTP 200, required evidence present, numeric scores with non-evaluated status, AI_INVALID_RESPONSE, 312 tokens, failed settlement state and persisted failure, trace delivered, exit 1. The provider schema allowed incompatible fields. A status-first discriminated schema produced a valid insufficient_data result (300 tokens, exit 1). Restored the original field order with mutually exclusive score/status branches. Prompt, rubric, strict validator and expected qualification unchanged.
+- [x] Final targeted rerun exited 0. qwen3:4b returned valid evaluated output, both evidence references, persisted qualified at 80 (relevance 0 under existing weights), 274 confirmed tokens, INR 0, one qualified unit, Langfuse delivered. This synthetic control verifies integration, not relevance calibration. Real snapshots retained unknown type and zero dispatches. Both database paths passed, all three clusters removed. `cd backend` then `node --test tests/ai-runtime-fit.test.js tests/ai-runtime-qualification.test.js` passed 22/22.
+- [x] Task 3. `node --test tests/ai-engine.test.js` reproduced all 11 AI_LEGACY_DISABLED failures. Per Phase 05, Sprint 1C.3 and BC-03 §§3–4, 10–11, migrated the 11 cases to the registered ICP workflow, Ollama and accounting adapters with synthetic transport. Lost save now checks evaluation acknowledgement and retained receipt. Registered dispatch checks actor, workspace, model and version. Access, strict configuration, entitlement, concurrency, invalid output, HTTP error, partial usage, abort/deadline and lost settlement cases check fail-closed behavior and replay prevention. Retired engine and outreach.generate explicitly rejected. Development mock and fallback expectations superseded by local-only execution. BC-04 owns draft persistence and draft units. Caller cancellation and durable worker leases remain separate worker integration work. Reservation interruption and provider abort are tested independently.
+- [x] First migrated run 10/11. A 503 discarded reported counts. The Ollama adapter now retains sanitized counts while rejecting error responses and settling uncertain. Valid-looking error output, non-JSON errors and partial counts covered. `node --test tests/ai-engine.test.js tests/ai-runtime-provider.test.js tests/ai-runtime-integration.test.js tests/ai-runtime-accounting.test.js` passed 25/25 including all 11 migrated cases, no skips. Legacy production code remains disabled.
+
+#### Task 4 — final accelerated batch verification (2026-12-12)
+
+- [x] Ran `pwsh -NoProfile -File backend/scripts/verify-qualification.ps1 -LiveOllamaBaseUrl http://127.0.0.1:11400` from repository root. Syntax 110/110, OpenAPI structure and 57/57 targeted checks (import 1, readiness 4, OpenAPI 1, runtime 51). Populated 21→22→23 and fresh 23 passed with unchanged catalog, history, restricted grants, tenant controls, exactly-once accounting, 14 independent-session races, 2 unknown-type controls and 10 simulated E2E controls. Repeated upgrade refused. Temporary PostgreSQL stopped and removed.
+- [x] Second successful local synthetic qwen3:4b qualification on fresh schema 23 again persisted 80, retained both required references, confirmed 274 tokens at INR 0, recorded exactly one qualified unit and delivered sanitized Langfuse metadata. No real prospect was qualified. The positive control uses an explicitly synthetic company type. No hosted verification or migration performed.
+- [x] Full regression ran once, exit 1. Baseline 112 total, 91 passed, 20 failed, 1 skipped. Current 113 total, 103 passed, 9 failed, 1 skipped, 0 cancelled. Eleven previously failing engine cases migrated and one new schema regression passed. No new failures identified. Hosted integration remains skipped. Outstanding failures remain visible and unwaived.
+  - BC-05 followup-worker.test.js (6) — unsubscribe, suppression, bounce, credential refresh/thread send, receipt recovery and final deadline.
+  - BC-04 outreach-email.test.js (1) — submission, tracking and mailed links.
+  - BC-02 prospect-read.test.js (1) — workspace and prospect resolution.
+  - BC-01 registration-contract.test.js (1) — policy and OpenAPI agreement.
+- **Decision.** Technical checks passed for the authorized development fit and runtime reconciliation batch. Full regression remains red. Owner sign-off, Phase 05 completion and production release remain open. AI-08 projection and AI-09 durable worker coverage are separate dependencies. Production provider, pricing, observability, final intelligence methodology and release checks remain deferred. Keep job-linked qualification closed until BC-02 defines revision provenance. Preserve unknown company type and unresolved requalification policy. No BC-02 work started.
+
+## Consolidated checkpoints and remaining implementation — owner review
+
+### Four cumulative Git checkpoints
+
+Static review on main at `56ae790`, empty index. All 19 changed paths accounted for. Compared the two shared files with HEAD in memory, checked relative imports, script and fixture paths against each cumulative file set, and confirmed the schema-21 prefix, embedded 22 upgrade and 23 suffix. No missing required local file found. No isolated commits built or tests rerun. Prior results above describe the combined tree. A test run with later unstaged files present cannot certify an intermediate commit.
+
+| Order | Scope and dependency check |
+|---|---|
+| 1 · 3A.3 | Eight whole files plus the two partial files below. Runtime, integrity SQL, both immutable upgrades, canonical schema, readiness 23 and matching tests travel together. Base supplies engine, seed and schema 21. No wrapper required. |
+| 2 · 3A.4 | Five files. Wrapper uses checkpoint 1 SQL, existing Node tests, the tenant and concurrency fixtures and the historical Git blob. Smoke script and test paired. Default and `-RecoveryOnly` need no E2E file. Reserve both E2E options for checkpoint 3. |
+| 3 · 3A.5 | Remaining changes to both shared files plus E2E. Uses checkpoint 2 wrapper, checkpoint 1 RPCs and existing Ollama success path. No dependency on the HTTP error correction. |
+| 4 · Runtime reconciliation | Adapter and all 11 migrated engine tests together, including 503 usage preservation. Stage this consolidated plan once here so earlier commits make no forward acceptance claims. No phase-wide tag. |
+
+**Commands for later approval only.** Start at the expected Downloads/Bluecode-OS checkout on main. Verify the index is empty, inventory unchanged and tags unused. Keep Git history through `56ae790`, PowerShell 7, PostgreSQL 18 tools, Node and backend pnpm 9.15.0 available for verification. Local services and private configuration are only needed for live checks. Never stage secrets or reapply these upgrades to hosted Supabase. Review each diff before committing. Stop on a failed command or unexpected content.
+
+```powershell
+git status --short --branch
+git rev-parse --short HEAD
+git cat-file -t 56ae790:backend/supabase/01_schema.sql
+git diff --cached --stat
+git tag --list 'checkpoint/bc-03*'
+
+git add -- backend/src/ai/runtime/qualification.js backend/src/core/readiness.js backend/supabase/01_schema.sql backend/supabase/upgrade_21_to_22.sql backend/supabase/upgrade_22_to_23.sql backend/tests/ai-runtime-qualification.test.js backend/tests/core-readiness.test.js backend/tests/qualification-integrity.sql
+# Split with s or edit with e. Stage evaluateFit's server-only configuration,
+# the matching setup helper change and direct scorer environment test only.
+# Exclude fitOutputBranch, schema replacement, fitWorkflow import and status test.
+git add -p -- backend/src/ai/runtime/icp-fit.js backend/tests/ai-runtime-fit.test.js
+git diff --cached --check
+git diff --cached
+git commit -m "fix(bc-03): enforce qualification revision and completion integrity through schema 23"
+git tag checkpoint/bc-03-sprint-3a3-integrity
+
+git add -- backend/tests/qualification-tenants.sql backend/tests/qualification-concurrency.mjs backend/scripts/ai-runtime-smoke.js backend/tests/ai-runtime-smoke.test.js backend/scripts/verify-qualification.ps1
+git diff --cached --check
+git diff --cached
+git commit -m "test(bc-03): verify tenant isolation, interrupted recovery and single settlement"
+git tag checkpoint/bc-03-sprint-3a4-isolation
+
+git add -- backend/src/ai/runtime/icp-fit.js backend/tests/ai-runtime-fit.test.js backend/tests/qualification-e2e.mjs
+git diff --cached --check
+git diff --cached
+git commit -m "fix(bc-03): bind fit generation scores to status and verify local qualification"
+git tag checkpoint/bc-03-sprint-3a5-qualification
+
+git add -- backend/src/ai/runtime/ollama.js backend/tests/ai-engine.test.js docs/BLUECODE_IMPLEMENTATION_PLAN.md
+git diff --cached --check
+git diff --cached
+git commit -m "fix(bc-03): retain reported error usage and reconcile runtime regression coverage"
+git tag checkpoint/bc-03-runtime-reconciliation
+git status --short
+```
+
+### Phase 05 acceptance still open
+
+References below use [BC-03 LLD](architecture/lld/BC-03-ai-intelligence.md) §§1–13 and [HLD](architecture/HLD.md) §§5–7, 10.2 and 11. “Now” means feasible after approval, using local fixtures. Keep the recorded development passes above. Close only the missing evidence. No approved confidence cutoff, partial-match rubric, new provider or model-quality target is implied.
+
+| Package and authority | Current boundary and missing work | Feasibility and dependencies | Evidence for acceptance |
+|---|---|---|---|
+| AI-01/07 §§4, 8–9 | Schema 23 and history verified. Trace legacy score consumers, existing indexes, retention and downstream eligibility against current evaluations. | Now for source and query review. BC-02 retention rules and BC-06 consumers govern integration. | Consumer mapping, tenant query plans, multi-ICP history, no legacy promotion, no expired evidence use. Preserve historical receipts and necessary restrictions. |
+| AI-04/05 §§4–5, 11, 13 | Exact match and strict output work. Real company type has no authoritative mapping. Complete versioned geography, industry, size, type, pain point and exclusion mapping with provenance. | Fixtures now. BC-01 approved context and BC-02 Hunter fields, licensing and expiry required for real data. Owner decides optional, partial and missing-field policies. | Alias, range, unknown, unconstrained and exclusion cases. No inferred type, invented counts, reweighting or charge for incomplete evidence. |
+| AI-04/05 §§5–5.1, 11 | Both live controls scored 80 with zero relevance. Assess grounding and repeatability on contrasting cases before changing prompt, model or rubric. | Now with synthetic relevant, irrelevant, ambiguous and adversarial examples. Owner reviews expectations. | Compare relevance, cited facts and missing information independently of qualification. Check injection, unsupported claims, nulls, bounds, 69.99 vs 70, 90 and 100. Verify the LLD 91 arithmetic example separately from any unapproved partial matcher. Record latency, usage and versions. |
+| AI-06/07 §§7–8, 11 | Jobless development fit works. Job IDs blocked. No active discovery caller. Connect accepted results, blocked reasons and current-revision eligibility to persisted jobs. | Contract review now. BC-02.01–06, .09–10 must supply the approved revision writer and evidence. BC-07 owns multi-ICP, retry and cross-cycle consumption. | Wrong tenant, stale, unverifiable, expired and duplicate jobs stop before inference. Test one company across ICPs, concurrent last unit, retained blocked fit, history and no double charge. Verify 25/50/100, qualify before DM, maximum three contacts, one recommendation and no automatic outreach. |
+| AI-08 §9, §11 | Existing pages are placeholders in App.jsx. No mounted intelligence read path. Derive Prospects, Leads, detail/history and Dashboard from persisted evaluations. | Read model and synthetic UI now after choosing evaluation vs prospect IDs. BC-02 contacts, BC-04 selection and BC-06 totals follow. | Two tenants, selected ICP, current vs historical revisions, search, stable pages, distinct companies, Hot/High/Medium/Low/Unscored boundaries, fit vs final, provisional labels, pending/blocked/error/empty states. Only eligible Leads, no provider on reads, no sensitive fields. |
+| AI-09 §§3, 8, 10.1–2, 11 | Process lock and supplied-receipt recovery verified. Durable claim, attempt tracking, lease renewal/expiry, bounded retry, cancellation and restart across workers remain. | Local fault fixtures now. Share job ownership with DIS-03 and entitlement with SUB-03/04. Decide operational bounds before deployment. | Race workers at the cap, interrupt before/after dispatch, settlement and persistence. Reclaim only safe work, recheck approval and entitlement, retain late costs in original period. Hold ambiguous outcomes for evidence, no blind redispatch. Automatic receipt discovery is not a prerequisite. |
+| AI-02/03/09 §§3, 10–11, 13 | Local Ollama/Langfuse verified. Complete production configuration, workflow budgets, OpenAI/LangSmith adapters, provider/attempt IDs where available, pricing and trace linkage. | Mock contracts now. Production needs model, rates, FX, privacy, telemetry retention and budget decisions with BC-07. | Mock success, 429/backoff, deadlines, malformed responses, no fallback, unknown vs zero vs estimated/confirmed cost, trace outage/redaction and safe errors. Authorized bounded provider checks before enablement. |
+| AI-10/11/12 §§6–7, 13 | Trigger, buying signal, intent and final qualification deferred. Production rejects fit-only. | Blocked on teammate evidence definitions and approved final method. BC-02 supplies facts, BC-07 gates cost. | Verify poor fit stops, good fit awaits intelligence, no fabricated signals, no provisional promotion. Later test approved sources, freshness, deduplication, weights, threshold, rejection and final-score transitions. |
+| Phase 05 gate §§10.3–11, HLD §10.2 | Full suite red. Founder projections, operational aggregates, production security and integration evidence incomplete. | Module batches below. Admin features held by owner. | Reconcile aggregate usage, failures and telemetry without private content. Verify auth, discovery, Gmail, API, browser, builds and Founder/Admin isolation. Record deferred gates and any separately approved rollout evidence. |
+
+### Dependency-aware implementation order
+
+These are proposed work batches within the existing phases. Each row names likely edit targets, not a new directory or API mandate. Paths use `M = backend/src/modules`, `AI = backend/src/ai/runtime`, `F = frontend/src/pages`. For each affected route include `backend/src/bootstrap/modules.js`, `backend/docs/openapi.json`, `frontend/src/api.js`, `frontend/src/App.jsx` and relevant `backend/tests` as applicable. Only auth, Founder onboarding and ICP routers currently mount. Preserve existing UI. Apply Phase 01/02 security, contract and database checks with the owning batch. For necessary schema changes preserve deployed history, pair a separate incremental upgrade with canonical SQL and readiness, and verify fresh/populated paths and grants before rollout.
+
+| Order and LLD packages | Deliverable and likely files | Depends on | Exit evidence |
+|---|---|---|---|
+| 1 · BC-03 AI-08 read contract | Define company/evaluation identity, revision selection and eligible provisional projections. Start with scoped reads in M/founder/reads.js, M/prospects/routes, F/Leads.jsx, Prospects.jsx and ProspectIntelligence.jsx. | Checkpoint review and ID choice. Use existing schema with fixtures. No discovery implementation needed. | AI-08 read cases above including two-Founder negative tests and no inference on refresh. Defer contact and report joins to their owners. |
+| 2 · BC-01 REG-01–09, §§14–16 | Reconcile legal manifest and registration, close session/CSRF, onboarding, multi-ICP, trial and recovery gaps. M/auth, M/founder, M/icp, frontend/src/legalDocuments.js, F/Login, SettingsPage, ICPBuilder and ICPReview. | Existing auth and schema. SMTP decision for REG-03. | Four policies agree, atomic registration without trial, rotation/replay/logout/reset, stale approvals, booking URL, resume, dismissal and unclaimed empty states. |
+| 3 · BC-07 SUB-01–05, §§8–10 | Complete lifecycle, cap, period and history enforcement using M/subscriptions/entitlement.js, M/billing, M/founder/onboarding.js, F/PlansPricing.jsx and allowance SQL. | BC-01 identity. Resolve cycle decisions before affected cases. | T01–36 across consumers. Concurrent claim/caps, cancellation, expiry, period reset, late settlement and preserved catalog. PayU stays disabled. |
+| 4 · BC-03 AI-04/05/09 and BC-02 DIS-01–04/09 | Run calibration independently. Agree evidence and snapshot writer, then durable job ownership and accounting before dispatch. AI/icp-fit.js, workflows.js, engine.js, accounting.js, M/prospects/services/discovery.js, routes/discoverFilters.js, infrastructure/providers/hunter/client.js under backend/src. | Batches 2–3 for dispatch. BC-02 start needs owner approval. Hunter mapping and cost bounds. | Calibration and worker cases above. Explicit manual trigger, capped batches, no silent filter widening, bounded paging and resumable jobs. |
+| 5 · BC-02 DIS-05–10 and BC-03 AI-06–08 | Persist normalized companies and ICP links, integrate revision-safe qualification then DM lookup, progress and selection. M/prospects, AI/qualification.js, F/Prospects, DecisionMakers and Leads. | 1, 3, 4. Keep job path closed until contract and negative tests pass. | Tenant dedup, manual records preserved, partial/zero results, suppression, expiry, accurate credits, primary override and AI-06/08 cases above. Mock Hunter first. |
+| 6 · BC-04 OUT-01–06/09–11 | Audit legacy paths, enforce domain restriction and eligibility, register supported context, templates, drafts, immutable revision approval. M/outreach/services/generation.js and message.js, AI/workflows.js, F/Outreach.jsx. | 3, 5 and approved development eligibility. | Truthful context, injection resistance, individual and ≤10 batch, partial failures, edit invalidation and concurrent exact recipient/content approval. |
+| 7 · BC-04 OUT-07–14, BC-05 FUP-01, BC-06 TRK-01 | Audit tracking and scheduler before changes. Secure one Gmail mailbox, sequential queue, acceptance/reconciliation, tracking and one sequence. M/integrations, M/outreach/services/delivery.js, routes/tracking.js, M/followups/worker.js, backend/src/infrastructure/providers/gmail/client.js, F/GmailCallback.jsx. | 3, 6. Confirm OAuth, encryption and durable domain identity. | No implicit sends, stale/suppressed checks, refresh/disconnect, duplicate/uncertain acceptance, category and total caps, old links and exactly one sequence. Hold Admin features. |
+| 8 · BC-05 FUP-02–05, §§4–9 | Founder-controlled follow-ups and stop checks. M/followups/{workflow,signals,worker,routes,config}.js, AI/workflows.js, F/FollowUps.jsx. | 7 and BC-07 revalidation. | Two stages maximum, original mailbox/thread and actual sent context, delayed action, pre-send reply race, opt-out/bounce, sync failure, final check and no resend. Only scheduling and monitoring automatic. |
+| 9 · BC-06 TRK-05 → 02/03 → 04 → 06, §§4–11 | Reconcile committed events, Dashboard, Pipeline, reports and PDF. M/dashboard, M/founder/reads.js, M/outreach/routes/tracking.js, F/Dashboard, Pipeline and Reports. | TRK-01 in 7, 1/3/5/8 for metrics. Paid reports need authoritative completed cycles. | Safe redirects, dedup, distinct accepted companies, pilot targets 50/25/15, UTC period boundaries, locked reports reveal nothing, seven sections and PDF agree. No meeting inference or invented metrics. |
+| 10 · Phase 10 and production gates | Founder journey, API, backend/tests, frontend build, setup docs and Admin isolation smoke. Complete remaining AI-02/03/09–12 gates separately when decisions land. | Integrated modules. Production dependencies below. | HLD §10.2, negative paths and restart tests, complete regression comparison, migrations if needed, provider evidence labeled. No production acceptance from development results. |
+| Hold · Phase 11 BC-08 | Existing admin/ and M/admin only after explicit release of hold. | Founder completion and owner direction. | Aggregate reconciliation, separate authentication, no private contact, message, token or secret exposure. |
+
+### Nine outstanding regressions from Task 4
+
+Paths relative to `backend/tests`. Preserve failure visibility until the owning behavior passes. These are contract assignments, not new root-cause findings.
+
+| Cases | Owner and closure |
+|---|---|
+| 1 · registration-contract.test.js:14 | Batch 2 REG-01/09. Compare currentAgreements.js, actual policy files, Founder manifest and active OpenAPI. Preserve all invalid-consent checks. |
+| 1 · prospect-read.test.js:10 | Batches 1/5 DIS-08 and AI-08. Verify scoped company list and outreach association using the active session contract. Preserve independent reads without restoring global workspace loads. |
+| 1 · outreach-email.test.js:15 | Batch 7 OUT-07/08/12/14 and TRK-01. Verify explicit Gmail submission, manual tracking and previously mailed links. |
+| 3 · followup-worker.test.js:78 | Batches 7–8 FUP-01/04. Unsubscribed, suppressed and permanent bounce each stop without sending. |
+| 1 · followup-worker.test.js:83 | Batch 8 FUP-03. Refresh credentials and preserve thread only on explicit Founder send. Approval alone must never send. |
+| 1 · followup-worker.test.js:86 | Batches 7–8 OUT-08/11 and FUP-03. Recover Gmail acceptance after lost database acknowledgement with one submission. |
+| 1 · followup-worker.test.js:93 | Batch 8 FUP-01/04. Reconcile legacy read-count expectation with mandatory pre-dispatch sync and final deadline. Preserve race protection and no implicit send. |
+
+### Decisions to obtain before the affected work
+
+- **Read and evidence contracts** — Choose evaluation vs prospect identifiers and current-selection semantics first. BC-01/02 owners must confirm revision provenance, Hunter-supported filters, legitimate company-type source, contact ranking ties, credit semantics, expiry, suppression and licensed retention. No inferred type or guessed snapshot key. Review alias and exclusion mapping and relevance examples before policy changes.
+- **Identity and billing** — Confirm SMTP/Nodemailer deployment, recovery/session policy, cookie domains, legal reacceptance and retention. BC-07 must settle timezone, month-end, early renewal, trial overlap, downgrade/pretrial ICP selection, multi-ICP and cross-cycle qualification, manual reply/follow-up reservations, historical report access and unknown-cost bounds. No price changes, PayU activation or automatic renewal.
+- **AI and operations** — Teammate supplies trigger taxonomy, buying-signal evidence and intent/final methodology. Confirm model benchmarks, provider terms, pricing/FX, trace privacy, lease/retry limits, deployment topology and recovery objectives. Keep OpenAI and LangSmith behind the production gate. No silent fallback.
+- **Mail and analytics** — Verify Gmail scopes, refresh/token encryption, receipt lookup, production pacing and quotas, lawful restriction retention and aliases. Confirm production timing, ambiguous automatic replies and optional AI classification. BC-05 explicit send governs any older automation wording. Verify HTTPS tracking, privacy, reporting eligibility and ambiguous classification rules. Meeting scheduling remains deferred.
+- **Authorization** — Use local fixtures first. External paid calls, real mail, hosted rollout, Git writes and Admin development remain separately controlled. Review the four checkpoints and first read-contract batch before starting implementation.
