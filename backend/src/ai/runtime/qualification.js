@@ -1,9 +1,29 @@
 import {evaluateFit,fitConfig,validateFitInput} from './icp-fit.js';
+
+// Only a passing fit can reach the acceptance and allowance branches in SQL.
+const passCompletions = new Set([
+ 'qualified', 'SUBSCRIPTION_REQUIRED', 'ALLOWANCE_EXHAUSTED',
+ 'SERVICE_LIMIT_REACHED', 'REQUALIFICATION_POLICY_UNRESOLVED',
+]);
+
+function confirmedResult(status, result) {
+ if (status === 'duplicate') throw new Error('EVALUATION_DUPLICATE');
+ if (status === 'failed') {
+   if (result.status === 'failed') return result;
+   return {status:'failed',fitScore:null,reason:'STALE_ICP_REVISION'};
+ }
+ if (result.status === 'fit_passed' && passCompletions.has(status)) return result;
+ if ((status === 'fit_failed' || status === 'insufficient_data') && status === result.status) return result;
+ throw new Error('EVALUATION_RPC_UNCERTAIN');
+}
+
 // Only identifiers cross the caller boundary. The reservation RPC owns the snapshot.
-export async function qualifyProspect({db,engine,user,prospectId,icpId,jobId=null,requestKey,env=process.env,...extra}) {
- fitConfig(env);
- if (!user?.id||!user?.startupId||!prospectId||!icpId||typeof requestKey!=='string'||!requestKey.trim()||requestKey.length>120||Object.keys(extra).length) throw new Error('INVALID_EVALUATION_CONTEXT');
- const call=async(name,args)=>{let r;try{r=await db.rpc(name,args);}catch{throw new Error('EVALUATION_RPC_UNCERTAIN');}if(r.error)throw new Error('EVALUATION_RPC_REJECTED');return r.data;};
+export async function qualifyProspect({db,engine,user,prospectId,icpId,jobId=null,requestKey,...extra}) {
+ // BC-02 must supply a verifiable persisted job revision before this can open.
+ if (jobId!==null) throw new Error('INVALID_EVALUATION_CONTEXT');
+ if (!user?.id||!user?.startupId||!prospectId||!icpId||typeof requestKey!=='string'||!requestKey.trim()||requestKey.length>120||Reflect.ownKeys(extra).length) throw new Error('INVALID_EVALUATION_CONTEXT');
+ fitConfig();
+ const call=async(name,args)=>{let r;try{r=await db.rpc(name,args);}catch{throw new Error('EVALUATION_RPC_UNCERTAIN');}if(r?.error)throw new Error('EVALUATION_RPC_REJECTED');return r?.data;};
  const identity={sid:user.startupId,actor:user.id};
  const reservation=await call('begin_fit_evaluation',{...identity,pid:prospectId,iid:icpId,job:jobId,req:requestKey});
  const eid=reservation?.evaluationId;
@@ -11,8 +31,8 @@ export async function qualifyProspect({db,engine,user,prospectId,icpId,jobId=nul
  const snapshot=structuredClone(reservation.input);
  let result;
  if(reservation.blockedReason!==null||!validateFitInput(snapshot))result={status:'insufficient_data',fitScore:null,reason:'SNAPSHOT_MAPPING_INCOMPLETE'};
- else try{result=await evaluateFit({engine,user,operationKey:'fit:'+eid,input:snapshot,env});}
+ else try{result=await evaluateFit({engine,user,operationKey:'fit:'+eid,input:snapshot});}
  catch(error){if(error.message==='AI_SETTLEMENT_UNCERTAIN')throw error;result={status:'failed',fitScore:null,reason:'AI_EXECUTION_FAILED'};}
  const status=await call('finish_fit_evaluation',{...identity,eid,result});
- return {evaluationId:eid,status,result};
+ return {evaluationId:eid,status,result:confirmedResult(status,result)};
 }
