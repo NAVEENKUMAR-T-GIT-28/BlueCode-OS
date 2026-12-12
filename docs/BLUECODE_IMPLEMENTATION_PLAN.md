@@ -200,3 +200,6 @@ Metadata-only Langfuse ingestion integrated with isolated runtime; accounting an
 
 ### BC03 Sprint 1C.2
 - Schema 18 adds atomic BC07 AI reservation and settlement RPCs with metadata-only receipts and actor-bound settlement. Local provider charge zero; unknown tokens remain null. Internal accounting adapter only; Founder dispatch integration and legacy retirement deferred to 1C.3.
+
+### BC03 Sprint 1C.3
+- Central engine reserves before business dispatch and settles before returning output; unknown execution is uncertain and never replayed. Registry remains readiness-only until Sprint 2. Legacy engine entry point disabled; dormant callers require migration. Schema 18 unchanged. Live SQL behavior remains to be verified.

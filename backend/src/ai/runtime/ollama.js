@@ -2,7 +2,7 @@ import { runtimeConfig } from './config.js';
 const count = n => Number.isSafeInteger(n) && n >= 0 ? n : null;
 export function createOllama({config = runtimeConfig(), fetcher = fetch} = {}) {
   let busy = false;
-  return Object.freeze({async generate({prompt, schema}) {
+  return Object.freeze({model:config.model,async generate({prompt, schema}) {
     if (busy) throw new Error('AI_BUSY');
     if (typeof prompt !== 'string' || !prompt.trim() || !schema || typeof schema !== 'object') throw new Error('AI_INVALID_INPUT');
     busy = true;
