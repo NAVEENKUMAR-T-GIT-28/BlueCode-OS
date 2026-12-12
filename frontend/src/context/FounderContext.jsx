@@ -55,14 +55,24 @@ function documentChanges(before,after) {
 }
 export function FounderForm({children}) {
   const session=usePrototype();
-  const {pathname}=useLocation();
+  const {pathname,search}=useLocation();
+  const manage=!!session.onboardingComplete && ['/icp-builder','/icp-review'].includes(pathname);
+  const selected=new URLSearchParams(search).get('profile');
   const request=useFounderRead(forms[pathname]);
+  const profiles=useFounderRead(manage?'/icp/profiles':null);
+  const current=useFounderRead(manage?'/subscriptions/current':null);
+  const plans=useFounderRead(manage?'/subscriptions/plans':null);
   const [saved,setSaved]=useState(null);
   if(request.loading||request.error) return <RequestState request={request}/>;
+  if(manage) for(const r of [profiles,current,plans]) if(r.loading||r.error)return <RequestState request={r}/>;
   const data=saved||request.data||{};
+  const items=profiles.data?.items||[];
+  const row=manage?(selected==='new'?null:items.find(i=>i.id===selected)||(!selected?items[0]:null)):data.icp;
+  const cap=current.data?.active?plans.data?.plans.find(p=>p.code===current.data.subscription?.plan_code)?.max_icps??0:current.data?.trialEligible?1:0;
+  const canCreate=items.length<cap;
   const account=data.account||session.account;
   const startup={...session.startup,...data.startup,documents:data.documents||[]};
-  const icp=data.icp?{...data.icp,size:data.icp.company_size,painPoints:data.icp.pain_points,targetCompanyTypes:data.icp.target_company_types}:session.icp;
+  const icp=row?{...row,size:row.company_size,painPoints:row.pain_points,targetCompanyTypes:row.target_company_types}:manage?null:session.icp;
   async function saveForm({company={},user={},bookingUrl,preferences={},complete=false}) {
     if(complete) {
       await write('/startup?view=founder','PATCH',{account:user,startup:{...company,setupComplete:true}});
@@ -80,12 +90,18 @@ export function FounderForm({children}) {
     setSaved(await api(url));
   }
   async function saveIcp(i) {
-    await write('/icp','PUT',{name:i.name,industries:i.industries,roles:i.roles,company_size:i.size,
-      objective:i.objective,geography:i.geography,pain_points:i.painPoints,target_company_types:i.targetCompanyTypes,exclusions:i.exclusions});
+    const criteria={name:i.name,industries:i.industries,roles:i.roles,company_size:i.size,
+      objective:i.objective,geography:i.geography,pain_points:i.painPoints,target_company_types:i.targetCompanyTypes,exclusions:i.exclusions??row?.exclusions??''};
+    if(manage){
+      if(!row && (selected!=='new'||!canCreate))throw new Error('Select an existing ICP or check your plan allowance.');
+      const result=await write(row?`/icp/profiles/${row.id}`:'/icp/profiles',row?'PUT':'POST',row?{criteria,updated_at:row.updated_at}:criteria);
+      return result.icp;
+    }
+    await write('/icp','PUT',criteria);
     session.refreshSession();
   }
-  const value={...session,...data,account,startup,icp,saveForm,saveIcp,
-    approveIcp:async()=>{await write('/icp/approve','POST',{updated_at:data.icp.updated_at});session.refreshSession()},
+  const value={...session,...data,account,startup,icp,saveForm,saveIcp,manageIcp:manage,icpProfiles:items,icpCapacity:cap,canCreateIcp:canCreate,selectedIcp:selected,
+    approveIcp:async()=>{if(manage){if(!row)throw new Error('Select an ICP');await write(`/icp/profiles/${row.id}/approve`,'POST',{updated_at:row.updated_at});return;}await write('/icp/approve','POST',{updated_at:data.icp.updated_at});session.refreshSession()},
     updateBookingUrl:async bookingUrl=>{if (bookingUrl !== session.bookingUrl) await write('/startup?view=founder','PATCH',{startup:{bookingUrl}}); await write('/onboarding/complete','POST',{});session.refreshSession()}};
   return <PrototypeContext.Provider value={value}>{children}</PrototypeContext.Provider>;
 }

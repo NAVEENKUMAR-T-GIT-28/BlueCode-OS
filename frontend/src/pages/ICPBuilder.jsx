@@ -11,8 +11,8 @@ const roles = ["Founder", "CEO", "CTO", "CMO", "VP", "HR Manager", "HR Director"
 
 export default function ICPBuilder() {
   const navigate = useNavigate();
-  const { startup, account, icp, icpDraft, updateIcpDraft, saveIcp } = usePrototype();
-  const savedForm = icpDraft || icp || {};
+  const { startup, account, icp, icpDraft, updateIcpDraft, saveIcp, manageIcp, icpProfiles, icpCapacity, canCreateIcp, selectedIcp } = usePrototype();
+  const savedForm = manageIcp ? icp || {} : icpDraft || icp || {};
   const [form, setForm] = useState(() => ({
     name: savedForm.name || account?.name?.trim() || "Primary ICP",
     industries: Array.isArray(savedForm.industries) ? savedForm.industries : [],
@@ -101,8 +101,9 @@ export default function ICPBuilder() {
     if (import.meta.env.VITE_USE_MOCK === "true") updateIcpDraft(finalIcp);
     if(saving)return;
     setSaving(true);
-    try {await saveIcp(finalIcp);} catch(err){setSaving(false);setValidationError(err.message);return;}
-    navigate("/icp-review");
+    let saved;
+    try {saved=await saveIcp(finalIcp); } catch(err){setSaving(false);setValidationError(err.message);return;}
+    navigate(manageIcp?`/icp-review?profile=${saved.id}`:"/icp-review");
   };
 
   return <div className="setup-page">
@@ -115,7 +116,8 @@ export default function ICPBuilder() {
       <h1>Who should your team focus on?</h1>
       <p className="setup-intro">Choose the industries, company size, location and decision-makers that best match your offer.</p>
 
-      <form className="form-card" onSubmit={submit}>
+      {manageIcp && <div className="form-card"><div className="form-field"><label htmlFor="icp-select">Saved ICP profiles — {icpProfiles.length} used{icpCapacity?` of ${icpCapacity}`:''}</label><select id="icp-select" className="input" value={selectedIcp==='new'?'new':icp?.id||''} onChange={e=>navigate(`/icp-builder?profile=${e.target.value}`)}><option value="" disabled>Select a profile</option>{icpProfiles.map(i=><option key={i.id} value={i.id}>{i.name} — {i.is_approved?'Approved':'Draft'}</option>)}{selectedIcp==='new'&&<option value="new">New ICP</option>}</select></div><button type="button" className="button button-secondary" disabled={!canCreateIcp||saving} onClick={()=>navigate('/icp-builder?profile=new')}>Create ICP</button>{!canCreateIcp&&<p>Additional profiles require available plan capacity.</p>}</div>}
+      {(!manageIcp||icp||(selectedIcp==='new'&&canCreateIcp))&&<form className="form-card" onSubmit={submit}>
         <div className="form-card-heading"><div className="section-icon"><Target size={19} /></div><div><h2>Ideal customer profile</h2><p>Only the essential criteria used to match relevant companies.</p></div></div>
         <div className="form-grid"><div className="form-field"><label htmlFor="profile-name">ICP profile name</label><input id="profile-name" className="input" required maxLength={100} value={form.name} onChange={e=>update("name",e.target.value)}/></div>
           <div className="form-field full-field">
@@ -162,10 +164,10 @@ export default function ICPBuilder() {
         <div className="form-note"><CircleHelp size={16} /> Trigger, buying signal and intent are evaluated from prospect evidence. You do not need to fill them in here. Only evidence supported by the sample record is displayed; unverified items are clearly labelled.</div>
         {validationError && <p className="file-error" role="alert">{validationError}</p>}
         <div className="form-actions">
-          <button type="button" className="button button-ghost" onClick={() => navigate("/startup-setup")}><ArrowLeft size={16} /> Back</button>
-          <Button disabled={saving} type="submit" icon={Sparkles}>Generate ICP draft</Button>
+          <button type="button" className="button button-ghost" onClick={() => navigate(manageIcp?"/dashboard":"/startup-setup")}><ArrowLeft size={16} /> Back</button>
+          <Button disabled={saving} type="submit" icon={Sparkles}>{manageIcp?"Save ICP draft":"Generate ICP draft"}</Button>
         </div>
-      </form>
+      </form>}
     </div>
   </div>;
 }

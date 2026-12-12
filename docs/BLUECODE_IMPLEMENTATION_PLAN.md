@@ -183,3 +183,6 @@ For every session update task checkboxes, changed files, actual commands/results
 - Checkpoint 489b49b verified by Founder: schema 16 readiness, active trial, zero usage, RLS and usage API.
 - Schema 17 adds selected ICP CRUD (no deletion), revision checks, active capacity on creation and serialized trial cancellation.
 - Multi-ICP frontend selection, paid calendar cycles, concurrency and provider integration remain open. No frontend changes.
+
+### BC07 multi-ICP frontend
+- Baseline 7499d1b; schema 17 unchanged. Existing builder and review support selected profiles and revision-aware writes after onboarding. No CSS or dependency changes. Runtime verification pending.

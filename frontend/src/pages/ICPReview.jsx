@@ -8,8 +8,8 @@ export default function ICPReview() {
   const [saving,setSaving]=useState(false);
   const [error,setError]=useState("");
   const navigate = useNavigate();
-  const { startup, account, icp, approveIcp } = usePrototype();
-  if (!icp) return <div className="standalone"><h2>No ICP draft yet</h2><button className="button button-primary" onClick={() => navigate("/icp-builder")}>Build an ICP</button></div>;
+  const { startup, account, icp, approveIcp, manageIcp } = usePrototype();
+  if (!icp) return <div className="standalone"><h2>No ICP draft yet</h2><button className="button button-primary" onClick={() => navigate(manageIcp&&icp?"/icp-builder?profile="+icp.id:"/icp-builder")}>Build an ICP</button></div>;
   const industries = Array.isArray(icp.industries) && icp.industries.length
     ? icp.industries
     : (Array.isArray(icp.discoveryCriteria?.industry) ? icp.discoveryCriteria.industry : icp.discoveryCriteria?.industries || []);
@@ -24,7 +24,7 @@ export default function ICPReview() {
     if(saving)return;
     setSaving(true);
     try {await approveIcp();} catch(err){setSaving(false);setError(err.message);return;}
-    navigate("/booking-setup");
+    navigate(manageIcp?"/icp-builder?profile="+icp.id:"/booking-setup");
   };
   return <div className="setup-page">
     <div className="setup-top"><a className="brand" href="/login"><div className="brand-mark">
@@ -37,7 +37,7 @@ export default function ICPReview() {
       <p className="setup-intro">Review your targeting criteria. After approval, you’ll add a booking link so interested prospects can request a conversation.</p>
       <div className="generated-banner"><div className="generated-spark"><Sparkles size={21} /></div><div><strong>ICP draft prepared</strong><p>Based on your startup context and selected criteria. You remain in control of approval.</p></div><Pill tone="blue">Draft</Pill></div>
       <div className="icp-preview-card">
-        <div className="icp-preview-head"><div><span className="eyebrow">PROFILE NAME</span><h2>{icp.name || "Primary ICP"}</h2><p>{startup.companyName || "Your startup"} · {icp.objective}</p></div><button className="button button-secondary" onClick={() => navigate("/icp-builder")}><Edit3 size={15} /> Edit criteria</button></div>
+        <div className="icp-preview-head"><div><span className="eyebrow">PROFILE NAME</span><h2>{icp.name || "Primary ICP"}</h2><p>{startup.companyName || "Your startup"} · {icp.objective}</p></div><button className="button button-secondary" onClick={() => navigate(manageIcp&&icp?"/icp-builder?profile="+icp.id:"/icp-builder")}><Edit3 size={15} /> Edit criteria</button></div>
         <div className="icp-preview-grid">
           <div className="icp-detail"><div className="icp-detail-icon"><Building2Icon /></div><span>INDUSTRIES</span><div className="tag-wrap">{industries.length ? industries.map(x => <Pill key={x} tone="blue">{x}</Pill>) : <span className="icp-review-empty">No industries selected</span>}</div></div>
           <div className="icp-detail"><div className="icp-detail-icon"><Users size={18} /></div><span>COMPANY SIZE</span><strong>{companySize}</strong></div>
@@ -51,7 +51,7 @@ export default function ICPReview() {
           <div className="icp-detail full"><span>SUPPORTING DOCUMENTS</span><p>Deferred during onboarding</p></div>
         </div>
         <div className="icp-review-note"><CheckCircle2 size={17} /><span>Approval makes these criteria active for your workspace.</span></div>
-        {error&&<p role="alert">{error}</p>}<div className="form-actions"><button className="button button-ghost" onClick={() => navigate("/icp-builder")}><ArrowLeft size={16} /> Back to builder</button><Button disabled={saving} onClick={approve} icon={ArrowRight}>Approve ICP & set up meeting link</Button></div>
+        {error&&<p role="alert">{error}</p>}<div className="form-actions"><button className="button button-ghost" onClick={() => navigate(manageIcp&&icp?"/icp-builder?profile="+icp.id:"/icp-builder")}><ArrowLeft size={16} /> Back to builder</button><Button disabled={saving} onClick={approve} icon={ArrowRight}>{manageIcp?"Approve ICP":"Approve ICP & set up meeting link"}</Button></div>
       </div>
     </div>
   </div>;

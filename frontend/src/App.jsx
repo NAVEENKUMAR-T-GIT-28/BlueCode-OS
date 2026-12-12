@@ -103,7 +103,7 @@ function FlowGate({ children }) {
     return <Navigate to={requiredPath} replace />;
   }
 
-  return live ? <FounderForm key={location.pathname}>{children}</FounderForm> : children;
+  return live ? <FounderForm key={location.pathname+location.search}>{children}</FounderForm> : children;
 }
 
 export default function App() {
