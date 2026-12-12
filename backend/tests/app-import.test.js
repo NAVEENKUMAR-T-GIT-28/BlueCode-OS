@@ -10,6 +10,9 @@ test('core routes only; legacy routes disabled; exact origin guard', async()=>{
  const url=`http://127.0.0.1:${server.address().port}`;
  try {
   assert.equal((await fetch(url+'/api/health')).status,200);
+  assert.equal((await fetch(url+'/reference')).status,200);
+  const spec=await (await fetch(url+'/openapi.json')).json();
+  assert.ok(spec.paths['/api/onboarding/complete']);
   assert.equal((await fetch(url+'/api/ready')).status,503);
   assert.equal((await fetch(url+'/api/auth/me')).status,401);
   assert.equal((await fetch(url+'/api/admin/users')).status,404);

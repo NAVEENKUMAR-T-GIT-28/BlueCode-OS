@@ -1,5 +1,7 @@
 import express from 'express';
 import helmet from 'helmet';
+import { apiReference } from '@scalar/express-api-reference';
+import { openApiSpec } from './docs-openapi.js';
 import cors from 'cors';
 import rateLimit from 'express-rate-limit';
 import { requestContext } from './core/middleware/requestContext.js';
@@ -25,7 +27,8 @@ export function createApp(config, database = db) {
     try { await checkReadiness(database); res.json({success:true,status:'ready',dependencies:{supabase:'connected',schema:'current',plans:'verified'}}); }
     catch(error) { next(Object.assign(new Error('Database readiness check failed'),{status:503,code:error.code || 'DEPENDENCY_UNAVAILABLE'})); }
   });
-  app.get('/openapi.json', (_req,res)=>res.json({openapi:'3.0.3',info:{title:'BlueCode OS Core API',version:'2.0.0'},paths:{'/api/health':{get:{responses:{200:{description:'Healthy'}}}},'/api/ready':{get:{responses:{200:{description:'Ready'},503:{description:'Not ready'}}}}}}));
+  app.get('/openapi.json', (_req,res)=>res.json(openApiSpec));
+  app.get('/reference', helmet.contentSecurityPolicy({directives:{defaultSrc:["'self'"],scriptSrc:["'self'","'unsafe-inline'",'https://cdn.jsdelivr.net'],scriptSrcElem:["'self'","'unsafe-inline'",'https://cdn.jsdelivr.net'],styleSrc:["'self'","'unsafe-inline'",'https://cdn.jsdelivr.net','https://fonts.googleapis.com'],fontSrc:["'self'",'https://fonts.gstatic.com','https://cdn.jsdelivr.net'],imgSrc:["'self'",'data:','https:'],connectSrc:["'self'",'https://cdn.jsdelivr.net'],upgradeInsecureRequests:null}}), apiReference({content:openApiSpec}));
   loadModules(app,{auth:limiter(config.authRateLimit || 20)});
   app.use(notFound,errorHandler);
   return app;

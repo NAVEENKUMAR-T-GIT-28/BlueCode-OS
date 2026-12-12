@@ -158,3 +158,9 @@ For every session update task checkboxes, changed files, actual commands/results
 - Mount scoped profile and ICP routes, persist onboarding completion, explicit trial claim and dismissal, placeholder business pages without provider calls.
 - Multi-ICP CRUD, full settings cleanup, final session race tests and full UI integration remain open. Password recovery deferred.
 - No SQL changes; live validation pending.
+
+### API documentation maintenance — 2026-12-12
+
+- User verified Sprint 2 onboarding and ICP approval; commit 5dc67f4 / checkpoint/bc-01-sprint-2. Trial claim, multi-ICP and session security acceptance still open.
+- Restore Scalar /reference and use backend/docs/openapi.json as the single active contract. Update paths, request/response schemas, cookie security and tests in every module patch. Do not advertise deferred routes.
+- Run pnpm openapi:validate, node --test tests/openapi.test.js and pnpm check each sprint. Structural tests do not replace runtime contract tests.
