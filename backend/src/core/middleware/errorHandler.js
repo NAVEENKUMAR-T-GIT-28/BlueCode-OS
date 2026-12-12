@@ -1,8 +1,9 @@
 import { ZodError } from 'zod';
 
 export function errorHandler(err, req, res, _next) {
-  if (res.headersSent) return;
+  if (res.headersSent) return _next(err);
   let status = Number(err.status || err.statusCode) || 500;
+  if (!Number.isInteger(status) || status < 400 || status > 599) status = 500;
   let code = err.code || `HTTP_${status}`;
   if (status === 400 && code === 'HTTP_400') code = 'VALIDATION_ERROR';
   if (status === 404 && code === 'HTTP_404') code = 'RESOURCE_NOT_FOUND';
@@ -23,7 +24,11 @@ export function errorHandler(err, req, res, _next) {
     message = err.code === '23505' ? 'A record with these details already exists' : err.code === '23503' ? 'This operation conflicts with related records' : err.code === 'PGRST116' ? 'Requested resource was not found' : 'Invalid database input';
   }
 
-  if (status >= 500) console.error(JSON.stringify({ level: 'error', requestId: req.id, method: req.method, path: req.originalUrl.split('?')[0], code, error: err.name === 'HttpError' ? err.message : (err?.stack || String(err)) }));
+  if (status >= 500) {
+    message = status === 503 ? 'Service temporarily unavailable' : 'An unexpected server error occurred';
+    details = undefined;
+    console.error(JSON.stringify({level:'error',requestId:req.id,status,code}));
+  }
   res.status(status).json({
     success: false,
     error: message,

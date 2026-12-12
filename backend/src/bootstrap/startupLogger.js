@@ -47,8 +47,8 @@ export function printStartupSummary(app, config = {}) {
   console.log(`${paint(ansi.cyan, 'Environment:     ')}${env}`);
   console.log(`${paint(ansi.cyan, 'Port:            ')}${port}`);
   console.log(`${paint(ansi.cyan, 'App URL:         ')}http://localhost:${port}`);
-  console.log(`${paint(ansi.cyan, 'Docs URL:        ')}http://localhost:${port}/reference`);
-  console.log(`${paint(ansi.cyan, 'Allowed Origins: ')}${config.corsOrigins?.join(', ') || '*'}`);
+  console.log(`${paint(ansi.cyan, 'Docs URL:        ')}http://localhost:${port}/openapi.json`);
+  console.log(`${paint(ansi.cyan, 'Allowed Origins: ')}${config.corsOrigins?.join(', ') || '(none)'}`);
   if (process.env.SUPABASE_URL) {
     const masked = process.env.SUPABASE_URL.replace(/^(https?:\/\/)[^.]+/, '$1***');
     console.log(`${paint(ansi.cyan, 'Database:        ')}${dev ? paint(ansi.gray, masked) : '<configured>'}`);
@@ -74,5 +74,5 @@ export function printStartupSummary(app, config = {}) {
   console.log(bottom);
   console.log('  Public = frontend-facing. Private = background, operational or retired route. Authentication is separate.');
   console.log(paint(ansi.gray, `\n  Total: ${routes.length} endpoints`));
-  console.log(`${paint(ansi.yellow, `  Visit API docs at http://localhost:${port}/reference`)}\n`);
+  console.log(`${paint(ansi.yellow, `  Visit API docs at http://localhost:${port}/openapi.json`)}\n`);
 }

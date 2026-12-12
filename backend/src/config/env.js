@@ -12,6 +12,7 @@ export function loadConfig() {
     throw new Error('EMAIL_PROVIDER must be GMAIL_API or AMAZON_SES');
   }
   const nodeEnv = process.env.NODE_ENV || 'development';
+  if (!['development','test','production'].includes(nodeEnv)) throw new Error('Invalid NODE_ENV');
   const trackingUrl = process.env.PUBLIC_TRACKING_URL;
   if (trackingUrl) {
     const httpsOrigin = /^https:\/\/[a-z\d.-]+(:\d+)?\/?$/i.test(trackingUrl);
@@ -27,9 +28,17 @@ export function loadConfig() {
   const supabaseConfigured = !/your[-_]project|example\.com|placeholder/i.test(supabaseUrl.hostname) &&
     !/^your_|placeholder|replace-with/i.test(process.env.SUPABASE_SERVICE_ROLE_KEY);
   const origins = (process.env.CORS_ORIGINS || '').split(',').map(x => x.trim()).filter(Boolean);
+  for (const origin of origins) {
+    let url; try { url = new URL(origin); } catch { throw new Error('Invalid CORS origin'); }
+    if (url.origin !== origin || !['http:','https:'].includes(url.protocol) || (nodeEnv === 'production' && url.protocol !== 'https:')) throw new Error('CORS_ORIGINS must contain exact allowed origins');
+  }
+  if (nodeEnv === 'production' && (supabaseUrl.protocol !== 'https:' || !supabaseConfigured || !origins.length)) throw new Error('Production requires HTTPS Supabase and explicit CORS origins');
+  const positive = (key, fallback) => { const value = Number(process.env[key] || fallback); if (!Number.isSafeInteger(value) || value < 1) throw new Error(`Invalid ${key}`); return value; };
   const port = Number(process.env.PORT || 4000);
   if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('PORT must be an integer from 1 to 65535');
   return Object.freeze({
+    apiRateLimit: positive('API_RATE_LIMIT',300),
+    authRateLimit: positive('AUTH_RATE_LIMIT',20),
     host: process.env.HOST || '0.0.0.0',
     port,
     nodeEnv,

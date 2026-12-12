@@ -137,3 +137,10 @@ For every session update task checkboxes, changed files, actual commands/results
 - Schema v15: single transaction, backend-only public schema grants, obsolete dispatch RPCs removed, explicit onboarding completion, provider cron disabled.
 - Seed unchanged (four reference plans). SQL execution and workflow acceptance pending. Do not mark Phase 01 complete.
 - Next: user runs schema and seed in new Supabase; verify results, then implement backend and remaining workflow invariants.
+
+### Phase 02 core isolation delivery — 2026-12-12
+
+- User confirmed schema installation and commit 3de4ef1 / checkpoint/db-init. Seed verification pending. Docs cleanup commit c369c8e.
+- Core bootstrap mounts health/readiness only; legacy modules and workers disabled. Exact CORS origins, browser mutation origin guard, sanitized 5xx, rate limits, active-only OpenAPI. Readiness checks schema 15 and selected reference plan fields.
+- Node syntax checks passed for changed JS; three isolated readiness tests passed. Express integration test added but dependencies unavailable in build environment.
+- Phase 02 remains open until local smoke tests pass. Cookie sessions, CSRF tokens, tenant context and shared provider/accounting interfaces remain pending in module phases. Old OpenAPI source and legacy tests retained as reference; not active contracts.
