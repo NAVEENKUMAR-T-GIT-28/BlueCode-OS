@@ -1757,3 +1757,68 @@ grant execute on function public.complete_founder_onboarding(uuid,uuid) to servi
 create or replace function public.bluecode_schema_version() returns integer
 language sql stable security invoker set search_path=pg_catalog,public,pg_temp as $$ select 15 $$;
 commit;
+
+-- BC07 accounting foundation: apply once to schema 15, or as part of fresh schema.
+begin;
+do $$ begin if public.bluecode_schema_version()<>15 then raise exception 'Expected schema 15'; end if; end $$;
+alter table public.usage_events add column subscription_id uuid,
+ add column allowance_category text check(allowance_category in ('prospects','qualified','dm','initial','first','second','ai')),
+ add column reserved_units integer check(reserved_units>=0), add column reserved_cost numeric(10,2) check(reserved_cost>=0 and reserved_cost<>'NaN'::numeric),
+ add foreign key(subscription_id,startup_id) references public.subscriptions(id,startup_id),
+ add constraint allowance_metadata check(allowance_category is null or (subscription_id is not null and operation_key is not null and reserved_units is not null and reserved_cost is not null));
+create index allowance_period_idx on public.usage_events(startup_id,subscription_id,allowance_category);
+create function public.reserve_allowance(sid uuid, actor uuid, op text, category text, amount integer, estimate numeric) returns text
+language plpgsql set search_path=pg_catalog,public,pg_temp as $$
+declare sub subscriptions; p plans; used bigint; emails bigint; costs numeric; unknowns bigint; cap integer; k text;
+begin
+ perform 1 from startups where id=sid and status='active' for update;
+ if not found or not exists(select 1 from users where id=actor and startup_id=sid) then raise exception 'Denied' using errcode='42501'; end if;
+ if op is null or length(btrim(op)) not between 1 and 200 or amount is null or amount<0 or estimate is null or estimate<0 or estimate>99999999.99 or estimate<>round(estimate,2) or category is null or category not in ('prospects','qualified','dm','initial','first','second','ai') or (category='ai' and amount<>0) or (category<>'ai' and amount=0) then raise exception 'Invalid reservation' using errcode='22023'; end if;
+ if exists(select 1 from usage_events where startup_id=sid and operation_key=op) then return 'duplicate'; end if;
+ select * into sub from subscriptions where startup_id=sid and status in ('active','trialing') and started_at<=clock_timestamp() and ends_at>clock_timestamp() for update;
+ if not found then return 'SUBSCRIPTION_REQUIRED'; end if;
+ select * into strict p from plans where code=sub.plan_code;
+ cap:=case category when 'prospects' then p.max_prospects when 'qualified' then p.max_qualified_leads when 'dm' then p.max_dm_searches when 'initial' then p.max_initial_emails when 'first' then p.max_first_follow_ups when 'second' then p.max_second_follow_ups else 0 end;
+ select coalesce(sum(case when outcome in ('pending','uncertain') then reserved_units else units end) filter(where allowance_category=category),0),
+ coalesce(sum(case when outcome in ('pending','uncertain') then reserved_units else units end) filter(where allowance_category in ('initial','first','second')),0),
+ coalesce(sum(case when outcome in ('pending','uncertain') then greatest(reserved_cost,coalesce(cost_inr,0)) else cost_inr end),0),
+ count(*) filter(where outcome in ('confirmed','failed') and cost_inr is null)
+ into used,emails,costs,unknowns from usage_events where startup_id=sid and subscription_id=sub.id;
+ if used+amount>cap or (category in ('initial','first','second') and emails+amount>p.max_emails) then return 'ALLOWANCE_EXHAUSTED'; end if;
+ if unknowns>0 or costs+estimate>p.api_cost_cap_inr then return 'SERVICE_LIMIT_REACHED'; end if;
+ k:=case category when 'prospects' then 'ai_prospect' when 'qualified' then 'ai_evaluation' when 'dm' then 'dm_search' when 'initial' then 'email_sent' when 'ai' then 'email_draft' else 'follow_up' end;
+ insert into usage_events(startup_id,user_id,kind,units,operation_key,outcome,subscription_id,allowance_category,reserved_units,reserved_cost) values(sid,actor,k,0,op,'pending',sub.id,category,amount,estimate);
+ return 'reserved';
+end $$;
+create function public.settle_allowance(sid uuid, actor uuid, op text, final_state text, consumed integer, actual numeric) returns text
+language plpgsql set search_path=pg_catalog,public,pg_temp as $$
+declare e usage_events;
+begin
+ perform 1 from startups where id=sid for update;
+ if not found or not exists(select 1 from users where id=actor and startup_id=sid) then raise exception 'Denied' using errcode='42501'; end if;
+ select * into strict e from usage_events where startup_id=sid and operation_key=op and allowance_category is not null for update;
+ if final_state is null or final_state not in ('confirmed','failed','uncertain') or consumed is null or consumed<0 or consumed>e.reserved_units or (final_state<>'confirmed' and consumed<>0) or (actual is not null and (actual<0 or actual>99999999.99 or actual<>round(actual,2))) then raise exception 'Invalid settlement' using errcode='22023'; end if;
+ if e.outcome in ('confirmed','failed') then
+ if e.outcome=final_state and e.units=consumed and e.cost_inr is not distinct from actual then return 'duplicate'; end if;
+ if e.outcome=final_state and e.units=consumed and e.cost_inr is null and actual is not null then update usage_events set cost_inr=actual where id=e.id; return 'reconciled'; end if;
+ raise exception 'Already settled' using errcode='23514'; end if;
+ update usage_events set outcome=final_state,units=consumed,cost_inr=actual where id=e.id;
+ return 'settled';
+end $$;
+create function public.founder_allowance_usage(sid uuid, actor uuid) returns jsonb
+language plpgsql set search_path=pg_catalog,public,pg_temp as $$
+declare sub subscriptions; p plans; result jsonb;
+begin
+ if not exists(select 1 from users where id=actor and startup_id=sid) then raise exception 'Denied' using errcode='42501'; end if;
+ select * into sub from subscriptions where startup_id=sid and status in ('active','trialing') and started_at<=now() and ends_at>now();
+ if not found then return jsonb_build_object('active',false,'categories','[]'::jsonb); end if;
+ select * into strict p from plans where code=sub.plan_code;
+ select jsonb_agg(jsonb_build_object('category',c.name,'limit',c.cap,'consumed',u.used,'reserved',u.held,'remaining',greatest(0,c.cap-u.used-u.held)) order by c.name) into result
+ from (values ('prospects',p.max_prospects),('qualified',p.max_qualified_leads),('dm',p.max_dm_searches),('initial',p.max_initial_emails),('first',p.max_first_follow_ups),('second',p.max_second_follow_ups),('emails',p.max_emails)) c(name,cap)
+ cross join lateral (select coalesce(sum(units),0) used,coalesce(sum(reserved_units) filter(where outcome in ('pending','uncertain')),0) held from usage_events where startup_id=sid and subscription_id=sub.id and (allowance_category=c.name or (c.name='emails' and allowance_category in ('initial','first','second')))) u;
+ return jsonb_build_object('active',true,'periodStart',sub.started_at,'periodEnd',sub.ends_at,'categories',result);
+end $$;
+revoke all on function public.reserve_allowance(uuid,uuid,text,text,integer,numeric),public.settle_allowance(uuid,uuid,text,text,integer,numeric),public.founder_allowance_usage(uuid,uuid) from public,anon,authenticated;
+grant execute on function public.reserve_allowance(uuid,uuid,text,text,integer,numeric),public.settle_allowance(uuid,uuid,text,text,integer,numeric),public.founder_allowance_usage(uuid,uuid) to service_role;
+create or replace function public.bluecode_schema_version() returns integer language sql stable security invoker set search_path=pg_catalog,public,pg_temp as $$ select 16 $$;
+commit;

@@ -3,7 +3,10 @@ import {requireAuth} from '../../core/middleware/auth.js';
 import {db} from '../../infrastructure/database/supabase.js';
 import {wrap,ok,HttpError} from '../../shared/helpers.js';
 import {profile,saveProfile,subscription} from './profile.js';
+import {usage} from '../subscriptions/entitlement.js';
+import {payu} from '../billing/providers/payu.js';
 const r=Router();
+r.get('/subscriptions/usage',requireAuth,wrap(async(req,res)=>res.json(await usage(req.user))));
 for(const path of ['/startup','/settings']){
  r.get(path,requireAuth,wrap(async(req,res)=>res.json(await profile(req.user,path==='/settings'))));
  r.patch(path,requireAuth,wrap(async(req,res)=>res.json(await saveProfile(req.user,req.body,path==='/startup'))));
@@ -36,6 +39,6 @@ r.post('/subscriptions/cancel',requireAuth,wrap(async(req,res)=>{
  const now=new Date().toISOString();const row=ok(await db.from('subscriptions').update({status:'cancelled',ends_at:now}).eq('startup_id',sid).eq('plan_code','trial').eq('status','trialing').gt('ends_at',now).select('plan_code,status,started_at,ends_at').maybeSingle());
  if(!row)throw new HttpError(409,'Trial no longer active');res.json({subscription:row});
 }));
-r.post('/billing/checkout',requireAuth,wrap(async()=>{throw new HttpError(503,'Payment is not enabled',undefined,'PAYMENT_DISABLED');}));
+r.post('/billing/checkout',requireAuth,wrap(async()=>{try{await payu.checkout();}catch(e){if(e.code==='PAYMENT_DISABLED')throw new HttpError(503,'Payment is not enabled',undefined,e.code);throw e;}}));
 r.post('/onboarding/dismiss-trial',requireAuth,wrap(async(req,res)=>{ok(await db.from('startups').update({trial_offer_dismissed_at:new Date().toISOString()}).eq('id',req.user.startupId));res.json({success:true});}));
 export default r;

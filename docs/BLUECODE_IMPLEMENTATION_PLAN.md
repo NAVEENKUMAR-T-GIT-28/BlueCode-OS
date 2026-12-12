@@ -173,3 +173,8 @@ For every session update task checkboxes, changed files, actual commands/results
 - Legacy SQL cleanup is a separate explicit backup command after checking references.
 
 - Founder verified active trial, pricing catalog, frontend build, backend smoke and OpenAPI checks; legacy SQL folder removed with backup. Trial card now displays active status and expiry instead of a claim button. UI runtime recheck pending.
+
+### BC07 Sprint 2 — accounting foundation (partial)
+- Sprint 1 checkpoint 5474c12: schema 15, four plans, 15-day active trial, zero duplicate trials, readiness and frontend build verified by Founder.
+- Schema 16 adds period-attributed reservations, settlement, unknown cost blocking, category and total email caps, customer usage and disabled PayU adapter. Provider callers remain disabled; integration, multi-ICP UI/API, paid calendar boundaries and concurrent database tests remain open.
+- Verification tracks: database SQL, backend tests, API contracts, OpenAPI, frontend build and unchanged existing dimensions, security, Git checkpoint and documentation. Record actual results before marking verified.
