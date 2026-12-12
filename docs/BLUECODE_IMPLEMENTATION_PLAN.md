@@ -203,3 +203,6 @@ Metadata-only Langfuse ingestion integrated with isolated runtime; accounting an
 
 ### BC03 Sprint 1C.3
 - Central engine reserves before business dispatch and settles before returning output; unknown execution is uncertain and never replayed. Registry remains readiness-only until Sprint 2. Legacy engine entry point disabled; dormant callers require migration. Schema 18 unchanged. Live SQL behavior remains to be verified.
+
+### BC03 Sprint 2A
+- Development-only ICP fit rubric v1: normalized exact categorical matches, 30/20/20/10/20 weights, threshold 70; missing/unconstrained fields are insufficient, confirmed exclusions short circuit. Size uses canonical bucket labels, not inferred ranges. Contextual workflow validates evidence IDs and output, uses central accounting. No public route or persistence; snapshot mapping, live model evaluation and qualification persistence remain Sprint 2B/integration work.

@@ -1,6 +1,8 @@
-// Internal allowlist. Business workflows remain disabled until accounting is wired.
+import {fitWorkflow} from './icp-fit.js';
+// Internal allowlist. Only readiness and development ICP fit are enabled.
 const freeze = value => { if (value && typeof value === 'object') { for (const child of Object.values(value)) freeze(child); Object.freeze(value); } return value; };
 const definitions = freeze({
+  'intelligence.icp_fit': fitWorkflow,
   'system.readiness': {
     version: '1',
     schema: {type:'object', properties:{status:{type:'string',enum:['ready']}}, required:['status'], additionalProperties:false},
