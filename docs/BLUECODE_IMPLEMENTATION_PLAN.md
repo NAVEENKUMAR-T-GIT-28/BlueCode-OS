@@ -178,3 +178,8 @@ For every session update task checkboxes, changed files, actual commands/results
 - Sprint 1 checkpoint 5474c12: schema 15, four plans, 15-day active trial, zero duplicate trials, readiness and frontend build verified by Founder.
 - Schema 16 adds period-attributed reservations, settlement, unknown cost blocking, category and total email caps, customer usage and disabled PayU adapter. Provider callers remain disabled; integration, multi-ICP UI/API, paid calendar boundaries and concurrent database tests remain open.
 - Verification tracks: database SQL, backend tests, API contracts, OpenAPI, frontend build and unchanged existing dimensions, security, Git checkpoint and documentation. Record actual results before marking verified.
+
+### BC07 final integration — backend increment
+- Checkpoint 489b49b verified by Founder: schema 16 readiness, active trial, zero usage, RLS and usage API.
+- Schema 17 adds selected ICP CRUD (no deletion), revision checks, active capacity on creation and serialized trial cancellation.
+- Multi-ICP frontend selection, paid calendar cycles, concurrency and provider integration remain open. No frontend changes.

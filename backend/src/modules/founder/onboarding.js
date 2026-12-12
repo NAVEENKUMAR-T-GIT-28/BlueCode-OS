@@ -33,12 +33,7 @@ r.get('/subscriptions/history',requireAuth,wrap(async(req,res)=>{
  const rows=ok(await db.from('subscriptions').select('id,plan_code,status,started_at,ends_at').eq('startup_id',req.user.startupId).order('created_at',{ascending:false}).order('id').range((page-1)*20,page*20));
  res.json({items:rows.slice(0,20),page,hasMore:rows.length>20});
 }));
-r.post('/subscriptions/cancel',requireAuth,wrap(async(req,res)=>{
- const sid=req.user.startupId;const sub=await subscription(sid);
- if(!sub||sub.plan_code!=='trial'||sub.status!=='trialing'||Date.parse(sub.ends_at)<=Date.now())throw new HttpError(409,'No cancellable trial');
- const now=new Date().toISOString();const row=ok(await db.from('subscriptions').update({status:'cancelled',ends_at:now}).eq('startup_id',sid).eq('plan_code','trial').eq('status','trialing').gt('ends_at',now).select('plan_code,status,started_at,ends_at').maybeSingle());
- if(!row)throw new HttpError(409,'Trial no longer active');res.json({subscription:row});
-}));
+r.post('/subscriptions/cancel',requireAuth,wrap(async(req,res)=>{const row=await action(req,'cancel_founder_trial');const {plan_code,status,started_at,ends_at}=row;res.json({subscription:{plan_code,status,started_at,ends_at}});}));
 r.post('/billing/checkout',requireAuth,wrap(async()=>{try{await payu.checkout();}catch(e){if(e.code==='PAYMENT_DISABLED')throw new HttpError(503,'Payment is not enabled',undefined,e.code);throw e;}}));
 r.post('/onboarding/dismiss-trial',requireAuth,wrap(async(req,res)=>{ok(await db.from('startups').update({trial_offer_dismissed_at:new Date().toISOString()}).eq('id',req.user.startupId));res.json({success:true});}));
 export default r;

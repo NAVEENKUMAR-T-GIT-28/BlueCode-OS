@@ -28,4 +28,17 @@ r.post("/approve",wrap(async(req,res)=>{
   const icp=await write(req.user,null,updated_at);
   res.json({icp});
 }));
+const targetSchema=z.string().uuid();
+const revisionSchema=z.string().datetime({offset:true});
+async function manage(user,target,criteria,reviewed_at){
+ const result=await db.rpc('founder_manage_icp',{sid:user.startupId,actor:user.id,target,criteria,reviewed_at});
+ if(result.error?.code==='P0001')throw new HttpError(409,result.error.message);
+ if(result.error?.code==='P0002')throw new HttpError(404,'ICP not found');
+ if(result.error?.code==='22023')throw new HttpError(400,'Incomplete ICP criteria');
+ return ok(result);
+}
+r.get('/profiles',wrap(async(req,res)=>res.json({items:ok(await db.from('icps').select('*').eq('startup_id',req.user.startupId).order('created_at').order('id'))})));
+r.post('/profiles',wrap(async(req,res)=>res.status(201).json({icp:await manage(req.user,null,parse(icpSchema,req.body),null)})));
+r.put('/profiles/:id',wrap(async(req,res)=>{const d=parse(z.object({criteria:icpSchema,updated_at:revisionSchema}).strict(),req.body);res.json({icp:await manage(req.user,parse(targetSchema,req.params.id),d.criteria,d.updated_at)});}));
+r.post('/profiles/:id/approve',wrap(async(req,res)=>{const d=parse(z.object({updated_at:revisionSchema}).strict(),req.body);res.json({icp:await manage(req.user,parse(targetSchema,req.params.id),null,d.updated_at)});}));
 export default r;
