@@ -206,3 +206,6 @@ Metadata-only Langfuse ingestion integrated with isolated runtime; accounting an
 
 ### BC03 Sprint 2A
 - Development-only ICP fit rubric v1: normalized exact categorical matches, 30/20/20/10/20 weights, threshold 70; missing/unconstrained fields are insufficient, confirmed exclusions short circuit. Size uses canonical bucket labels, not inferred ranges. Contextual workflow validates evidence IDs and output, uses central accounting. No public route or persistence; snapshot mapping, live model evaluation and qualification persistence remain Sprint 2B/integration work.
+
+### BC03 Sprint 2B
+- Schema 19 extends existing evaluations; internal begin/finish RPCs bind tenant, approved revision and prospect association. Qualified allowance charged once per prospect lifetime; exact score retained separately from integer projection. No public route. Server snapshot mapping and live SQL verification remain pending.

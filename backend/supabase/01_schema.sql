@@ -1936,3 +1936,48 @@ revoke all on function public.reserve_ai_execution(uuid,uuid,text,text,text,text
 grant execute on function public.reserve_ai_execution(uuid,uuid,text,text,text,text),public.settle_ai_execution(uuid,uuid,text,text,jsonb) to service_role;
 create or replace function public.bluecode_schema_version() returns integer language sql stable security invoker set search_path=pg_catalog,public,pg_temp as $$ select 18 $$;
 commit;
+
+begin;
+do $$ begin if public.bluecode_schema_version()<>18 then raise exception 'Expected schema 18'; end if; end $$;
+alter table public.prospect_evaluations add column request_key text, add column icp_revision timestamptz, add column confidence numeric check(confidence between 0 and 100), add column exact_fit_score numeric check(exact_fit_score between 0 and 100), add column trigger_score numeric, add column buying_score numeric, add column intent_score numeric;
+create unique index evaluation_request_key on public.prospect_evaluations(startup_id,request_key) where request_key is not null;
+create function public.begin_fit_evaluation(sid uuid, actor uuid, pid uuid, iid uuid, job uuid, revision timestamptz, req text, snapshot jsonb) returns uuid language plpgsql set search_path=pg_catalog,public,pg_temp as $$
+declare eid uuid;
+begin
+ perform 1 from startups where id=sid and status='active' for update;
+ if not found or not exists(select 1 from users where id=actor and startup_id=sid) then raise exception 'Denied'; end if;
+ if not exists(select 1 from subscriptions where startup_id=sid and status in ('active','trialing') and started_at<=clock_timestamp() and ends_at>clock_timestamp()) then raise exception 'SUBSCRIPTION_REQUIRED'; end if;
+ if not exists(select 1 from icps where id=iid and startup_id=sid and is_approved and approved_at=revision) or not exists(select 1 from prospect_icps where startup_id=sid and prospect_id=pid and icp_id=iid) or (job is not null and not exists(select 1 from discovery_jobs where id=job and startup_id=sid and icp_id=iid)) then raise exception 'Invalid evaluation context'; end if;
+ if req is null or length(req) not between 1 and 120 or jsonb_typeof(snapshot) is distinct from 'object' then raise exception 'Invalid request'; end if;
+ insert into prospect_evaluations(startup_id,prospect_id,icp_id,discovery_job_id,criteria_snapshot,scoring_version,prompt_version,mode,status,request_key,icp_revision) values(sid,pid,iid,job,snapshot,'1','1','icp_fit_only','fit_processing',req,revision) returning id into eid;
+ return eid;
+end $$;
+create function public.finish_fit_evaluation(sid uuid, actor uuid, eid uuid, result jsonb) returns text language plpgsql set search_path=pg_catalog,public,pg_temp as $$
+declare e prospect_evaluations; s text; fit numeric; op text; q text; r text;
+begin
+ perform 1 from startups where id=sid for update;
+ if not found or not exists(select 1 from users where id=actor and startup_id=sid) then raise exception 'Denied'; end if;
+ select * into strict e from prospect_evaluations where id=eid and startup_id=sid and request_key is not null for update;
+ if e.status<>'fit_processing' then return 'duplicate'; end if;
+ s:=result->>'status'; fit:=(result->>'fitScore')::numeric; op:=result->'aiReceipt'->>'operationKey';
+ if s is null or s not in ('fit_passed','fit_failed','insufficient_data','failed') or (s='fit_passed' and (fit is null or fit<70 or fit>100)) or (s='fit_failed' and fit>=70) or (s in ('insufficient_data','failed') and fit is not null) then raise exception 'Invalid result'; end if;
+ if op is not null and (op<>'fit:'||eid::text or not exists(select 1 from usage_events where startup_id=sid and user_id=actor and operation_key=op and allowance_category='ai' and outcome='confirmed' and runtime_ai->>'workflow'='intelligence.icp_fit')) then raise exception 'Invalid AI receipt'; end if;
+ if fit is not null and op is null then raise exception 'Missing AI receipt'; end if;
+ if not exists(select 1 from icps where id=e.icp_id and startup_id=sid and is_approved and approved_at=e.icp_revision) then s:='failed'; fit:=null; end if;
+ if s='fit_passed' then
+ q:='qualified:'||e.prospect_id::text;
+ if not exists(select 1 from usage_events where startup_id=sid and operation_key=q and allowance_category='qualified' and outcome='confirmed' and units=1) then
+ r:=reserve_allowance(sid,actor,q,'qualified',1,0);
+ if r<>'reserved' then return r; end if;
+ r:=settle_allowance(sid,actor,q,'confirmed',1,0);
+ if r<>'settled' then raise exception 'Qualification settlement failed'; end if;
+ end if;
+ s:='qualified';
+ end if;
+ update prospect_evaluations set status=s,exact_fit_score=fit,fit_score=floor(fit)::int,confidence=(result->>'confidence')::numeric,components=coalesce(result->'components','{}'),evidence=coalesce(result->'evidenceReferences','[]'),reason=result->>'reason',operation_key=op,completed_at=clock_timestamp() where id=eid;
+ return s;
+end $$;
+revoke all on function public.begin_fit_evaluation(uuid,uuid,uuid,uuid,uuid,timestamptz,text,jsonb),public.finish_fit_evaluation(uuid,uuid,uuid,jsonb) from public,anon,authenticated;
+grant execute on function public.begin_fit_evaluation(uuid,uuid,uuid,uuid,uuid,timestamptz,text,jsonb),public.finish_fit_evaluation(uuid,uuid,uuid,jsonb) to service_role;
+create or replace function public.bluecode_schema_version() returns integer language sql stable security invoker set search_path=pg_catalog,public,pg_temp as $$ select 19 $$;
+commit;
