@@ -197,3 +197,6 @@ For every session update task checkboxes, changed files, actual commands/results
 Metadata-only Langfuse ingestion integrated with isolated runtime; accounting and live verification pending.
 
 - BC03 1C.1 correction: native OTLP HTTP JSON replaces legacy ingestion for Langfuse v4 events_only. Live delivery verification pending.
+
+### BC03 Sprint 1C.2
+- Schema 18 adds atomic BC07 AI reservation and settlement RPCs with metadata-only receipts and actor-bound settlement. Local provider charge zero; unknown tokens remain null. Internal accounting adapter only; Founder dispatch integration and legacy retirement deferred to 1C.3.

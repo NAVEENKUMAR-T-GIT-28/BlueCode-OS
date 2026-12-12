@@ -1897,3 +1897,42 @@ revoke all on function public.cancel_founder_trial(uuid,uuid) from public,anon,a
 grant execute on function public.cancel_founder_trial(uuid,uuid) to service_role;
 create or replace function public.bluecode_schema_version() returns integer language sql stable security invoker set search_path=pg_catalog,public,pg_temp as $$ select 17 $$;
 commit;
+
+begin;
+do $$ begin if public.bluecode_schema_version()<>17 then raise exception 'Expected schema 17'; end if; end $$;
+alter table public.usage_events add column runtime_ai jsonb;
+alter table public.usage_events add constraint runtime_ai_category check(runtime_ai is null or (allowance_category is not distinct from 'ai' and jsonb_typeof(runtime_ai)='object'));
+create function public.reserve_ai_execution(sid uuid, actor uuid, op text, workflow text, version text, model text) returns text
+language plpgsql set search_path=pg_catalog,public,pg_temp as $$
+declare result text;
+begin
+ if workflow is null or workflow not in ('intelligence.icp_fit','outreach.generate') or version is null or length(version) not between 1 and 64 or model is null or length(model) not between 1 and 100 then raise exception 'Invalid AI metadata' using errcode='22023'; end if;
+ result:=reserve_allowance(sid,actor,op,'ai',0,0);
+ if result='reserved' then
+ update usage_events set runtime_ai=jsonb_build_object('workflow',workflow,'promptVersion',version,'provider','ollama','model',model) where startup_id=sid and operation_key=op;
+ end if;
+ return result;
+end $$;
+create function public.settle_ai_execution(sid uuid, actor uuid, op text, final_state text, receipt jsonb) returns text
+language plpgsql set search_path=pg_catalog,public,pg_temp as $$
+declare e usage_events; result text; field text; v numeric;
+begin
+ perform 1 from startups where id=sid for update;
+ if not found or not exists(select 1 from users where id=actor and startup_id=sid) then raise exception 'Denied' using errcode='42501'; end if;
+ select * into strict e from usage_events where startup_id=sid and user_id=actor and operation_key=op and allowance_category='ai' and runtime_ai is not null for update;
+ if final_state is null or final_state not in ('confirmed','failed','uncertain') or jsonb_typeof(receipt) is distinct from 'object' or not receipt ?& array['inputTokens','outputTokens','totalTokens','latencyMs'] or receipt-array['inputTokens','outputTokens','totalTokens','latencyMs'] <> '{}'::jsonb then raise exception 'Invalid AI receipt' using errcode='22023'; end if;
+ foreach field in array array['inputTokens','outputTokens','totalTokens','latencyMs'] loop
+ if jsonb_typeof(receipt->field) not in ('number','null') then raise exception 'Invalid AI receipt'; end if;
+ v:=(receipt->>field)::numeric;
+ if v<0 or v>9007199254740991 or (field<>'latencyMs' and v<>trunc(v)) then raise exception 'Invalid AI receipt'; end if;
+ end loop;
+ if (receipt->>'totalTokens')::numeric is distinct from ((receipt->>'inputTokens')::numeric+(receipt->>'outputTokens')::numeric) then raise exception 'Invalid token total'; end if;
+ if e.outcome in ('confirmed','failed') and e.runtime_ai->'receipt' is distinct from receipt then raise exception 'Receipt already settled' using errcode='23514'; end if;
+ result:=settle_allowance(sid,actor,op,final_state,0,0);
+ if result='settled' then update usage_events set runtime_ai=runtime_ai||jsonb_build_object('receipt',receipt) where id=e.id; end if;
+ return result;
+end $$;
+revoke all on function public.reserve_ai_execution(uuid,uuid,text,text,text,text),public.settle_ai_execution(uuid,uuid,text,text,jsonb) from public,anon,authenticated;
+grant execute on function public.reserve_ai_execution(uuid,uuid,text,text,text,text),public.settle_ai_execution(uuid,uuid,text,text,jsonb) to service_role;
+create or replace function public.bluecode_schema_version() returns integer language sql stable security invoker set search_path=pg_catalog,public,pg_temp as $$ select 18 $$;
+commit;
