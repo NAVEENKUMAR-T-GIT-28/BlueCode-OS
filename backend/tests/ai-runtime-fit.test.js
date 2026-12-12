@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {evaluateFit,validateFitOutput,fitConfig} from '../src/ai/runtime/icp-fit.js';
+import {evaluateFit,validateFitOutput,fitConfig,fitWorkflow} from '../src/ai/runtime/icp-fit.js';
 import {createEngine} from '../src/ai/runtime/engine.js';
 const input={criteria:{industry:['IT'],geography:['India'],size:['11-50'],type:['B2B']},company:{industry:'it',geography:'India',size:'11-50',type:'B2B',description:'Builds software'},offering:'Website services',exclusions:{industry:[],geography:[],size:[],type:[]}};
 const output={businessRelevanceScore:80,confidence:85,reasoning:'Possible relevance',evidenceReferences:['company_description','founder_offering'],missingInformation:[],status:'evaluated'};
@@ -11,6 +11,23 @@ test('confirmed exclusion short circuits even with missing evidence',async()=>{c
 test('unknown and unconstrained criteria do not award points',async()=>{for(const x of [ {...input,company:{...input.company,size:null}}, {...input,criteria:{...input.criteria,type:[]}}]){const {run,calls}=setup();const r=await run(x);assert.equal(r.status,'insufficient_data');assert.equal(r.fitScore,null);assert.deepEqual(calls,[]);}});
 test('unknown AI evidence or extra keys rejected and settled failed',async()=>{for(const content of [{...output,evidenceReferences:['invented']},{...output,extra:1},{...output,businessRelevanceScore:101}]){const {run,calls}=setup(content);await assert.rejects(run(),/AI_INVALID_RESPONSE/);assert.deepEqual(calls,['reserve','generate','failed']);}});
 test('AI insufficient evidence stays null',async()=>{const r=await setup({...output,status:'insufficient_data',businessRelevanceScore:null,confidence:null,missingInformation:['Need description detail']}).run();assert.equal(r.fitScore,null);assert.equal(r.status,'insufficient_data');});
+test('fit generation binds each status to its scores and rejects a contradictory receipt',async()=>{
+ const branches=fitWorkflow.schema.oneOf;
+ assert.deepEqual(branches.map(b=>b.properties.status.enum),[['evaluated'],['insufficient_data']]);
+ for(const [i,branch] of branches.entries()){
+   assert.deepEqual([...branch.required].sort(),Object.keys(output).sort());
+   assert.equal(branch.additionalProperties,false);
+   for(const key of ['businessRelevanceScore','confidence']){
+     assert.deepEqual(branch.properties[key],i===0?{type:'number',minimum:0,maximum:100}:{type:'null'});
+   }
+   assert.equal(branch.properties.missingInformation.minItems,i);
+ }
+ for(const invalid of [{...output,status:'insufficient_data',missingInformation:['Detail']},{...output,confidence:null}]){
+   const {run,calls}=setup(invalid);
+   await assert.rejects(run(),/AI_INVALID_RESPONSE/);
+   assert.deepEqual(calls,['reserve','generate','failed']);
+ }
+});
 test('production and unapproved threshold fail closed',()=>{assert.throws(()=>fitConfig({NODE_ENV:'production'}));assert.throws(()=>fitConfig({AI_ICP_FIT_THRESHOLD:'60'}));assert.throws(()=>fitConfig({AI_QUALIFICATION_MODE:'full'}));assert.equal(validateFitOutput({...output,confidence:NaN}),false);});
 
 test('direct scorer rejects caller configuration and enforces the server environment',async()=>{
