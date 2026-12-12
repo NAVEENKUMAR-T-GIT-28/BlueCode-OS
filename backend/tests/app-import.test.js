@@ -11,7 +11,7 @@ test('core routes only; legacy routes disabled; exact origin guard', async()=>{
  try {
   assert.equal((await fetch(url+'/api/health')).status,200);
   assert.equal((await fetch(url+'/api/ready')).status,503);
-  assert.equal((await fetch(url+'/api/auth/me')).status,404);
+  assert.equal((await fetch(url+'/api/auth/me')).status,401);
   assert.equal((await fetch(url+'/api/admin/users')).status,404);
   assert.equal((await fetch(url+'/api/health',{headers:{Origin:'http://localhost:9999'}})).status,403);
   assert.equal((await fetch(url+'/api/auth/login',{method:'POST'})).status,403);

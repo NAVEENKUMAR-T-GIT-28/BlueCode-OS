@@ -144,3 +144,10 @@ For every session update task checkboxes, changed files, actual commands/results
 - Core bootstrap mounts health/readiness only; legacy modules and workers disabled. Exact CORS origins, browser mutation origin guard, sanitized 5xx, rate limits, active-only OpenAPI. Readiness checks schema 15 and selected reference plan fields.
 - Node syntax checks passed for changed JS; three isolated readiness tests passed. Express integration test added but dependencies unavailable in build environment.
 - Phase 02 remains open until local smoke tests pass. Cookie sessions, CSRF tokens, tenant context and shared provider/accounting interfaces remain pending in module phases. Old OpenAPI source and legacy tests retained as reference; not active contracts.
+
+### BC-01 Sprint 1 delivery
+
+- Backend bootstrap commit adf9e73; user verified live readiness after seeding.
+- Cookie sessions, registration without trial, refresh rotation, logout, legal validation and frontend transport implemented. Exact origin plus required custom CSRF header; same-site deployment required.
+- Forgot password, OTP and Nodemailer explicitly deferred. No SQL changes.
+- Syntax checks only; live auth and frontend build pending. Onboarding routes remain disabled until Sprint 2.

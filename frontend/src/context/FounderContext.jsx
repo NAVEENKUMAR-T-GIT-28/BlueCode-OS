@@ -3,7 +3,7 @@ import { useLocation } from 'react-router-dom';
 import { api, clearSession, founderToken, subscribeFounderSession } from '../api';
 import { PrototypeContext, usePrototype } from './PrototypeContext';
 
-export const live = import.meta.env.VITE_USE_MOCK !== 'true';
+export const live = true;
 export const write = (path, method, body) => api(path,{method,body:JSON.stringify(body)});
 
 // Associate results with their request so navigation never renders a previous tenant/page.
@@ -31,23 +31,6 @@ const publicPaths=['/','/login','/about','/contact','/platform-terms','/privacy-
 
 export function FounderProvider({children}) {
   const token = useSyncExternalStore(subscribeFounderSession, founderToken);
-  useEffect(() => {
-    if (!token) return;
-    let timer;
-    function scheduleExpiry() {
-      if (founderToken() !== token) return;
-      try {
-        const payload = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
-        const remaining = JSON.parse(atob(payload)).exp * 1000 - Date.now();
-        if (!Number.isFinite(remaining) || remaining <= 0) clearSession();
-        else timer = setTimeout(scheduleExpiry, Math.min(remaining, 2147483647));
-      } catch {
-        clearSession();
-      }
-    }
-    scheduleExpiry();
-    return () => clearTimeout(timer);
-  }, [token]);
   return <SessionProvider key={token || 'signed-out'}>{children}</SessionProvider>;
 }
 function SessionProvider({children}) {

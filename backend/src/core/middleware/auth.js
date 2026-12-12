@@ -1,66 +1,26 @@
 import jwt from 'jsonwebtoken';
-import { HttpError } from '../errors/HttpError.js';
-import { db } from '../../infrastructure/database/supabase.js';
-import { mapDatabaseError } from '../../shared/helpers.js';
-
-const issuer = process.env.JWT_ISSUER || 'bluecode-os-api';
-const audience = process.env.JWT_AUDIENCE || 'bluecode-os-client';
-
-export const signToken = (user) => jwt.sign(
-  { sid: user.startup_id, role: user.role }, process.env.JWT_SECRET,
-  { subject: String(user.id), expiresIn: process.env.JWT_EXPIRES_IN || '7d', issuer, audience, algorithm: 'HS256' },
-);
-
-// Verify the token cryptographically, then refresh authorization state from Postgres on
-// every request. This prevents stale 7-day role claims and blocks suspended/expired tenants.
-export async function requireAuth(req, _res, next) {
-  const header = req.headers.authorization || '';
-  if (!header.startsWith('Bearer ')) return next(new HttpError(401, 'Authentication required', undefined, 'AUTH_REQUIRED'));
-  const token = header.slice(7).trim();
-  if (!token) return next(new HttpError(401, 'Authentication required', undefined, 'AUTH_REQUIRED'));
-
-  let claims;
-  try {
-    claims = jwt.verify(token, process.env.JWT_SECRET, { algorithms: ['HS256'], issuer, audience });
-    if (!claims.sub || !claims.sid) throw new Error('Missing required claims');
-  } catch {
-    return next(new HttpError(401, 'Invalid or expired access token', undefined, 'AUTH_INVALID_TOKEN'));
-  }
-
-  try {
-    req.user = await activeUser(claims);
-    return next();
-  } catch (error) {
-    return next(error);
-  }
+import {createHash, randomBytes} from 'node:crypto';
+import {HttpError} from '../errors/HttpError.js';
+import {db} from '../../infrastructure/database/supabase.js';
+import {ok} from '../../shared/helpers.js';
+const issuer=process.env.JWT_ISSUER || 'bluecode-os-api';
+const audience=process.env.JWT_AUDIENCE || 'bluecode-os-client';
+export const digest=value=>createHash('sha256').update(value).digest('hex');
+export const secret=()=>randomBytes(32).toString('hex');
+export const cookie=(req,name)=>{const matches=(req.headers.cookie||'').split(';').map(v=>v.trim()).filter(v=>v.startsWith(name+'='));return matches.length===1?matches[0].slice(name.length+1):'';};
+const options={httpOnly:true,secure:process.env.NODE_ENV==='production',sameSite:'lax',path:'/api'};
+export const signToken=(user,session)=>jwt.sign({sid:user.startup_id,session:session.id},process.env.JWT_SECRET,{subject:user.id,expiresIn:'15m',issuer,audience,algorithm:'HS256'});
+export function setCookies(res,user,session,refresh){res.cookie('bc_access',signToken(user,session),{...options,maxAge:900000});res.cookie('bc_refresh',refresh,{...options,maxAge:Math.max(0,Date.parse(session.expires_at)-Date.now())});}
+export function clearCookies(res){for(const name of ['bc_access','bc_refresh'])res.clearCookie(name,options);}
+export const denied=()=>new HttpError(401,'Authentication required',undefined,'AUTH_REQUIRED');
+export async function activeUser(claims){
+ const session=ok(await db.from('founder_sessions').select('id,user_id,startup_id,expires_at,revoked_at').eq('id',claims.session).eq('user_id',claims.sub).eq('startup_id',claims.sid).maybeSingle());
+ if(!session||session.revoked_at||Date.parse(session.expires_at)<=Date.now())throw denied();
+ const user=ok(await db.from('users').select('id,startup_id,role').eq('id',claims.sub).eq('startup_id',claims.sid).maybeSingle());
+ if(!user)throw denied();
+ const startup=ok(await db.from('startups').select('status').eq('id',user.startup_id).maybeSingle());
+ if(!startup||startup.status!=='active')throw new HttpError(403,'Workspace unavailable',undefined,'WORKSPACE_SUSPENDED');
+ return {id:user.id,startupId:user.startup_id,role:user.role,sessionId:session.id};
 }
-
-export async function activeUser(claims) {
-  const { data: user, error: userError } = await db.from('users')
-    .select('id,startup_id,role').eq('id', claims.sub).eq('startup_id', claims.sid).maybeSingle();
-  if (userError) throw mapDatabaseError(userError);
-  if (!user) throw new HttpError(401, 'User session is no longer valid', undefined, 'AUTH_SESSION_INVALID');
-
-  const { data: startup, error: startupError } = await db.from('startups')
-    .select('id,status').eq('id', user.startup_id).maybeSingle();
-  if (startupError) throw mapDatabaseError(startupError);
-  if (!startup) throw new HttpError(401, 'Workspace no longer exists', undefined, 'AUTH_SESSION_INVALID');
-  if (startup.status !== 'active') throw new HttpError(403, 'This workspace is suspended', undefined, 'WORKSPACE_SUSPENDED');
-
-  const { data: subscription, error: subscriptionError } = await db.from('subscriptions')
-    .select('status,ends_at').eq('startup_id', user.startup_id)
-    .order('created_at', { ascending: false }).limit(1).maybeSingle();
-  if (subscriptionError) throw mapDatabaseError(subscriptionError);
-  if (!subscription || ['expired', 'cancelled'].includes(subscription.status) ||
-    (subscription.status === 'trialing' && subscription.ends_at && Date.parse(subscription.ends_at) <= Date.now())) {
-    throw new HttpError(403, 'Your trial or subscription has expired', undefined, 'SUBSCRIPTION_EXPIRED');
-  }
-
-  return { id: user.id, startupId: user.startup_id, role: user.role };
-}
-
-export const requireRole = (...roles) => (req, _res, next) => {
-  if (!req.user) return next(new HttpError(401, 'Authentication required', undefined, 'AUTH_REQUIRED'));
-  if (!roles.includes(req.user.role)) return next(new HttpError(403, 'You do not have permission to perform this action', undefined, 'AUTH_FORBIDDEN'));
-  next();
-};
+export async function requireAuth(req,res,next){try{let claims;try{claims=jwt.verify(cookie(req,'bc_access'),process.env.JWT_SECRET,{issuer,audience,algorithms:['HS256']});if(!claims.sub||!claims.sid||!claims.session)throw denied();}catch{throw denied();}req.user=await activeUser(claims);next();}catch(e){next(e);}}
+export const requireRole=(...roles)=>(req,res,next)=>req.user&&roles.includes(req.user.role)?next():next(new HttpError(403,'Forbidden'));

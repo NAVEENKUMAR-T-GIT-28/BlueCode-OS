@@ -29,12 +29,12 @@ export const currentAgreements = [
 ];
 const consent = z.discriminatedUnion('documentId',currentAgreements.map(doc=>z.object({
   documentId:z.literal(doc.id), documentTitle:z.literal(doc.title), version:z.literal(doc.version),
-  sha256:z.literal(doc.sha256).optional(), openedAt:z.string().datetime().nullable(),
-  readAt:z.string().datetime().nullable(), accepted:z.literal(true), acceptedAt:z.string().datetime()
+  sha256:z.literal(doc.sha256), openedAt:z.string().datetime(),
+  readAt:z.string().datetime(), accepted:z.literal(true), acceptedAt:z.string().datetime()
 })));
 export const legalConsentsSchema=z.array(consent).length(currentAgreements.length)
   .refine(items=>new Set(items.map(item=>item.documentId)).size===currentAgreements.length,
-    'Accept each current agreement exactly once');
+    'Accept each current agreement exactly once').refine(items=>items.every(i=>Date.parse(i.openedAt)<=Date.parse(i.readAt)&&Date.parse(i.readAt)<=Date.parse(i.acceptedAt)&&Date.parse(i.acceptedAt)<=Date.now()+60000),'Invalid agreement timestamps');
 
 export const legalConsentsContract={type:'array',minItems:4,maxItems:4,
   description:'Exactly one acceptance for each current document ID.',items:{oneOf:currentAgreements.map(doc=>({

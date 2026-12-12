@@ -1,77 +1,25 @@
-import { handleMockApi } from "./mock-backend/mockBackend";
+
 
 const BASE = (import.meta.env.VITE_API_URL || 'http://localhost:4000/api').replace(/\/$/, '');
 const USE_MOCK = import.meta.env.VITE_USE_MOCK === 'true';
 const TOKEN_KEY = 'bluecode_access_token';
 const ADMIN_TOKEN_KEY = 'bluecode_admin_access_token';
 
-const sessionEvent = 'bluecode-founder-session';
-export function founderToken() {
-  return localStorage.getItem(TOKEN_KEY);
-}
-export function subscribeFounderSession(listener) {
-  const onStorage = event => {
-    if (event.key === TOKEN_KEY || event.key === null) listener();
-  };
-  window.addEventListener('storage', onStorage);
-  window.addEventListener(sessionEvent, listener);
-  return () => {
-    window.removeEventListener('storage', onStorage);
-    window.removeEventListener(sessionEvent, listener);
-  };
-}
-
-export function clearSession() {
-  if (typeof localStorage !== 'undefined') {
-    localStorage.removeItem(TOKEN_KEY);
-    localStorage.removeItem('bluecode_demo_session');
-    window.dispatchEvent(new Event(sessionEvent));
-  }
-}
-
-export async function api(path, options = {}) {
-  if (USE_MOCK) {
-    try {
-      return await handleMockApi(path, options);
-    } catch (err) {
-      // If mock threw a valid rejected error (e.g. 401), rethrow it
-      throw err;
-    }
-  }
-
-  const token = founderToken();
-  let response;
-  try {
-    const headers = new Headers(options.headers || {});
-    headers.set('Content-Type', 'application/json');
-    if (token && !path.startsWith('/auth/login') && !path.startsWith('/auth/register')) {
-      headers.set('Authorization', `Bearer ${token}`);
-    }
-    response = await fetch(`${BASE}${path}`, { credentials: 'omit', ...options, headers });
-  } catch (error) {
-    if (error.name === "AbortError") throw error;
-    error.message = `Cannot reach the BlueCode OS API at ${BASE}. Start the backend and try again.`;
-    throw error;
-  }
-
-  const result = await response.json().catch(() => ({}));
-  if (token !== founderToken()) throw new Error('The active session changed.');
-  if (!response.ok) {
-    if (response.status === 401 && token && !path.startsWith('/auth/login') && !path.startsWith('/auth/register')) clearSession();
-    const error = new Error(result.error || `Request failed (${response.status})`);
-    error.status = response.status;
-    error.code = result.code;
-    error.requestId = result.requestId;
-    error.details = result.details;
-    throw error;
-  }
-
-  if ((path === '/auth/login' || path === '/auth/register') && result.token) {
-    localStorage.setItem(TOKEN_KEY, result.token);
-    window.dispatchEvent(new Event(sessionEvent));
-  }
-  if (path === '/auth/logout') clearSession();
-  return result;
+const sessionEvent='bluecode-founder-session';
+let generation=0,refreshing;
+localStorage.removeItem(TOKEN_KEY);
+export const founderToken=()=>generation;
+export function subscribeFounderSession(listener){window.addEventListener(sessionEvent,listener);return ()=>window.removeEventListener(sessionEvent,listener);}
+export function clearSession(){localStorage.removeItem(TOKEN_KEY);localStorage.removeItem('bluecode_demo_session');generation++;window.dispatchEvent(new Event(sessionEvent));}
+async function refresh(){if(!refreshing)refreshing=fetch(BASE+'/auth/refresh',{method:'POST',credentials:'include',headers:{'Content-Type':'application/json','X-CSRF-Token':'bluecode-browser'}}).then(r=>r.ok).finally(()=>{refreshing=null;});return refreshing;}
+export async function api(path,options={}){
+ const headers=new Headers(options.headers||{});headers.set('Content-Type','application/json');headers.set('X-CSRF-Token','bluecode-browser');headers.delete('Authorization');
+ const request=()=>fetch(BASE+path,{...options,credentials:'include',headers});
+ let response=await request();
+ if(response.status===401&&!['/auth/login','/auth/register','/auth/refresh','/auth/logout'].includes(path)&&await refresh())response=await request();
+ const result=await response.json().catch(()=>({}));
+ if(!response.ok){const error=new Error(result.error||`Request failed (${response.status})`);Object.assign(error,{status:response.status,code:result.code,details:result.details});throw error;}
+ if(path==='/auth/logout')clearSession();return result;
 }
 
 export function clearAdminSession() {

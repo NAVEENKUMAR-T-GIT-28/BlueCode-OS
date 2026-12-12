@@ -121,7 +121,7 @@ export default function Login() {
               <button className="button button-primary button-full" type="submit">{mode === "create" ? "Create account" : mode === "forgot" ? "Update password" : "Sign in"}<ArrowRight size={18} /></button>
             </form>
 
-            {mode === "signin" && <button type="button" className="auth-reset-link" onClick={() => switchMode("forgot")}>Forgot password?</button>}
+            {mode === "signin" && <button type="button" className="auth-reset-link" disabled title="Password recovery is temporarily unavailable">Forgot password?</button>}
             {mode === "forgot" && <button type="button" className="auth-reset-link" onClick={() => switchMode("signin")}>Back to sign in</button>}
             {mode !== "forgot" && <p className="auth-switch">{mode === "create" ? "Already have an account?" : "New to BlueCode-OS?"} <button type="button" className="text-button" onClick={() => switchMode(mode === "create" ? "signin" : "create")}>{mode === "create" ? "Sign in" : "Create account"}</button></p>}
             {mode === "create" && <p className="agreement-storage-note">Your agreement choices are submitted with account registration.</p>}
