@@ -189,3 +189,6 @@ For every session update task checkboxes, changed files, actual commands/results
 
 ### BC03 Sprint 1A
 - Isolated Ollama runtime configuration and transport; no active routes, no database writes. Legacy engine remains inactive pending replacement and BC07 accounting integration. Workflow schema validation and observability pending.
+
+### BC03 Sprint 1B
+- Internal allowlisted workflow registry and versioned readiness prompt, strict input/output validation, shared process-local execution lock and sanitized errors with usage receipts. Only diagnostic workflow enabled; no Founder routes, persistence, or billing dispatch until Sprint 1C. ICP fit workflow deferred to Sprint 2.
