@@ -14,7 +14,7 @@ declare
  a uuid:=gen_random_uuid(); b uuid:=gen_random_uuid();
  ua uuid:=gen_random_uuid(); ub uuid:=gen_random_uuid();
  pa uuid:=gen_random_uuid(); pb uuid:=gen_random_uuid();
- ia icps; ib icps; ev uuid; op text; r jsonb; test_case record;
+ ia icps; ib icps; ev uuid; op text; r jsonb; test_case record; granted jsonb; fence uuid;
  criteria jsonb:='{"name":"Tenant test","industries":["IT"],"roles":["Owner"],"company_size":"11-50",
    "geography":"India","pain_points":"Time","target_company_types":"B2B",
    "objective":"Book qualified discovery conversations"}';
@@ -108,28 +108,31 @@ begin
     '1','1','icp_fit_only','fit_processing','ledger' from prospect_evaluations where id=ev returning id into ev;
  op:='fit:'||ev;
  begin
-   perform reserve_ai_execution(b,ub,op,'intelligence.icp_fit','1','fixture');
+   perform claim_ai_execution(b,ub,op,'intelligence.icp_fit','1','fixture',repeat('a',64),repeat('b',32));
    assert false, 'Foreign evaluation reserved';
  exception when raise_exception then assert sqlerrm='Invalid evaluation context'; end;
  begin
-   perform reserve_ai_execution(a,ub,op,'intelligence.icp_fit','1','fixture');
+   perform claim_ai_execution(a,ub,op,'intelligence.icp_fit','1','fixture',repeat('a',64),repeat('b',32));
    assert false, 'Foreign actor reserved usage';
  exception when insufficient_privilege then assert sqlerrm='Denied'; end;
  assert not exists(select from usage_events where startup_id in (a,b));
- assert reserve_ai_execution(a,ua,op,'intelligence.icp_fit','1','fixture')='reserved';
+ granted:=claim_ai_execution(a,ua,op,'intelligence.icp_fit','1','fixture',repeat('a',64),repeat('b',32));
+   assert granted->>'status'='claimed';
+   fence:=(granted->>'token')::uuid;
+   assert dispatch_ai_execution(a,ua,op,fence)='dispatching';
  begin
-   perform settle_ai_execution(a,ub,op,'confirmed',receipt);
+   perform settle_claimed_ai(a,ub,op,fence,'confirmed',receipt);
    assert false, 'Foreign actor settled usage';
  exception when insufficient_privilege then assert sqlerrm='Denied'; end;
  begin
-   perform settle_ai_execution(b,ub,op,'confirmed',receipt);
+   perform settle_claimed_ai(b,ub,op,fence,'confirmed',receipt);
    assert false, 'Foreign tenant settled usage';
- exception when no_data_found then null; end;
+ exception when insufficient_privilege then assert sqlerrm='Denied'; end;
  assert (select outcome='pending' from usage_events where startup_id=a and operation_key=op);
- assert reserve_ai_execution(a,ua,op,'intelligence.icp_fit','1','fixture')='duplicate';
+ assert claim_ai_execution(a,ua,op,'intelligence.icp_fit','1','fixture',repeat('a',64),repeat('b',32))->>'status'='duplicate';
  perform cancel_founder_trial(a,ua);
- assert settle_ai_execution(a,ua,op,'confirmed',receipt)='settled';
- assert settle_ai_execution(a,ua,op,'confirmed',receipt)='duplicate';
+ assert settle_claimed_ai(a,ua,op,fence,'confirmed',receipt)='settled';
+ assert settle_claimed_ai(a,ua,op,fence,'confirmed',receipt)='duplicate';
  assert finish_fit_evaluation(a,ua,ev,jsonb_build_object('status','fit_passed','fitScore',80,
    'aiReceipt',jsonb_build_object('operationKey',op)))='SUBSCRIPTION_REQUIRED';
  assert (select status='fit_passed' and exact_fit_score=80 and qualification_blocked_reason='SUBSCRIPTION_REQUIRED'

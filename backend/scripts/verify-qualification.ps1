@@ -209,6 +209,8 @@ select settle_ai_execution(:'tenant',:'founder','legacy-'||state,state,'{"inputT
    Assert-LocalCommand
    if(!$before -or $before -ne $after){throw 'Catalog changed'}
    if ($OwnershipOnly) {
+     psql @pgArgs -d $database -f tests/subscription-accounting.sql -f tests/qualification-integrity.sql -f tests/qualification-tenants.sql
+     Assert-LocalCommand
      node tests/qualification-concurrency.mjs $port $database $dataDir
      Assert-LocalCommand
      node tests/qualification-e2e.mjs $port $database $dataDir

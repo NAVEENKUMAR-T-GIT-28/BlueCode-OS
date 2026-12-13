@@ -111,6 +111,12 @@ assert.equal(await run(`select count(*) from decision_makers where startup_id='$
 assert.equal(await run(`select sum(units) from usage_events where startup_id='${sid}' and allowance_category in ('qualified','dm');`),'2');
 console.log('PASS',database,'real runtime with synthetic evidence, missing type, fit then DM, single settlement');
 
+async function managedReceipt(scope,op,workflow,model,receipt){
+ const grant=JSON.parse(await run(`select claim_ai_execution(${scope},'${op}','${workflow}','1','${model}',repeat('a',64),repeat('b',32));`));
+ assert.equal(grant.status,'claimed');
+ assert.equal(await run(`select dispatch_ai_execution(${scope},'${op}','${grant.token}');`),'dispatching');
+ assert.equal(await run(`select settle_claimed_ai(${scope},'${op}','${grant.token}','confirmed',${json(receipt)});`),'settled');
+}
 const read=async(view,extra={})=>JSON.parse(await run(`select read_discovery(${identity},${json({view,icpId:iid,page:1,limit:25,development:true,...extra})});`));
 const leads=await read('leads');
 assert.equal(leads.total,1);
@@ -122,8 +128,8 @@ assert.equal(leads.items[0].exact_fit_score,95);
  const revision=(action,payload)=>run(`select outreach_revision(${identity},'${action}',${json({...payload,development:true})});`).then(JSON.parse);
  await run(`insert into outreach_batches(id,startup_id,user_id,request_key,requested_count,status) values('${batch}',${identity},'${batch}',1,'generating');
  insert into mailbox_connections(startup_id,provider,connected,email,gmail_refresh_cipher) values('${sid}','google',true,'sender@example.invalid','fixture');
- select reserve_ai_execution(${identity},'${operationKey}','outreach.generate','1','local');
- select settle_ai_execution(${identity},'${operationKey}','confirmed','{"inputTokens":1,"outputTokens":1,"totalTokens":2,"latencyMs":1}');`);
+`);
+ await managedReceipt(identity,operationKey,'outreach.generate','local',{inputTokens:1,outputTokens:1,totalTokens:2,latencyMs:1});
  const created=await revision('create',{batch,evaluation:lead.evaluation_id,contact:person.id,recipient:person.email,provider:'ollama',model:'local',subject:'Fixture',body:'Hello',settings:{}});
  const edited=await revision('edit',{revisionId:created.revisionId,body:'Updated'});
  await assert.rejects(revision('approve',created),/Stale revision/);
@@ -175,7 +181,7 @@ assert.equal(await claim(),null);
 assert.equal(await run(`select reserve_allowance(${identity},'rest','prospects',33,0);`),'reserved');
 await assert.rejects(run(submit(25,randomUUID())),/ALLOWANCE_EXHAUSTED/);
 await run(`select settle_allowance(${identity},'rest','failed',0,0);`);
-assert.equal(await run(`select reserve_allowance(${identity},'cost','ai',0,1999);`),'reserved');
+assert.equal(await run(`select reserve_allowance(${identity},'cost','dm',1,1999);`),'reserved');
 await assert.rejects(run(submit(25,randomUUID())),/SERVICE_LIMIT_REACHED/);
 await run(`select settle_allowance(${identity},'cost','failed',0,0);`);
 const held=JSON.parse(await run(submit(25,randomUUID())));
@@ -373,8 +379,7 @@ const fit=JSON.parse(await run(`select discovery_step('${capSid}','${capActor}',
 assert.equal(fit.kind,'fit');
 const reservation=JSON.parse(await run(`select begin_fit_evaluation('${capSid}','${capActor}','${fit.pid}','${capIcp}','${capJob.jobId}','${recovery.lease_token}:${fit.pid}');`));
 const aiOp=`fit:${reservation.evaluationId}`;
-assert.equal(await run(`select reserve_ai_execution('${capSid}','${capActor}','${aiOp}','intelligence.icp_fit','1','fixture');`),'reserved');
-assert.equal(await run(`select settle_ai_execution('${capSid}','${capActor}','${aiOp}','confirmed','{"inputTokens":12,"outputTokens":3,"totalTokens":15,"latencyMs":1}');`),'settled');
+await managedReceipt(`'${capSid}','${capActor}'`,aiOp,'intelligence.icp_fit','fixture',{inputTokens:12,outputTokens:3,totalTokens:15,latencyMs:1});
 await run(`update discovery_jobs set lease_until=now()-interval '1 second' where id='${capJob.jobId}';`);
 recovery=await claim();
 assert.equal(recovery.id,capJob.jobId);

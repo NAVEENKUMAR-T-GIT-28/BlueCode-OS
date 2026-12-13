@@ -17,7 +17,7 @@ declare
  receipt jsonb := '{"inputTokens":10,"outputTokens":5,"totalTokens":15,"latencyMs":25}';
  criteria jsonb := '{"name":"Test","industries":["IT"],"roles":["Owner"],"company_size":"11-50",
  "geography":"India","pain_points":"Time","target_company_types":"B2B","objective":"Book qualified discovery conversations"}';
- fn regprocedure; bad jsonb; boundary numeric;
+ granted jsonb; fence uuid; fn regprocedure; bad jsonb; boundary numeric;
 begin
  assert public.bluecode_schema_version()=36;
  assert to_regprocedure('public.begin_fit_evaluation(uuid,uuid,uuid,uuid,uuid,timestamptz,text,jsonb)') is null;
@@ -25,7 +25,8 @@ begin
    'public.finish_fit_evaluation(uuid,uuid,uuid,jsonb)'::regprocedure,
    'public.reserve_ai_execution(uuid,uuid,text,text,text,text)'::regprocedure] loop
    assert (select not prosecdef from pg_proc where oid=fn);
-   assert has_function_privilege('service_role',fn,'execute') and not has_function_privilege('anon',fn,'execute')
+   assert has_function_privilege('service_role',fn,'execute')=(fn<>'public.reserve_ai_execution(uuid,uuid,text,text,text,text)'::regprocedure)
+      and not has_function_privilege('anon',fn,'execute')
       and not has_function_privilege('authenticated',fn,'execute');
  end loop;
  assert (select jsonb_agg(jsonb_build_array(code,price_inr,max_icps,max_prospects,max_emails) order by price_inr) from plans)
@@ -139,7 +140,7 @@ begin
    assert false, 'Duplicate logical evaluation accepted';
  exception when raise_exception then assert sqlerrm='Duplicate evaluation'; end;
  begin
-   perform reserve_ai_execution(sid,actor,'fit:'||eid,'intelligence.icp_fit','1','fixture');
+   perform claim_ai_execution(sid,actor,'fit:'||eid,'intelligence.icp_fit','1','fixture',repeat('a',64),repeat('b',32));
    assert false, 'Unknown type authorized AI';
  exception when raise_exception then assert sqlerrm='Invalid evaluation context'; end;
  begin
@@ -199,7 +200,7 @@ begin
    op:='fit:'||eid;
    if n=1 then
      begin
-       perform reserve_ai_execution(sid,actor,op,'intelligence.icp_fit','1','fixture');
+       perform claim_ai_execution(sid,actor,op,'intelligence.icp_fit','1','fixture',repeat('a',64),repeat('b',32));
        assert false, 'Existing job authorized AI';
      exception when raise_exception then assert sqlerrm='Invalid evaluation context'; end;
      begin
@@ -210,15 +211,18 @@ begin
    end if;
    if n=5 then
      begin
-       perform reserve_ai_execution(sid,actor,op,'intelligence.icp_fit','1','fixture');
+       perform claim_ai_execution(sid,actor,op,'intelligence.icp_fit','1','fixture',repeat('a',64),repeat('b',32));
        assert false, 'Stale revision authorized AI';
      exception when raise_exception then assert sqlerrm='Invalid evaluation context'; end;
      continue;
    end if;
-   assert reserve_ai_execution(sid,actor,op,'intelligence.icp_fit','1','fixture')='reserved';
-   assert reserve_ai_execution(sid,actor,op,'intelligence.icp_fit','1','fixture')='duplicate';
-   assert settle_ai_execution(sid,actor,op,'confirmed',receipt)='settled';
-   assert settle_ai_execution(sid,actor,op,'confirmed',receipt)='duplicate';
+   granted:=claim_ai_execution(sid,actor,op,'intelligence.icp_fit','1','fixture',repeat('a',64),repeat('b',32));
+   assert granted->>'status'='claimed';
+   fence:=(granted->>'token')::uuid;
+   assert dispatch_ai_execution(sid,actor,op,fence)='dispatching';
+   assert claim_ai_execution(sid,actor,op,'intelligence.icp_fit','1','fixture',repeat('a',64),repeat('b',32))->>'status'='duplicate';
+   assert settle_claimed_ai(sid,actor,op,fence,'confirmed',receipt)='settled';
+   assert settle_claimed_ai(sid,actor,op,fence,'confirmed',receipt)='duplicate';
    if n=3 then
      assert reserve_allowance(sid,actor,'held','qualified',199,0)='reserved';
    end if;
@@ -257,8 +261,11 @@ begin
    values(sid,other,iid,draft.approved_at,snapshot,'1','1','icp_fit_only','fit_processing','limit-'||boundary)
    returning id into eid;
    op:='fit:'||eid;
-   assert reserve_ai_execution(sid,actor,op,'intelligence.icp_fit','1','fixture')='reserved';
-   assert settle_ai_execution(sid,actor,op,'confirmed',receipt)='settled';
+   granted:=claim_ai_execution(sid,actor,op,'intelligence.icp_fit','1','fixture',repeat('a',64),repeat('b',32));
+   assert granted->>'status'='claimed';
+   fence:=(granted->>'token')::uuid;
+   assert dispatch_ai_execution(sid,actor,op,fence)='dispatching';
+   assert settle_claimed_ai(sid,actor,op,fence,'confirmed',receipt)='settled';
    r:=jsonb_build_object('status',case when boundary>=70 then 'fit_passed' else 'fit_failed' end,
       'fitScore',boundary,'aiReceipt',jsonb_build_object('operationKey',op));
    assert finish_fit_evaluation(sid,actor,eid,r)=(case when boundary>=70 then 'qualified' else 'fit_failed' end);

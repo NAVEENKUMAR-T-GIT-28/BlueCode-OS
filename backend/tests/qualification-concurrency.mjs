@@ -1,7 +1,8 @@
 // Only run from verify-qualification.ps1 in the synthetic, loopback-only cluster.
 import {execFile} from 'node:child_process';
 import {promisify} from 'node:util';
-import {randomUUID} from 'node:crypto';
+import {fitWorkflow} from '../src/ai/runtime/icp-fit.js';
+import {createHash,randomUUID} from 'node:crypto';
 import {resolve} from 'node:path';
 import assert from 'node:assert/strict';
 import {createAccounting} from '../src/ai/runtime/accounting.js';
@@ -27,7 +28,7 @@ const run=sql=>query(service+sql);
 // Transaction A holds the real business locks. B starts its competing call only
 // after A signals readiness. A must observe B blocked by its own backend PID
 // before committing. Advisory locks are distinct signals, never the contested lock.
-async function race(label,first,second,expected) {
+async function race(label,first,second,expected,claimRace=false) {
   const signal=id=>`select pid from pg_locks where locktype='advisory' and granted
     and classid=0 and objid=${id} and database=(select oid from pg_database where datname=current_database())`;
   const waitFor=condition=>`do $$ begin
@@ -49,8 +50,12 @@ async function race(label,first,second,expected) {
   for (const outcome of outcomes) if(outcome.status==='rejected') throw outcome.reason;
   const sessions=outcomes.map(x=>x.value.split(/\s+/));
   assert.notEqual(sessions[0][0],sessions[1][0]);
-  assert.deepEqual(sessions.map(x=>x.slice(1).join(' ')),expected,label);
+  const values=sessions.map(x=>x.slice(1).join(' '));
+  const winner=claimRace ? JSON.parse(values[0]) : null;
+  if(claimRace) values[0]=winner.status;
+  assert.deepEqual(values,expected,label);
   console.log('PASS',database,label,'blocked sessions',sessions.map(x=>x[0]).join('/'),expected.join('/'));
+  return winner;
 }
 
 const {verifyOwnership}=await import('./ai-ownership.mjs');
@@ -99,10 +104,15 @@ async function ledgerFixture() {
       '1','1','icp_fit_only','fit_processing','${eid}'
     from prospect_evaluations where startup_id=${sid} and request_key='race-a';
   `);
+  const input=JSON.parse(await run(`select criteria_snapshot-'mappingBlockedReason'
+    from prospect_evaluations where startup_id=${sid} and id='${eid}' and status='fit_processing';`));
+  const hash=createHash('sha256').update(JSON.stringify([fitWorkflow.prompt(input),fitWorkflow.schema])).digest('hex');
+  const claim=`claim_ai_execution(${identity},'${op}','intelligence.icp_fit','1','fixture','${hash}',repeat('b',32))`;
+  const winner=await race('AI reservation',`select ${claim};`,`select ${claim}->>'status';`,['claimed','duplicate'],true);
+  assert.equal(await run(`select dispatch_ai_execution(${identity},'${op}','${winner.token}');`),'dispatching');
   return {
-    eid,company,op,
-    reserve:`select reserve_ai_execution(${identity},'${op}','intelligence.icp_fit','1','fixture');`,
-    settle:`select settle_ai_execution(${identity},'${op}','confirmed',
+    eid,company,op,input,token:winner.token,
+    settle:`select settle_claimed_ai(${identity},'${op}','${winner.token}','confirmed',
       '{"inputTokens":10,"outputTokens":5,"totalTokens":15,"latencyMs":25}');`,
     finish:`select finish_fit_evaluation(${identity},'${eid}',
       '{"status":"fit_passed","fitScore":70,"confidence":80,"reason":"Synthetic","components":{"relevance":50},
@@ -110,12 +120,11 @@ async function ledgerFixture() {
   };
 }
 const active=await ledgerFixture();
-await race('AI reservation',active.reserve,active.reserve,['reserved','duplicate']);
+
 
 // Both reserving sessions have exited. A restarted worker has only persisted
 // state. Never call a provider to learn whether a pending request ran.
-const input=JSON.parse(await run(`select criteria_snapshot-'mappingBlockedReason'
-  from prospect_evaluations where startup_id=${sid} and id='${active.eid}' and status='fit_processing';`));
+const {input}=active;
 const user={id:actor.slice(1,-1),startupId:sid.slice(1,-1)};
 let dispatches=0;
 async function assertNoReplay(outcome) {
@@ -129,7 +138,7 @@ async function assertNoReplay(outcome) {
     assert.deepEqual(args,{sid:user.startupId,actor:user.id,op:active.op,
       workflow:'intelligence.icp_fit',version:'1',model:'fixture',request_hash:args.request_hash,trace_id:args.trace_id});
     const data=JSON.parse(await run(`select claim_ai_execution(${identity},'${active.op}','intelligence.icp_fit','1','fixture','${args.request_hash}','${args.trace_id}');`));
-    assert.equal(data.state,'legacy');
+    assert.equal(data.state,outcome==='pending'?'dispatching':outcome);
     assert.equal(data.outcome,outcome);
     return {data};
   }}});
@@ -144,7 +153,7 @@ async function assertNoReplay(outcome) {
 await assertNoReplay('pending');
 await assert.rejects(run(active.finish),e=>e.stderr.includes('Invalid AI receipt'));
 // An ambiguous outcome must remain held until explicit receipt reconciliation.
-assert.equal(await run(`select settle_ai_execution(${identity},'${active.op}','uncertain',
+assert.equal(await run(`select settle_claimed_ai(${identity},'${active.op}','${active.token}','uncertain',
   '{"inputTokens":null,"outputTokens":null,"totalTokens":null,"latencyMs":null}');`),'settled');
 await assertNoReplay('uncertain');
 await assert.rejects(run(active.finish),e=>e.stderr.includes('Invalid AI receipt'));
@@ -178,7 +187,6 @@ console.log('PASS',database,'one confirmed receipt, one qualified unit, unchange
 if (!recoveryOnly) await verifyEditRaces();
 async function verifyEditRaces() {
 const stale=await ledgerFixture();
-assert.equal(await run(stale.reserve),'reserved');
 assert.equal(await run(stale.settle),'settled');
 await race('edit before completion',manage(`'${criteria}'`),stale.finish,['f','failed']);
 assert.equal(await run(`select status='failed' and reason='STALE_ICP_REVISION' and confidence is null

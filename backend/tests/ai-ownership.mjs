@@ -12,7 +12,7 @@ export async function verifyOwnership({database,query,run,race}) {
   const dispatch=(op,token)=>`select dispatch_ai_execution(${scope},'${op}','${token}');`;
   const settle=(op,token,state)=>`select settle_claimed_ai(${scope},'${op}','${token}','${state}',${receipt});`;
   const where=op=>`where startup_id=${sid} and operation_key='${op}'`;
-  const rejected=(sql,pattern=/Denied|ownership RPC required|Immutable|Retain AI/)=>assert.rejects(run(sql),pattern);
+  const rejected=(sql,pattern=/Denied|ownership RPC required|Immutable|Retain AI|permission denied for function settle_ai_execution/)=>assert.rejects(run(sql),pattern);
   await run(`
     insert into startups(id,company_name) values(${sid},'Owner'),(${other},'Other');
     insert into users(id,startup_id,name,email,password_hash) values
@@ -29,12 +29,39 @@ export async function verifyOwnership({database,query,run,race}) {
   assert.equal(await run(`select count(*)=3 and bool_and(not has_function_privilege('service_role',oid,'execute'))
     from pg_proc where pronamespace='public'::regnamespace
       and proname in ('guard_ai_ownership','lock_ai_execution','ai_dispatch_denial');`),'t');
+  assert.equal(await run(`select count(*)=4 and bool_and(not has_function_privilege('service_role',oid,'execute')
+    and not has_function_privilege('anon',oid,'execute') and not has_function_privilege('authenticated',oid,'execute'))
+    from pg_proc where pronamespace='public'::regnamespace
+      and proname in ('reserve_ai_execution','settle_ai_execution','reserve_ai_run','finish_ai_run');`),'t');
+  const row=op=>run(`select to_jsonb(u) from usage_events u ${where(op)};`);
+  await rejected(`select reserve_ai_execution(${scope},'legacy','outreach.generate','1','fixture');`,/permission denied for function reserve_ai_execution/);
+  await rejected(`select reserve_allowance(${scope},'generic','ai',0,0);`);
+  await rejected(`insert into usage_events(startup_id,user_id,kind,operation_key,outcome,units,subscription_id,
+    allowance_category,reserved_units,reserved_cost,runtime_ai) values(${scope},'email_draft','forged','pending',0,${sub},
+    'ai',0,0,'{"workflow":"outreach.generate","provider":"ollama","model":"fixture","promptVersion":"1"}');`);
+  await run(`insert into usage_events(startup_id,user_id,kind,operation_key,outcome,units) values(${scope},'email_draft','plain','pending',0);`);
+  await rejected(`update usage_events set subscription_id=${sub},allowance_category='ai',reserved_units=0,
+    reserved_cost=0,runtime_ai='{"workflow":"outreach.generate"}',outcome='confirmed' ${where('plain')};`);
+  assert.equal(await run(`select count(*) from usage_events where startup_id=${sid} and allowance_category='ai';`),'0');
   if(database==='upgrade_test'){
     assert.equal(await run(`select count(*)=3 and bool_and(ai_request_hash is null and
       claim_ai_execution(startup_id,user_id,operation_key,'outreach.generate','1','fixture',
         repeat('a',64),repeat('b',32)) @> jsonb_build_object('state','legacy','status','duplicate','outcome',outcome))
       from usage_events where operation_key like 'legacy-%';`),'t');
+    const prior="from usage_events where operation_key='legacy-uncertain'";
+    const historical=await run("select to_jsonb(usage_events) "+prior);
+    await rejected(`select settle_allowance(startup_id,user_id,operation_key,'confirmed',0,0) ${prior};`);
+    await rejected(`select settle_ai_execution(startup_id,user_id,operation_key,'confirmed',runtime_ai->'receipt') ${prior};`);
+    await rejected("update usage_events set outcome='confirmed' where operation_key='legacy-uncertain';");
+    await rejected("delete from usage_events where operation_key='legacy-uncertain';");
+    assert.equal(await run("select to_jsonb(usage_events) "+prior),historical);
+    // Only the migration owner can reconcile a real legacy row. Roll back the probe.
+    assert.equal(await query(`begin; select settle_ai_execution(startup_id,user_id,operation_key,'confirmed',
+      runtime_ai->'receipt') ${prior}; rollback;`),'settled');
+    assert.equal(await run("select to_jsonb(usage_events) "+prior),historical);
   }
+  console.log('PASS',database,'legacy RPC, allowance and direct role bypasses blocked');
+  await discoveryRaces({run,race,sid,actor,id});
 
   const competing="select "+claim('race')+"->>'status';";
   await race('one AI execution claim',competing,competing,['claimed','duplicate']);
@@ -80,8 +107,52 @@ export async function verifyOwnership({database,query,run,race}) {
   assert.equal(await run(send),'denied');
   console.log('PASS',database,'interrupted pre-dispatch reclaim, fenced old owner and no replay after dispatch or uncertainty');
 
+  const evidence=await get('measured');
+  assert.equal(await run(dispatch('measured',evidence.token)),'dispatching');
+  const report=(state,counts)=>settle('measured',evidence.token,state).replace(receipt,"'"+JSON.stringify(counts)+"'");
+  const partial={inputTokens:1,outputTokens:null,totalTokens:null,latencyMs:4};
+  const complete={...partial,outputTokens:2,totalTokens:3};
+  const initial=report('uncertain',partial);
+  assert.equal(await run(initial),'settled');
+  const held=await row('measured');
+  assert.equal(await run(initial),'duplicate');
+  assert.equal(await row('measured'),held);
+  assert.equal(await run(report('uncertain',complete)),'settled');
+  const enriched=await row('measured');
+  assert.deepEqual(JSON.parse(enriched).runtime_ai.receipt,complete);
+  for(const change of [partial,{...complete,inputTokens:null,totalTokens:null},
+    {...complete,latencyMs:null},{...complete,inputTokens:2,totalTokens:4},
+    {...complete,outputTokens:3,totalTokens:4},{...complete,latencyMs:5}]){
+    for(const state of ['uncertain','confirmed','failed']){
+      await rejected(report(state,change),/Conflicting AI measurement/);
+      assert.equal(await row('measured'),enriched);
+    }
+  }
+  await rejected(`update usage_events set cost_inr=8 ${where('measured')};`);
+  assert.equal(await row('measured'),enriched);
+  assert.equal(await run(report('confirmed',complete)),'settled');
+  await rejected(report('confirmed',partial),/Receipt already settled/);
+  const conflict=await get('concurrent');
+  assert.equal(await run(dispatch('concurrent',conflict.token)),'dispatching');
+  const conflicting=settle('concurrent',conflict.token,'confirmed').replace('"outputTokens":2,"totalTokens":3','"outputTokens":3,"totalTokens":4');
+  await race('conflicting measured receipts',settle('concurrent',conflict.token,'uncertain'),
+    `do $$ begin ${conflicting.replace('select ','perform ')}
+      raise exception 'conflict accepted';
+    exception when check_violation then if sqlerrm<>'Conflicting AI measurement' then raise; end if; end $$; select 'rejected';`,
+    ['settled','rejected']);
+  const retained=JSON.parse(await row('concurrent'));
+  assert.equal(retained.outcome,'uncertain');
+  assert.deepEqual(retained.runtime_ai.receipt,complete);
+  console.log('PASS',database,'idempotent replay, compatible enrichment, rejected measurements and terminal protection');
+
+  const expired=await get('expired-owner');
+  await query(`update usage_events set ai_claimed_at=now()-interval '61 seconds' ${where('expired-owner')};`);
+  const pending=await row('expired-owner');
   const cancelled=await get('cancelled');
   await run(`update startups set status='suspended' where id=${sid};`);
+  assert.equal(await run(dispatch('expired-owner',expired.token)),'denied');
+  assert.equal(await row('expired-owner'),pending);
+  console.log('PASS',database,'expired owner cannot fail reservation under suspended entitlement');
   await rejected("select "+claim('suspended')+";");
   assert.equal(await run(dispatch('cancelled',cancelled.token)),'SUBSCRIPTION_REQUIRED');
   await run(`update startups set status='active' where id=${sid};`);
@@ -101,4 +172,38 @@ export async function verifyOwnership({database,query,run,race}) {
     and runtime_ai->'receipt'=${receipt}::jsonb and runtime_ai->>'provider'='ollama'
     from usage_events ${where('interrupt')};`),'t');
   console.log('PASS',database,'suspension, expiry, late original period settlement, duplicate and terminal fencing');
+}
+
+// Force expiry only in the replacement transaction. claim_discovery rotates the
+// real lease. The dispatch transaction must serialize on that same job row.
+async function discoveryRaces({run,race,sid,actor,id}) {
+  const iid=id();
+  await run(`update startups set setup_complete=true,product='Test',problem_solved='Time' where id=${sid};
+    insert into icps(id,startup_id,industries,roles,company_size,geography,pain_points,target_company_types)
+    values(${iid},${sid},array['IT'],array['Owner'],'11-50','India','Time','B2B');
+    select founder_manage_icp(${sid},${actor},${iid},null,updated_at) from icps where id=${iid};`);
+  for (const replaceFirst of [true,false]) {
+    const job=id(),lease=id(),pid=id(),domain=randomUUID()+'.example';
+    const op='fit:'+await run(`
+      insert into discovery_jobs(id,startup_id,founder_id,icp_id,revision,status,criteria_snapshot,request_key,
+        requested_count,effective_count,lease_token,lease_until)
+      select ${job},${sid},${actor},id,approved_at,'qualifying','{"product":"Test","problem":"Time"}',
+        ${job},25,25,${lease},clock_timestamp()+interval '90 seconds' from icps where id=${iid};
+      insert into prospects(id,startup_id,company,domain) values(${pid},${sid},'Fixture','${domain}');
+      insert into prospect_icps(startup_id,prospect_id,icp_id) values(${sid},${pid},${iid});
+      insert into discovery_items(startup_id,job_id,prospect_id,company_type,observation)
+        values(${sid},${job},${pid},'B2B','{"domain":"${domain}","industry":"IT","location":"India","size":"11-50","description":"Example"}');
+      select begin_fit_evaluation(${sid},${actor},${pid},${iid},${job},${lease}||':'||${pid})->>'evaluationId';`);
+    const grant=JSON.parse(await run(`select claim_ai_execution(${sid},${actor},'${op}','intelligence.icp_fit','1','fixture',repeat('a',64),repeat('b',32));`));
+    assert.equal(grant.status,'claimed');
+    const send=`select dispatch_ai_execution(${sid},${actor},'${op}','${grant.token}');`;
+    const replace=`update discovery_jobs set lease_until=clock_timestamp()-interval '1 second' where id=${job};
+      select claim_discovery()->>'id'=${job};`;
+    if(replaceFirst) await race('job replacement before dispatch',replace,send,['t','denied']);
+    else await race('dispatch before job replacement',send,replace,['dispatching','t']);
+    assert.equal(await run(`select lease_token<>${lease} from discovery_jobs where id=${job};`),'t');
+    assert.equal(await run(send),'denied');
+    assert.equal(await run(`select ai_dispatched_at is not null from usage_events where startup_id=${sid} and operation_key='${op}';`),replaceFirst?'f':'t');
+    await run(`update discovery_jobs set status='paused' where id=${job};`);
+  }
 }
