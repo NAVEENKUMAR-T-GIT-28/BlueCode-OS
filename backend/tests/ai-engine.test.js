@@ -1,4 +1,5 @@
 import test from 'node:test';
+import {claim} from './ai-claim-fixture.js';
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
 import {createEngine as retiredEngine} from '../src/ai/engine.js';
@@ -25,17 +26,23 @@ const unknown={inputTokens:null,outputTokens:null,totalTokens:null,latencyMs:nul
 const answer=(content=output,status=200)=>Response.json({done:true,done_reason:'stop',
   prompt_eval_count:13,eval_count:7,total_duration:2000000,response:JSON.stringify(content)},{status});
 
-function setup({reserve,settle,fetcher=async()=>answer()}={}) {
+function setup({reserve,dispatch,settle,fetcher=async()=>answer()}={}) {
   const starts=[],ends=[],dispatches=[],keys=new Set();
   const accounting=createAccounting({db:{async rpc(name,args){
-    if(name==='reserve_ai_execution'){
+    if(name==='claim_ai_execution'){
+      assert.match(args.request_hash,/^[0-9a-f]{64}$/);
+      assert.match(args.trace_id,/^[0-9a-f]{32}$/);
       starts.push(args);
       if(reserve)return reserve(args);
-      if(keys.has(args.op))return {data:'duplicate'};
+      if(keys.has(args.op))return {data:{status:'duplicate'}};
       keys.add(args.op);
-      return {data:'reserved'};
+      return {data:claim};
     }
-    assert.equal(name,'settle_ai_execution');
+    if(name==='dispatch_ai_execution'){
+      assert.equal(args.claim_token,claim.token);
+      return dispatch?dispatch(args):{data:'dispatching'};
+    }
+    assert.equal(name,'settle_claimed_ai');
     ends.push(args);
     return settle?settle(args):{data:'settled'};
   }}});
@@ -48,6 +55,17 @@ function setup({reserve,settle,fetcher=async()=>answer()}={}) {
   const engine=createEngine({provider,accounting,observability});
   return {engine,execute:engine.execute,starts,ends,dispatches,provider,observability};
 }
+
+test('lost dispatch acknowledgement cannot call a provider or finish the business evaluation',async()=>{
+  const h=setup({dispatch:()=>{throw Error('lost acknowledgement');}});
+  const calls=[];
+  const db={rpc:async name=>{calls.push(name);return {data:{evaluationId,input,blockedReason:null}};}};
+  const args={user,prospectId:randomUUID(),icpId:randomUUID(),requestKey:'dispatch',engine:h.engine,db};
+  await assert.rejects(qualifyProspect(args),/AI_ACCOUNTING_UNAVAILABLE/);
+  await assert.rejects(qualifyProspect(args),/AI_DUPLICATE_OPERATION/);
+  assert.deepEqual(calls,['begin_fit_evaluation','begin_fit_evaluation']);
+  assert.equal(h.dispatches.length+h.ends.length,0);
+});
 
 test('lost evaluation save acknowledgement retains settled tokens and cannot repeat inference',async()=>{
   const h=setup();
@@ -67,7 +85,7 @@ test('lost evaluation save acknowledgement retains settled tokens and cannot rep
   await assert.rejects(qualifyProspect({...args,db}),/EVALUATION_RPC_REJECTED/);
   assert.deepEqual(calls,['begin_fit_evaluation','finish_fit_evaluation','begin_fit_evaluation']);
   assert.equal(completion.result.aiReceipt.usage.totalTokens,20);
-  assert.deepEqual(h.ends,[{...scope,final_state:'confirmed',receipt}]);
+  assert.deepEqual(h.ends,[{...scope,claim_token:claim.token,final_state:'confirmed',receipt}]);
   assert.equal(h.dispatches.length,1);
 });
 
@@ -77,8 +95,8 @@ test('registered fit binds tenant, actor and prompt version and settles only act
   assert.match(traceId,/^[0-9a-f]{32}$/);
   assert.deepEqual(run,{workflowId:request.workflowId,promptVersion:'1',
     provider:'ollama',model:'qwen3:4b',output,usage:{...receipt,costInr:0},observability:'delivered'});
-  assert.deepEqual(h.starts,[{...scope,workflow:request.workflowId,version:'1',model:'qwen3:4b'}]);
-  assert.deepEqual(h.ends,[{...scope,final_state:'confirmed',receipt}]);
+  assert.deepEqual(h.starts,[{...scope,workflow:request.workflowId,version:'1',model:'qwen3:4b',request_hash:h.starts[0].request_hash,trace_id:traceId}]);
+  assert.deepEqual(h.ends,[{...scope,claim_token:claim.token,final_state:'confirmed',receipt}]);
   assert.deepEqual(h.dispatches,['/api/generate']);
 });
 
@@ -113,12 +131,12 @@ test('accounting absence, errors, denial and limits never fall back',async()=>{
   const h=setup({reserve:()=>response});
   await assert.rejects(createEngine({provider:h.provider,observability:h.observability}).execute(request),/AI_ACCOUNTING_REQUIRED/);
   for(const data of ['SUBSCRIPTION_REQUIRED','ALLOWANCE_EXHAUSTED','SERVICE_LIMIT_REACHED','duplicate',null,'unexpected']){
-    response={data};
+    response={data:{status:data}};
     const message=data==='duplicate'?'AI_DUPLICATE_OPERATION':
       [null,'unexpected'].includes(data)?'AI_ACCOUNTING_UNAVAILABLE':data;
     await assert.rejects(h.execute(request),{message});
   }
-  response={data:'reserved',error:{message:'storage error'}};
+  response={data:claim,error:{message:'storage error'}};
   await assert.rejects(h.execute(request),/AI_ACCOUNTING_UNAVAILABLE/);
   assert.equal(h.dispatches.length+h.ends.length,0);
 });
@@ -136,7 +154,7 @@ test('concurrent duplicates dispatch once and replay is blocked by the ledger',a
 test('invalid structured output retains actual tokens without business acceptance',async()=>{
   const h=setup({fetcher:async()=>answer({...output,extra:true})});
   await assert.rejects(h.execute(request),{message:'AI_INVALID_RESPONSE',usage:{...receipt,costInr:0}});
-  assert.deepEqual(h.ends,[{...scope,final_state:'failed',receipt}]);
+  assert.deepEqual(h.ends,[{...scope,claim_token:claim.token,final_state:'failed',receipt}]);
 });
 
 test('HTTP failure never falls back and retains reported usage without accepting output',async()=>{
@@ -147,7 +165,7 @@ test('HTTP failure never falls back and retains reported usage without accepting
   ]){
     const h=setup({fetcher:async()=>response});
     await assert.rejects(h.execute(request),{message:'AI_PROVIDER_ERROR',usage:{...expected,costInr:0}});
-    assert.deepEqual(h.ends,[{...scope,final_state:'uncertain',receipt:expected}]);
+    assert.deepEqual(h.ends,[{...scope,claim_token:claim.token,final_state:'uncertain',receipt:expected}]);
     await assert.rejects(h.execute(request),/AI_DUPLICATE_OPERATION/);
     assert.equal(h.dispatches.length,1);
   }
@@ -164,8 +182,8 @@ test('unknown transport usage stays uncertain and partial counts survive',async(
   const partial={...unknown,inputTokens:8};
   await assert.rejects(h.execute({...request,operationKey:'partial'}),
     {message:'AI_INVALID_RESPONSE',usage:{...partial,costInr:0}});
-  assert.deepEqual(h.ends,[{...scope,final_state:'uncertain',receipt:unknown},
-    {...scope,op:'partial',final_state:'failed',receipt:partial}]);
+  assert.deepEqual(h.ends,[{...scope,claim_token:claim.token,final_state:'uncertain',receipt:unknown},
+    {...scope,claim_token:claim.token,op:'partial',final_state:'failed',receipt:partial}]);
 });
 
 test('interrupted reservation, aborted provider and configured deadline never retry',async()=>{
@@ -184,15 +202,15 @@ test('interrupted reservation, aborted provider and configured deadline never re
   abort=false;
   await assert.rejects(h.execute({...request,operationKey:'timeout'}),/AI_TIMEOUT/);
   assert.equal(h.dispatches.length,2);
-  assert.deepEqual(h.ends,[{...scope,final_state:'uncertain',receipt:unknown},
-    {...scope,op:'timeout',final_state:'uncertain',receipt:unknown}]);
+  assert.deepEqual(h.ends,[{...scope,claim_token:claim.token,final_state:'uncertain',receipt:unknown},
+    {...scope,claim_token:claim.token,op:'timeout',final_state:'uncertain',receipt:unknown}]);
 });
 
 test('lost settlement acknowledgement preserves receipt and does not replay',async()=>{
   const h=setup({settle:()=>{throw Error('lost acknowledgement');}});
   await assert.rejects(h.execute(request),{message:'AI_SETTLEMENT_UNCERTAIN',
     operationKey:request.operationKey,usage:{...receipt,costInr:0}});
-  assert.deepEqual(h.ends,[{...scope,final_state:'confirmed',receipt}]);
+  assert.deepEqual(h.ends,[{...scope,claim_token:claim.token,final_state:'confirmed',receipt}]);
   await assert.rejects(h.execute(request),/AI_DUPLICATE_OPERATION/);
   assert.equal(h.dispatches.length,1);
   assert.equal(h.ends.length,1);

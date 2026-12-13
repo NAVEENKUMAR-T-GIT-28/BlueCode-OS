@@ -34,7 +34,11 @@ export async function qualifyProspect({db,engine,user,prospectId,icpId,jobId=nul
  let result;
  if(reservation.blockedReason!==null||!validateFitInput(snapshot))result={status:'insufficient_data',fitScore:null,reason:'SNAPSHOT_MAPPING_INCOMPLETE'};
  else try{result=await evaluateFit({engine,user,operationKey:'fit:'+eid,input:snapshot});}
- catch(error){if(error.message==='AI_SETTLEMENT_UNCERTAIN')throw error;result={status:'failed',fitScore:null,reason:'AI_EXECUTION_FAILED'};}
+ catch(error){
+   // A non-owner or an ambiguous acknowledgement must not finish another worker's evaluation.
+   if(['AI_SETTLEMENT_UNCERTAIN','AI_DUPLICATE_OPERATION','AI_OPERATION_CONFLICT','AI_ACCOUNTING_UNAVAILABLE'].includes(error.message))throw error;
+   result={status:'failed',fitScore:null,reason:'AI_EXECUTION_FAILED'};
+ }
  const status=await call('finish_fit_evaluation',{...identity,eid,result});
  return {evaluationId:eid,status,result:confirmedResult(status,result)};
 }

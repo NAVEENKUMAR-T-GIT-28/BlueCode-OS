@@ -24,15 +24,16 @@ async function query(sql) {
   return (await child).stdout.trim();
 }
 assert.equal(resolve(await query('show data_directory')),resolve(dataDir));
-assert.equal(await query("select inet_server_addr()='127.0.0.1'::inet and bluecode_schema_version()=35;"),'t');
+assert.equal(await query("select inet_server_addr()='127.0.0.1'::inet and bluecode_schema_version()=36;"),'t');
 const run=sql=>query('set role service_role; '+sql);
 const json=async sql=>JSON.parse(await run(sql));
 // Encode even synthetic model output as data, never interpolate it as SQL.
 const literal=value=>value===null?'null':`convert_from(decode('${Buffer.from(String(value)).toString('base64')}','base64'),'UTF8')`;
 const signatures={
   begin_fit_evaluation:['sid','actor','pid','iid','job','req'],
-  reserve_ai_execution:['sid','actor','op','workflow','version','model'],
-  settle_ai_execution:['sid','actor','op','final_state','receipt'],
+  claim_ai_execution:['sid','actor','op','workflow','version','model','request_hash','trace_id'],
+  dispatch_ai_execution:['sid','actor','op','claim_token'],
+  settle_claimed_ai:['sid','actor','op','claim_token','final_state','receipt'],
   finish_fit_evaluation:['sid','actor','eid','result']
 };
 async function rpc(name,args) {
@@ -40,7 +41,7 @@ async function rpc(name,args) {
   assert.deepEqual(Object.keys(args).sort(),[...signatures[name]].sort());
   const sqlArgs=signatures[name].map(k=>{
     if(['receipt','result'].includes(k))return literal(JSON.stringify(args[k]))+'::jsonb';
-    return literal(args[k])+(['sid','actor','pid','iid','job','eid'].includes(k)?'::uuid':'');
+    return literal(args[k])+(['sid','actor','pid','iid','job','eid','claim_token'].includes(k)?'::uuid':'');
   });
   return json(`select to_jsonb(public.${name}(${sqlArgs.join(',')}));`);
 }
@@ -129,7 +130,7 @@ async function control(scenario) {
       return {data};
     }
     const data=await rpc(name,args);
-    if ((scenario==='lost-settlement' && name==='settle_ai_execution') ||
+    if ((scenario==='lost-settlement' && name==='settle_claimed_ai') ||
         (scenario==='lost-finish' && name==='finish_fit_evaluation')) throw Error('simulated lost acknowledgement');
     return {data};
   }};
@@ -140,6 +141,8 @@ async function control(scenario) {
       const held=await ledger(eid);
       assert.equal(held.outcome,'pending');
       assert.equal(held.user_id,actor);
+      assert.ok(held.ai_dispatched_at && held.ai_claimed_at);
+      assert.match(held.ai_request_hash,/^[a-f0-9]{64}$/);
       assert.equal(held.runtime_ai.workflow,'intelligence.icp_fit');
       if(live){
         const response=await fetch(url,options);
@@ -173,6 +176,7 @@ async function control(scenario) {
       const span=payload.resourceSpans[0].scopeSpans[0].spans[0];
       const attributes=Object.fromEntries(span.attributes.map(({key,value})=>[key,value.stringValue]));
       assert.equal(span.name,'intelligence.icp_fit');
+      assert.equal(span.traceId,(await ledger(eid)).ai_trace_id);
       assert.equal(attributes['langfuse.observation.metadata.promptVersion'],'1');
       for(const privateField of [sid,actor,eid,'invoice','reconciles','customer payments','company_description']){
         assert.ok(!options.body.includes(privateField));
@@ -205,7 +209,7 @@ async function control(scenario) {
     }
     assert.equal(answer.status,['invalid-output','timeout'].includes(scenario)?'failed':'qualified');
   }
-  const expected=['begin_fit_evaluation','reserve_ai_execution','generate','settle_ai_execution','trace'];
+  const expected=['begin_fit_evaluation','claim_ai_execution','dispatch_ai_execution','generate','settle_claimed_ai','trace'];
   if(scenario!=='lost-settlement')expected.push('finish_fit_evaluation');
   assert.deepEqual(calls,expected);
   assert.equal(observed,'delivered');

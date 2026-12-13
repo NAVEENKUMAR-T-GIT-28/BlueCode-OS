@@ -1,6 +1,6 @@
 # BlueCode OS — Master implementation plan
 
-Updated: 2026-12-13 | Development branch: main | Hosted schema: 35
+Updated: 2026-12-13 | Development branch: main | Hosted schema: 35 | Local canonical schema: 36
 
 ## 1. Authority and working rules
 
@@ -25,7 +25,7 @@ Work in `C:\Users\navee\Downloads\Bluecode-OS` on main. Inspect Git status and a
 | 02 | Backend core | Active; final contract/security integration open | checkpoint/backend-core |
 | 03 | BC-01 identity/onboarding | Core registration/session/onboarding and live recovery accepted; release hardening open | checkpoint/bc-01 |
 | 04 | BC-07 subscriptions | Core lifecycle/accounting/frontend accepted; PayU and release gates deferred | checkpoint/bc-07 |
-| 05 | BC-03 AI | BC03-A local changes ready for review. Durable recovery and production gates open | checkpoint/bc-03 |
+| 05 | BC-03 AI | BC03-A accepted at `1569f97`. B1 locally verified, pending review. Recovery and production gates open | checkpoint/bc-03 |
 | 06 | BC-02 discovery | Local fixture integration implemented; live Hunter open | checkpoint/bc-02 |
 | 07 | BC-04 outreach | Local email implementation accepted; live gates open | checkpoint/bc-04 |
 | 08 | BC-05 follow-ups/replies | Local implementation accepted; live worker gates open | checkpoint/bc-05 |
@@ -49,7 +49,9 @@ BC-07 A–D: lifecycle, accounting, Founder subscription UI, disposable database
 
 ### BC-03 — AI intelligence
 - [x] BC03-A local audit and consolidation. [Consumer inventory and test evidence](BLUECODE_DEVELOPMENT_HISTORY.md#bc03-a-runtime-audit) cover the shared adapter contract, usage validation, schema 35 provider restriction and per-attempt trace correlation. Focused 94/94, regression 158 passed, zero failed, one opt-in skip.
-- [ ] BC03-B address the gap between inference, validated result storage, accounting and business application. Retain tenant and original period identity. Reconcile unknown outcomes without automatic redispatch. Determine migration need from the existing ledger first.
+- [x] BC03-B1 local ownership contract on the usage reservation. [B1 evidence and limitations](BLUECODE_DEVELOPMENT_HISTORY.md#bc03-b1-durable-execution-ownership) include both disposable schema 36 installation paths and 104 focused passes. Hosted migration and diagram updates pending.
+- [ ] BC03-B2 persist the validated result and atomically settle the receipt against the original period. Preserve the execution ID and owner fence.
+- [ ] BC03-B3 reconcile interrupted workflows, including lost acknowledgements, without blind redispatch. BC03-B4 consolidated execution acceptance.
 - [ ] BC03-C normalize verified provider usage, pricing and period settlement. BC03-D reproduce calibration controls without changing policy. BC03-E validate production adapters with fixtures. BC03-F resolve consumer workflow/version differences and mock isolation. BC03-G consolidate acceptance before checkpointing.
 - [ ] Close remaining AI-01–09 evidence: consumer eligibility, retention, evidence mapping, relevance calibration, durable result recovery and safe interrupted execution. Existing fit-only development threshold 70; no invented attributes or silent fallback. Earlier live controls both scored 80 with zero relevance; calibration remains open.
 - [ ] Validate production OpenAI/LangSmith contracts, model/pricing/FX/budgets, trace privacy, retries and provider failures with fixtures first. Production trigger, buying-signal, intent and final qualification (AI-10–12) deferred pending methodology. No paid calls without authorization.
@@ -88,4 +90,4 @@ One Founder each; internal costs/tokens Admin-only. Catalog immutable without ap
 
 After each sprint update this plan's current status, remaining checkboxes and next task. Append dated implementation evidence to development history: scope, changed files, migration/hash, exact tests/results including failures/skips, decisions, blockers, commit/tag (actual hash in subsequent entry). Keep historical evidence intact. Update HLD/LLDs only for approved requirements changes; update Eraser sources and exports when schema changes, noting any pending regeneration. Review diff before commit; separately authorize hosted migration and stable promotion. Never run historical commands merely because they appear in the archive.
 
-**Next action** is owner review of BC03-A. After approval, begin BC03-B durable execution and result recovery. No paid calls or production release authorized.
+**Next action** is owner review of BC03-B1. After approval, begin BC03-B2 validated result persistence and atomic settlement. No paid calls or production release authorized.

@@ -20,7 +20,7 @@ async function query(sql) {
   return stdout.trim();
 }
 assert.equal(resolve(await query('show data_directory')),resolve(dataDir));
-assert.equal(await query("select inet_server_addr()='127.0.0.1'::inet and bluecode_schema_version()=35"),'t');
+assert.equal(await query("select inet_server_addr()='127.0.0.1'::inet and bluecode_schema_version()=36"),'t');
 const service="set role service_role; set statement_timeout='15s';";
 const run=sql=>query(service+sql);
 
@@ -52,6 +52,9 @@ async function race(label,first,second,expected) {
   assert.deepEqual(sessions.map(x=>x.slice(1).join(' ')),expected,label);
   console.log('PASS',database,label,'blocked sessions',sessions.map(x=>x[0]).join('/'),expected.join('/'));
 }
+
+const {verifyOwnership}=await import('./ai-ownership.mjs');
+await verifyOwnership({database,query,run,race});
 
 const uuid=()=>`'${randomUUID()}'`;
 const sid=uuid(),actor=uuid(),iid=uuid(),pid=uuid();
@@ -120,10 +123,15 @@ async function assertNoReplay(outcome) {
     and allowance_category='ai' and outcome='${outcome}' and units=0)
     from usage_events where startup_id=${sid};`),'t');
   const accounting=createAccounting({db:{rpc:async(name,args)=>{
-    assert.equal(name,'reserve_ai_execution');
+    assert.equal(name,'claim_ai_execution');
+    assert.match(args.request_hash,/^[a-f0-9]{64}$/);
+    assert.match(args.trace_id,/^[a-f0-9]{32}$/);
     assert.deepEqual(args,{sid:user.startupId,actor:user.id,op:active.op,
-      workflow:'intelligence.icp_fit',version:'1',model:'fixture'});
-    return {data:await run(active.reserve)};
+      workflow:'intelligence.icp_fit',version:'1',model:'fixture',request_hash:args.request_hash,trace_id:args.trace_id});
+    const data=JSON.parse(await run(`select claim_ai_execution(${identity},'${active.op}','intelligence.icp_fit','1','fixture','${args.request_hash}','${args.trace_id}');`));
+    assert.equal(data.state,'legacy');
+    assert.equal(data.outcome,outcome);
+    return {data};
   }}});
   const engine=createEngine({accounting,observability:{record:async()=> 'disabled'},
     provider:{name:'ollama',model:'fixture',generate:async()=>{dispatches++; throw Error('Unexpected redispatch');}}});

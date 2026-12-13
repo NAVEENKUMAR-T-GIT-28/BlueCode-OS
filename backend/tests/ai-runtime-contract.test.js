@@ -1,4 +1,5 @@
 import test from 'node:test';
+import {ownershipReply} from './ai-claim-fixture.js';
 import assert from 'node:assert/strict';
 import {createEngine} from '../src/ai/runtime/engine.js';
 import {createAccounting} from '../src/ai/runtime/accounting.js';
@@ -14,7 +15,7 @@ const request={workflowId:'outreach.generate',user:{id:'actor',startupId:'worksp
 const ready={status:'ready'};
 const env={NODE_ENV:'test',AI_OBSERVABILITY:'langfuse',LANGFUSE_PUBLIC_KEY:'pk-lf-test',LANGFUSE_SECRET_KEY:'sk-lf-test'};
 
-test('schema 35 rejects unnamed, mock and incompatible adapters before reservation or dispatch',async()=>{
+test('schema 36 rejects unnamed, mock and incompatible adapters before reservation or dispatch',async()=>{
   const calls=[];
   const db={rpc:async()=>{calls.push('reserve');return {data:'reserved'};}};
   for(const name of [undefined,'mock','other']){
@@ -76,7 +77,7 @@ test('a mismatched provider or model cannot become a confirmed result or trace i
     const calls=[];
     const accounting=createAccounting({db:{rpc:async(name,args)=>{
       calls.push(args);
-      return {data:name==='reserve_ai_execution'?'reserved':'settled'};
+      return {data:ownershipReply(name)};
     }}});
     let trace;
     const engine=createEngine({accounting,observability:{record:async event=>{trace=event;return 'delivered';}},
@@ -85,9 +86,9 @@ test('a mismatched provider or model cannot become a confirmed result or trace i
         provider:'ollama',model:'fixture',...change,content:ready,usage:{inputTokens:3,outputTokens:2}
       })}});
     await assert.rejects(engine.execute(request),/AI_INVALID_RESPONSE/);
-    assert.equal(calls.length,2);
-    assert.equal(calls[1].final_state,'failed');
-    assert.equal(calls[1].receipt.totalTokens,5);
+    assert.equal(calls.length,3);
+    assert.equal(calls[2].final_state,'failed');
+    assert.equal(calls[2].receipt.totalTokens,5);
     assert.equal(trace.provider,'ollama');
     assert.equal(trace.model,'fixture');
     assert.doesNotMatch(JSON.stringify(trace),/private-|wrong|workspace|actor/);

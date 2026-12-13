@@ -2,7 +2,7 @@
 # Run in a new pwsh process. Optional real inference uses only local Ollama and Langfuse.
 # Default verifies through 3A.4. Select synthetic E2E with -IncludeE2E or
 # synthetic plus live E2E with -LiveOllamaBaseUrl http://127.0.0.1:11400.
-param([string]$LiveOllamaBaseUrl, [switch]$RecoveryOnly, [switch]$IncludeE2E, [switch]$DiscoveryOnly, [switch]$EmailOnly)
+param([string]$LiveOllamaBaseUrl, [switch]$RecoveryOnly, [switch]$IncludeE2E, [switch]$DiscoveryOnly, [switch]$EmailOnly, [switch]$OwnershipOnly)
 if ($EmailOnly) {
  if ($DiscoveryOnly) { throw 'Select one verification mode' }
  $DiscoveryOnly=$true
@@ -27,7 +27,11 @@ if ($LiveOllamaBaseUrl -and $LiveOllamaBaseUrl -notmatch '^http://127\.0\.0\.1:[
   throw 'Use an explicit loopback Ollama URL'
 }
 function Assert-VerificationStep([string]$Step) { if($LASTEXITCODE -ne 0){throw "$Step failed"} }
-if ($DiscoveryOnly) {
+if ($OwnershipOnly) {
+  if ($DiscoveryOnly -or $RecoveryOnly -or $runE2E) { throw 'Select one verification mode' }
+  node --check tests/ai-ownership.mjs
+  Assert-VerificationStep 'Ownership harness syntax'
+} elseif ($DiscoveryOnly) {
   if ($RecoveryOnly -or $runE2E) { throw "Choose one verification mode" }
   node --check tests/discovery-db.mjs
   Assert-VerificationStep "Discovery syntax"
@@ -67,7 +71,8 @@ $analytics=(Get-Content -Raw supabase/upgrade_31_to_32.sql).Replace("`r","").Tri
 $recovery=(Get-Content -Raw supabase/upgrade_32_to_33.sql).Replace("`r","").TrimEnd()
 $lifecycle=(Get-Content -Raw supabase/upgrade_33_to_34.sql).Replace("`r","").TrimEnd()
 $accounting=(Get-Content -Raw supabase/upgrade_34_to_35.sql).Replace("`r","").TrimEnd()
-if (!$canonical.Contains($upgrade) -or !$canonical.Contains($next) -or !$canonical.Contains($latest) -or !$canonical.Contains($oauth) -or !$canonical.Contains($mailbox) -or !$canonical.Contains($emailUsage) -or !$canonical.Contains($revisions) -or !$canonical.Contains($conversation) -or !$canonical.Contains($followups) -or !$canonical.Contains($analytics) -or !$canonical.Contains($recovery) -or !$canonical.Contains($lifecycle) -or !$canonical.EndsWith($accounting,[StringComparison]::Ordinal)) {throw 'Schema and upgrade differ'}
+$ownership=(Get-Content -Raw supabase/upgrade_35_to_36.sql).Replace("`r","").TrimEnd()
+if (!$canonical.Contains($upgrade) -or !$canonical.Contains($next) -or !$canonical.Contains($latest) -or !$canonical.Contains($oauth) -or !$canonical.Contains($mailbox) -or !$canonical.Contains($emailUsage) -or !$canonical.Contains($revisions) -or !$canonical.Contains($conversation) -or !$canonical.Contains($followups) -or !$canonical.Contains($analytics) -or !$canonical.Contains($recovery) -or !$canonical.Contains($lifecycle) -or !$canonical.Contains($accounting) -or !$canonical.EndsWith($ownership,[StringComparison]::Ordinal)) {throw 'Schema and upgrade differ'}
 
 $name='bc03-3a3-'+[guid]::NewGuid().ToString('N')
 $root=Join-Path $env:TEMP $name
@@ -169,6 +174,30 @@ select public.begin_fit_evaluation(:'sid',:'actor',:'other',:'kept',:'job','prio
  Assert-LocalCommand
  psql @pgArgs -d upgrade_test -q -f supabase/upgrade_34_to_35.sql
  Assert-LocalCommand
+ # Retain both unresolved legacy outcomes and settled receipts during 35 -> 36.
+ $legacySeed=@'
+set role service_role;
+insert into startups(company_name) values('Legacy AI') returning id as tenant \gset
+insert into users(startup_id,name,email,password_hash) values(:'tenant','Fixture',:'tenant'||'@example.invalid','unused') returning id as founder \gset
+insert into subscriptions(startup_id,plan_code,ends_at) values(:'tenant','trial',now()+interval '1 day');
+select reserve_ai_execution(:'tenant',:'founder','legacy-'||state,'outreach.generate','1','fixture')
+ from unnest(array['pending','uncertain','confirmed']) state;
+select settle_ai_execution(:'tenant',:'founder','legacy-'||state,state,'{"inputTokens":1,"outputTokens":2,"totalTokens":3,"latencyMs":1}')
+ from unnest(array['uncertain','confirmed']) state;
+'@
+ $legacySeed | psql @pgArgs -q -d upgrade_test
+ Assert-LocalCommand
+ $usageHistory="select md5(jsonb_agg(jsonb_strip_nulls(to_jsonb(u)) order by id)::text) from usage_events u"
+ $oldUsage=psql @pgArgs -d upgrade_test -Atc $usageHistory
+ Assert-LocalCommand
+ psql @pgArgs -d upgrade_test -q -f supabase/upgrade_35_to_36.sql
+ Assert-LocalCommand
+ $newUsage=psql @pgArgs -d upgrade_test -Atc $usageHistory
+ Assert-LocalCommand
+ if (!$oldUsage -or $oldUsage -ne $newUsage) {throw 'Migration changed historical usage'}
+ $repeat36=psql @pgArgs -d upgrade_test -f supabase/upgrade_35_to_36.sql 2>&1
+ if ($LASTEXITCODE -eq 0 -or "$repeat36" -notmatch 'Expected schema 35') {throw 'Repeat upgrade 36'}
+ 'PASS schema 35 historical AI operations retained and repeated migration refused'
  $retained=psql @pgArgs -d upgrade_test -Atc $history
  Assert-LocalCommand
  if (!$prior -or $prior -ne $retained) {throw 'Migration changed evaluation history'}
@@ -179,6 +208,13 @@ select public.begin_fit_evaluation(:'sid',:'actor',:'other',:'kept',:'job','prio
    $after=psql @pgArgs -d $database -Atc $catalog
    Assert-LocalCommand
    if(!$before -or $before -ne $after){throw 'Catalog changed'}
+   if ($OwnershipOnly) {
+     node tests/qualification-concurrency.mjs $port $database $dataDir
+     Assert-LocalCommand
+     node tests/qualification-e2e.mjs $port $database $dataDir
+     Assert-LocalCommand
+     continue
+   }
    psql @pgArgs -d $database -f tests/subscription-lifecycle.sql
    Assert-LocalCommand
    psql @pgArgs -d $database -f tests/subscription-accounting.sql
@@ -210,7 +246,7 @@ select public.begin_fit_evaluation(:'sid',:'actor',:'other',:'kept',:'job','prio
    }
    Assert-LocalCommand
  }
- if ($RecoveryOnly) { return }
+ if ($RecoveryOnly -or $OwnershipOnly) { return }
  $repeat=psql @pgArgs -d upgrade_test -f supabase/upgrade_22_to_23.sql 2>&1
  if ($LASTEXITCODE -eq 0 -or "$repeat" -notmatch 'Expected schema 22') { throw 'Incorrect migration precondition' }
  $again=psql @pgArgs -d upgrade_test -f supabase/upgrade_23_to_24.sql 2>&1
