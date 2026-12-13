@@ -28,7 +28,7 @@ r.get('/',wrap(async(req,res,next)=>{
   const {stage,limit,offset,view}=parse(z.object({stage:z.coerce.number().int().min(1).max(2).optional(),
     limit:z.coerce.number().int().min(1).max(100).default(20),offset:z.coerce.number().int().nonnegative().default(0),
     view:z.enum(['due','all']).default('due')}),req.query);
-  let q=db.from(table).select(queueFields,{count:'exact'}).eq('startup_id',req.user.startupId);
+  let q=db.from(table).select(queueFields+',generation_epoch',{count:'exact'}).eq('startup_id',req.user.startupId);
   if (stage && view === 'all') {
     // Preserve first-send history after the workflow advances to its final check.
     q = stage === 1
@@ -37,7 +37,7 @@ r.get('/',wrap(async(req,res,next)=>{
   } else if (stage) q = q.eq('stage', stage);
   if(view==='due') q=q.eq('status','due');
   const result=await q.order('next_at',{nullsFirst:false}).order('id').range(offset,offset+limit-1);
-  res.json({followUps:ok(result),total:result.count});
+  res.json({followUps:ok(result).map(row=>({...row,generationScope:{workspace:req.user.startupId,founder:req.user.id}})),total:result.count});
 }));
 r.get('/:id',wrap(async(req,res)=>{
   const sid=req.user.startupId;
@@ -48,6 +48,7 @@ r.get('/:id',wrap(async(req,res)=>{
   res.json({followUp:sequence,messages,replies});
 }));
 import {gmailDirectCost} from '../../infrastructure/providers/gmail/client.js';
+import {runFollowupGeneration} from './generation.js';
 import {draftEngine} from '../../ai/runtime/outreach.js';
 
 // Dispatch checks the initial provider. Reject mock follow-up output before persistence.
@@ -68,19 +69,10 @@ r.patch('/:id',wrap(async(req,res)=>{
  if(action==='edit')payload.body=body;
  if(action==='send')Object.assign(payload,{confirm,estimate:gmailDirectCost()});
  if(action==='generate'){
-  const row=await findOwned(table,seq,sid,queueFields);
-  if(!requestId||row.status!=='due'||stage!==row.stage||row.revision_id!==revisionId||row.send_revision)
-    throw new HttpError(409,'Refresh the follow-up.');
-  const messages=ok(await db.from('mail_messages').select('subject,body,recipient,request_key')
-   .eq('startup_id',sid).eq('outreach_id',row.outreach_id).eq('submission','SUBMITTED').order('accepted_at'));
-  const prior=messages.filter(m=>m.request_key.startsWith('outreach:')||m.request_key.startsWith('followup:'));
-  if(prior.length!==stage||prior.some(m=>!m.body||m.recipient!==row.original.recipient))throw new HttpError(409,'Missing sent context.');
-  const profile=ok(await db.from('startups').select('company_name,product').eq('id',sid).single());
-  const context={company:row.outreach.prospects.company,product:profile.product,position:row.outreach.prospects.decision_makers.find(c=>c.email===row.original.recipient)?.position,
-    signature:profile.company_name,settings:{callToAction:'reply'},prior:prior.map(({subject,body})=>({subject,body})),evidence:{company:row.outreach.prospects.company}};
-  payload.operationKey='followup-draft:'+seq+':'+requestId;
-  const result=await draftEngine(db,context).execute({workflowId:'outreach.generate',input:context,user:req.user,operationKey:payload.operationKey});
-  payload.body=followupBody(result);
+  if(!requestId)throw new HttpError(409,'Refresh the follow-up.');
+  await runFollowupGeneration(db,req.user,{sequenceId:seq,stage,revisionId,requestId},{engineFactory:draftEngine,HttpError});
+  scheduleChanges.emit('changed');
+  return res.json({action});
  }
  const result=ok(await db.rpc('followup_action',{sid,actor,seq,action,payload}));
  if(result!==action)throw new HttpError(409,'Check the current stage, approval and allowance.');

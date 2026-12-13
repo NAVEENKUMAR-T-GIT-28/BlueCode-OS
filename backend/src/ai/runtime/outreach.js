@@ -24,6 +24,15 @@ export const generationRequest=z.object({
  callToAction:z.enum(ctas).default('discovery_conversation')
 }).strict();
 
+// Match the stored-result gate on the raw JSON, before recording success.
+function validFollowup(value){
+ const plain=(s,max)=>s.length<=max&&!!s.trim()&&!/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f\p{Cs}]/u.test(s);
+ return plain(value.subject,200)&&!/[\t\u2028\u2029]/.test(value.subject)
+   &&plain(value.body,10000)&&!/https?:\/\//i.test(value.body)
+   &&plain(value.personalizationReason,20000)&&value.warnings.every(w=>plain(w,20000))
+   &&value.evidenceReferences.every(id=>id==='company')&&value.callToAction==='reply';
+}
+
 export function draftEngine(db,context,adapters={}){
  const workflow={
   version:'1',
@@ -38,7 +47,7 @@ export function draftEngine(db,context,adapters={}){
    JSON.stringify(input)
   ].join('\n'),
   validateOutput:value=>{
-   if(!output.safeParse(value).success||value.callToAction!==context.settings.callToAction)return false;
+   if(!output.safeParse(value).success||(context.prior&&!validFollowup(value))||value.callToAction!==context.settings.callToAction)return false;
    if(!value.evidenceReferences.every(id=>Object.hasOwn(context.evidence,id)))return false;
    const links=value.body.match(/https?:\/\/\S+/gi)??[];
    return links.every(link=>link===context.bookingUrl)&&

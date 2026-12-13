@@ -1,3 +1,4 @@
+import {followupVectors} from './followup-vectors.js';
 import {test} from 'node:test';
 import {ownershipReply} from './ai-claim-fixture.js';
 import assert from 'node:assert/strict';
@@ -26,5 +27,28 @@ test('draft runtime reserves and records tokens, rejects unknown evidence, heade
   assert.equal(calls.at(-1).final_state,'failed');
   for(const key of Object.keys(change))delete content[key];
   Object.assign(content,original);
+ }
+});
+
+test('follow-up output length is rejected before successful settlement, never truncated',async()=>{
+ const context={company:'Fixture',position:'CEO',product:'Test',settings:{callToAction:'reply'},evidence:{company:'Fixture'},prior:[{subject:'Hello',body:'Sent'}]};
+ const content={subject:'Hello',body:'x'.repeat(10000),personalizationReason:'Test',evidenceReferences:['company'],callToAction:'reply',warnings:[]};
+ const calls=[];
+ const db={rpc:async(name,args)=>{calls.push(args);return {data:ownershipReply(name)};}};
+ const provider={name:'ollama',model:'fixture',generate:async()=>({provider:'ollama',model:'fixture',content,usage:{inputTokens:2,outputTokens:3}})};
+ const engine=draftEngine(db,context,{provider,observability:{record:async()=>true}});
+ const execute=()=>engine.execute({user:{id:'a',startupId:'s'},operationKey:randomUUID(),workflowId:'outreach.generate',input:context});
+ assert.equal((await execute()).output.body.length,10000);
+ content.body+='x';
+ await assert.rejects(execute(),/AI_INVALID_RESPONSE/);
+ assert.equal(calls.at(-1).final_state,'failed');
+ for(const [valid,value] of followupVectors){
+  Object.assign(content,value);
+  if(valid)assert.deepEqual((await execute()).output,value);
+  else {
+   await assert.rejects(execute(),/AI_INVALID_RESPONSE/);
+   assert.equal(calls.at(-1).final_state,'failed');
+   assert.equal(calls.at(-1).receipt.totalTokens,5);
+  }
  }
 });

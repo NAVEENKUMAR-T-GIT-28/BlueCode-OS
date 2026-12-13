@@ -96,6 +96,17 @@ const worker={db,engine,pricing:{maxInr:2,actual:c=>c},send:async task=>{
  calls.push(task.kind);
  if(task.kind==='discover')return Response.json({data:[{...item,domain:'SECOND.example',organization:'Second',country:'IN',company_type:'privately held'}]});
  assert.equal(task.kind,'domain-search');
+ // Replay this pending operation in a rolled-back transaction. A 451 must
+ // hold precisely the domain lock used by follow-up application until commit.
+ const denied=json({op:task.op,state:'failed',http:451,cost:0,delay:0});
+ assert.equal(await run(`begin;
+   select discovery_step(${identity},id,lease_token,'receipt',${denied}) from discovery_jobs
+     where startup_id='${sid}' and pending_op='${task.op}';
+   select exists(select from hunter_suppressions where domain=lower(${json(task.domain)}#>>'{}'))
+     and exists(select from pg_locks where pid=pg_backend_pid() and locktype='advisory' and granted
+      and (classid::bigint<<32 | objid::bigint)=hashtextextended(lower(${json(task.domain)}#>>'{}'),1));
+   rollback;`),'t');
+ console.log('PASS A04 discovery 451 holds suppression domain lock',database);
  assert.equal(await run(`select status from prospect_evaluations where startup_id='${sid}' order by created_at desc limit 1;`),'qualified');
  return Response.json({data:{domain:task.domain,emails:[{type:'personal',value:'test@example.invalid',first_name:'Test',position:'CEO',confidence:80,seniority:'executive'}]}},{headers:{'X-Credits-Used':'1','X-Credits-Unit':'search'}});
 }};

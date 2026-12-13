@@ -201,6 +201,7 @@ begin
  update outreach set status='sent' where id=oid;
  insert into mail_messages(id,startup_id,request_key,outreach_id,sender,recipient,subject,body,thread_id,gmail_id,tracking_token,submission)
  values(mid,sid,'outreach:'||oid,oid,'sender@example.invalid','owner@company.invalid','Subject','Sent','thread','gmail',gen_random_uuid(),'SUBMITTED');
+ insert into mailbox_connections(startup_id,provider,email,connected) values(sid,'google','sender@example.invalid',true) on conflict(startup_id,provider) do update set email=excluded.email,connected=true;
  insert into followup_sequences(id,startup_id,outreach_id,original_id,original_sent_at,status,first_body,final_body)
  values(seq,sid,oid,mid,now(),'due','','');
  req:=gen_random_uuid();
@@ -215,14 +216,52 @@ begin
    raise exception 'Managed follow-up receipt used directly';
  exception when insufficient_privilege then null; end;
  assert not exists(select from outreach_draft_revisions where outreach_id=oid and stage>0);
+ -- Inject failure after the application state update (after both business writes).
+ execute 'reset role';
+ execute $ddl$create function public.p05_test_abort_application() returns trigger language plpgsql as $fn$
+ begin raise exception 'P05 injected application failure' using errcode='P0055'; end; $fn$ $ddl$;
+ execute 'create trigger p05_test_abort_application after update on public.ai_business_applications for each row when (new.state = ''applied'') execute function public.p05_test_abort_application()';
+ select jsonb_build_array(to_jsonb(u),to_jsonb(r)) into changed from usage_events u join ai_execution_results r on r.execution_id=u.id where u.id=(c->>'executionId')::bigint;
+ execute 'set local role service_role';
+ begin
+   perform apply_followup_application(sid,actor,second,(c->>'executionId')::bigint);
+   raise exception 'Expected injected failure';
+ exception when sqlstate 'P0055' then null; end;
+ assert not exists(select from outreach_draft_revisions where outreach_id=oid and stage>0);
+ assert (select revision_id is null and not approved and first_body='' and send_revision is null from followup_sequences where id=seq);
+ assert read_ai_application(sid,actor,second,op)->>'state'='bound';
+ execute 'reset role';
+ assert (select jsonb_build_array(to_jsonb(u),to_jsonb(r))=changed from usage_events u join ai_execution_results r on r.execution_id=u.id where u.id=(c->>'executionId')::bigint);
+ execute 'drop trigger p05_test_abort_application on public.ai_business_applications';
+ execute 'drop function public.p05_test_abort_application()';
+ execute 'set local role service_role';
+ raise notice 'PASS P05 H02 injected application rollback preserves bound execution and receipt';
+ result:=apply_followup_application(sid,actor,second,(c->>'executionId')::bigint);
+ assert result->>'status'='applied';
+ assert apply_followup_application(sid,actor,second,(c->>'executionId')::bigint)=result;
+ assert followup_generation(sid,actor,seq,1,null,req,false)=result;
+ assert (select count(*)=1 from outreach_draft_revisions where outreach_id=oid and stage=1);
+ assert (select not approved and send_revision is null and first_body=output->>'body' from followup_sequences where id=seq);
  req:=gen_random_uuid();
  op:='followup-draft:'||seq||':'||req;
- target:=target||jsonb_build_object('requestId',req);
- perform claim_ai_execution(sid,actor,op,wf,'1','fixture',hash,trace);
  begin
-   perform prepare_ai_application(sid,actor,op,'followup',wf,'1','fixture',hash,target,'{"callToAction":"reply"}');
-   raise exception 'Adopted pre-existing execution';
- exception when check_violation then null; end;
+   perform claim_ai_execution(sid,actor,op,wf,'1','fixture',hash,trace);
+   raise exception 'Unregistered follow-up claim';
+ exception when insufficient_privilege then null; end;
+ insert into mail_messages(startup_id,request_key,outreach_id,sender,recipient,subject,body,thread_id,gmail_id,tracking_token,submission)
+ values(sid,'followup:'||oid||':1',oid,'sender@example.invalid','owner@company.invalid','Subject','First sent','thread','gmail-first',gen_random_uuid(),'SUBMITTED');
+ update followup_sequences set stage=2,revision_id=null,first_sent_at=now(),approved=false where id=seq;
+ req:=gen_random_uuid(); op:='followup-draft:'||seq||':'||req;
+ target:=jsonb_build_object('sequenceId',seq,'stage',2,'requestId',req,'revisionId',null);
+ second:=prepare_ai_application(sid,actor,op,'followup',wf,'1','fixture',hash,target,'{"callToAction":"reply"}');
+ c:=claim_ai_execution(sid,actor,op,wf,'1','fixture',hash,trace);
+ assert dispatch_ai_execution(sid,actor,op,(c->>'token')::uuid)='dispatching';
+ assert complete_ai_execution(sid,actor,op,(c->>'token')::uuid,receipt,output)='settled';
+ result:=apply_followup_application(sid,actor,second,(c->>'executionId')::bigint);
+ assert result->>'status'='applied';
+ assert (select count(*)=2 from outreach_draft_revisions where outreach_id=oid and stage>0);
+ assert (select not approved and send_revision is null and final_body=output->>'body' from followup_sequences where id=seq);
+ raise notice 'PASS P05 atomic follow-up effect, historical replay and unregistered claim rejection';
  raise notice 'PASS B3 regeneration and follow-up targets, approval fence, legacy receipt and adoption rejected';
 
  execute 'reset role';
@@ -247,7 +286,26 @@ end $$;
 reset role;
 do $$
 begin
- assert (select count(*)=4 and count(execution_id)=3 from ai_business_applications);
+ -- Exact fixture inventory: initial and fit bound, regeneration unbound,
+ -- and one applied effect for each of the two follow-up stages.
+ assert (select count(*)=5 and count(execution_id)=4 from ai_business_applications);
+ assert (select count(*)=1 from ai_business_applications where kind='regenerate' and state='intent' and execution_id is null);
+ assert (select count(*)=1 from ai_business_applications a join usage_events u on u.id=a.execution_id
+   where a.kind='initial' and a.state='bound' and u.outcome='confirmed');
+ assert (select count(*)=1 from ai_business_applications a join usage_events u on u.id=a.execution_id
+   where a.kind='fit' and a.state='bound' and u.outcome='uncertain');
+ assert (select count(*)=2 and count(distinct a.stage)=2 and count(distinct a.effect_revision_id)=2
+   from ai_business_applications a join usage_events u on u.id=a.execution_id
+   join outreach_draft_revisions r on r.id=a.effect_revision_id
+   where a.kind='followup' and a.state='applied' and u.outcome='confirmed'
+     and r.startup_id=a.startup_id and r.outreach_id=a.outreach_id and r.stage=a.stage and r.revision=1);
+ assert (select count(*)=4 and count(distinct u.id)=4 and count(x.execution_id)=3
+   and bool_and(u.runtime_ai->'receipt' = '{"inputTokens":2,"outputTokens":5,"totalTokens":7,"latencyMs":42}'::jsonb)
+   and bool_and((x.execution_id is not null)=(u.outcome='confirmed'))
+   from ai_business_applications a join usage_events u on u.id=a.execution_id
+   left join ai_execution_results x on x.execution_id=u.id);
+ assert (select count(*)=4 from usage_events u where u.startup_id in (select startup_id from ai_business_applications));
+ raise notice 'PASS P05 exact fixture inventory, effects and measured receipts';
  begin
    update ai_business_applications set prospect_id=gen_random_uuid() where kind='initial';
    raise exception 'Mutable target';

@@ -1,3 +1,4 @@
+import {generateFollowup} from "../lib/followupRequest";
 import { CalendarClock, CheckCircle2, ArrowRight, Clock, Mail } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
@@ -46,9 +47,10 @@ function Sequence({ row, stage, changed }) {
     if(action==='send'&&!window.confirm('Send this approved follow-up to '+row.original.recipient+'?'))return;
     setBusy(true);setError("");
     try {
-      await api('/follow-ups/'+row.id,{method:'PATCH',body:JSON.stringify({action,
-        stage,revisionId:row.revision_id,body:action==='edit'?(stage===1?first:second):undefined,
-        requestId:action==='generate'?crypto.randomUUID():undefined,confirm:action==='send'?true:undefined})});
+      const submit=payload=>api('/follow-ups/'+row.id,{method:'PATCH',body:JSON.stringify(payload)});
+      if(action==='generate')await generateFollowup(row,stage,submit);
+      else await submit({action,stage,revisionId:row.revision_id,body:action==='edit'?(stage===1?first:second):undefined,
+        confirm:action==='send'?true:undefined});
       changed(action==='approve'?'Follow-up approved. No email sent.':'Sequence updated.');
     } catch(e){setError(e.message);} finally {setBusy(false);}
   }

@@ -116,6 +116,14 @@ begin
         and ((new.kind='initial' and o.batch_id=new.batch_id and r.revision=1)
           or (new.kind='regenerate' and o.id=new.outreach_id and r.revision=1+(select revision from public.outreach_draft_revisions where id=new.source_revision_id))))
  then return new; end if;
+ if tg_op='UPDATE' and old.kind='followup' and old.state='bound' and new.state='applied'
+    and (to_jsonb(new)-array['state','applied_at','effect_revision_id'])=(to_jsonb(old)-array['state','applied_at','effect_revision_id'])
+    and exists(select from public.outreach_draft_revisions r join public.followup_sequences s on s.revision_id=r.id
+      join public.ai_execution_results x on x.execution_id=new.execution_id
+      where r.id=new.effect_revision_id and s.id=new.sequence_id and s.startup_id=new.startup_id
+      and r.startup_id=new.startup_id and r.outreach_id=new.outreach_id and r.stage=new.stage
+      and not s.approved and r.approved_at is null and r.body=x.result->>'body' and r.context_snapshot->>'operation'=new.operation_key)
+ then return new; end if;
  raise exception 'Immutable AI application' using errcode='23514';
 end $$;
 revoke all on function public.guard_ai_application() from public,anon,authenticated,service_role;
@@ -166,20 +174,90 @@ revoke all on function public.outreach_input(uuid,uuid,uuid,uuid,jsonb,boolean) 
 -- Owner-only. The caller has locked workspace, Founder, operation and subscription.
 -- Take target locks only after those locks. The discovery/follow-up claimers
 -- hold just their own row; never wait on a delivery reservation from here.
+-- Invalidating transitions must fence even an empty first draft.
+alter table public.followup_sequences add column generation_epoch bigint not null default 0;
+alter table public.mailbox_connections add column generation_identity uuid not null default gen_random_uuid();
+create function public.fence_followup_generation() returns trigger
+language plpgsql security invoker set search_path=pg_catalog,pg_temp as $$
+begin
+ if tg_table_name='mailbox_connections' then
+   new.generation_identity:=gen_random_uuid();
+ else
+   new.generation_epoch:=old.generation_epoch+case when new.stage is distinct from old.stage
+     or (old.status is distinct from new.status and new.status not in ('waiting','due'))
+     or (old.status='due' and new.status='waiting') then 1 else 0 end;
+ end if;
+ return new;
+end $$;
+revoke all on function public.fence_followup_generation() from public,anon,authenticated,service_role;
+create trigger followup_generation_epoch before update on public.followup_sequences
+ for each row execute function public.fence_followup_generation();
+-- OAuth connection upserts explicitly write email, including same-address replacements.
+-- Credential rotation only updates the cipher and refresh metadata.
+create trigger mailbox_generation_identity before insert or update of email,generation_identity on public.mailbox_connections
+ for each row execute function public.fence_followup_generation();
+create trigger mailbox_generation_connection before update of connected on public.mailbox_connections
+ for each row when(old.connected is distinct from new.connected) execute function public.fence_followup_generation();
+
+-- Share hunter_suppress's domain namespace across direct DML and discovery 451.
+create function public.serialize_followup_suppression() returns trigger
+language plpgsql security invoker set search_path=pg_catalog,pg_temp as $$
+begin
+ perform pg_advisory_xact_lock(hashtextextended(lower(new.domain),1));
+ return new;
+end $$;
+revoke all on function public.serialize_followup_suppression() from public,anon,authenticated,service_role;
+create trigger tenant_followup_suppression before insert or update on public.outreach_restrictions
+ for each row when(new.state='suppressed') execute function public.serialize_followup_suppression();
+create trigger global_followup_suppression before insert or update on public.hunter_suppressions
+ for each row execute function public.serialize_followup_suppression();
+
+-- P05: reconstruct the exact server-owned follow-up prompt.
+create function public.followup_input(a public.ai_business_applications) returns jsonb
+language plpgsql security invoker set search_path=pg_catalog,pg_temp as $$
+declare m public.mail_messages; p public.prospects; profile public.startups; person public.decision_makers; prior jsonb;
+begin
+ select * into strict m from public.mail_messages where id=a.original_id and startup_id=a.startup_id for share;
+ select * into strict p from public.prospects where id=a.prospect_id and startup_id=a.startup_id for share;
+ select * into strict profile from public.startups where id=a.startup_id and status='active' for share;
+ select * into strict person from public.decision_makers where startup_id=a.startup_id and prospect_id=p.id
+   and lower(email)=lower(m.recipient) and (data_expires_at is null or data_expires_at>clock_timestamp()) for share;
+ perform 1 from public.mailbox_connections where startup_id=a.startup_id and provider='google' and connected
+   and not reauth_required and email=m.sender for share;
+ if not found then raise exception 'Invalid follow-up mailbox'; end if;
+ if p.pipeline_status~*'(declined|not interested|rejected|do not contact|unsubscrib|meeting booked|closed|bounced)'
+   or coalesce(p.ui->>'status','')~*'(declined|not interested|rejected|do not contact|unsubscrib|meeting booked|closed|bounced)'
+   or lower(coalesce(p.ui->>'replyIntent',p.ui->>'intent','')) in ('negative','unsubscribe')
+   or p.ui->>'replyReceived'='true' or p.ui->>'unsubscribed'='true' or p.ui->>'doNotContact'='true'
+   or p.ui->>'meetingBooked'='true' or p.ui->>'bookingLinkSent'='true'
+   or exists(select from public.outreach_restrictions where startup_id=a.startup_id and domain=lower(p.domain) and state='suppressed')
+   or exists(select from public.mail_messages x join public.mail_observations obs on obs.message_id=x.id
+      where x.startup_id=a.startup_id and lower(x.recipient)=lower(m.recipient)
+      and (obs.kind in ('BOUNCED','ADDRESS_NOT_FOUND') or (obs.kind='REPLIED' and obs.excerpt~*'(unsubscribe|remove me|stop emailing|do not contact)')))
+ then raise exception 'Invalid follow-up recipient'; end if;
+ select jsonb_agg(jsonb_build_object('subject',subject,'body',body) order by request_key desc) into prior
+   from public.mail_messages where startup_id=a.startup_id and outreach_id=a.outreach_id and submission='SUBMITTED'
+   and (id=m.id or (a.stage=2 and request_key='followup:'||a.outreach_id||':1'));
+ if jsonb_array_length(prior) is distinct from a.stage::integer then raise exception 'Missing sent context'; end if;
+ return jsonb_build_object('company',p.company,'product',profile.product,'position',person.position,
+   'signature',profile.company_name,'name',person.name,'contactId',person.id,'settings',a.settings,'prior',prior,'evidence',jsonb_build_object('company',p.company));
+end $$;
+revoke all on function public.followup_input(public.ai_business_applications) from public,anon,authenticated,service_role;
+
 create function public.ai_application_source(a public.ai_business_applications, recovery_token uuid default null) returns text
 language plpgsql security invoker set search_path=pg_catalog,pg_temp set timezone='UTC' as $$
 declare
  e public.prospect_evaluations; j public.discovery_jobs; b public.outreach_batches;
  o public.outreach; s public.followup_sequences; r public.outreach_draft_revisions;
  m public.mail_messages; previous public.mail_messages; p public.prospects;
- observation jsonb; source jsonb; lead jsonb; contact jsonb; t timestamptz;
+ mailbox_identity uuid; recipient_domain text; observation jsonb; source jsonb; lead jsonb; contact jsonb; t timestamptz;
 begin
  if a.kind in ('regenerate','followup') then
    if a.kind='followup' then
      select * into strict s from public.followup_sequences where id=a.sequence_id and startup_id=a.startup_id
        and outreach_id=a.outreach_id and original_id=a.original_id and stage=a.stage
        and revision_id is not distinct from a.source_revision_id and status='due'
-       and send_revision is null and not sync_blocked and (lease_until is null or lease_until<=clock_timestamp()) for share;
+       and not approved and send_revision is null and not sync_blocked and (lease_until is null or lease_until<=clock_timestamp()) for share;
    end if;
    select * into strict o from public.outreach where id=a.outreach_id and startup_id=a.startup_id and prospect_id=a.prospect_id for share;
    if a.source_revision_id is not null then
@@ -190,9 +268,20 @@ begin
    end if;
  end if;
  if a.kind='followup' then
+   if o.status<>'sent' or (r.id is null and exists(select from public.outreach_draft_revisions where outreach_id=o.id and stage=a.stage)) or (r.id is not null and r.approved_at is not null) or a.settings is distinct from '{"callToAction":"reply"}'::jsonb then raise exception 'Invalid follow-up state'; end if;
    select * into strict m from public.mail_messages where id=s.original_id and startup_id=a.startup_id
      and outreach_id=o.id and request_key='outreach:'||o.id and submission='SUBMITTED'
      and thread_id is not null and gmail_id is not null and body is not null for share;
+   -- Domain-first Hunter cleanup may be waiting on our workspace/prospect.
+   -- Never wait in reverse order. Retry with a fresh READ COMMITTED snapshot.
+   if current_setting('transaction_isolation')<>'read committed' then raise exception 'Follow-up requires read committed'; end if;
+   select * into strict p from public.prospects where startup_id=a.startup_id and id=o.prospect_id for share;
+   recipient_domain:=lower(split_part(m.recipient,'@',2));
+   if not pg_try_advisory_xact_lock(hashtextextended(recipient_domain,1))
+     or not pg_try_advisory_xact_lock(hashtextextended(lower(p.domain),1))
+   then raise exception 'Suppression busy' using errcode='40001'; end if;
+   select generation_identity into strict mailbox_identity from public.mailbox_connections
+     where startup_id=a.startup_id and provider='google' for share;
    if s.stage=2 then
      select * into strict previous from public.mail_messages where startup_id=a.startup_id
        and outreach_id=o.id and request_key='followup:'||o.id||':1' and submission='SUBMITTED'
@@ -201,12 +290,13 @@ begin
    if exists(select from public.mail_messages x join public.mail_observations obs on obs.message_id=x.id
              where x.startup_id=a.startup_id and x.outreach_id=o.id and obs.kind in ('REPLIED','BOUNCED','ADDRESS_NOT_FOUND'))
       or exists(select from public.outreach_replies where startup_id=a.startup_id and outreach_id=o.id)
-      or exists(select from public.hunter_suppressions where domain=lower(split_part(m.recipient,'@',2)))
+      or exists(select from public.hunter_suppressions where lower(domain) in (recipient_domain,lower(p.domain)))
+      or exists(select from public.outreach_restrictions where startup_id=a.startup_id and domain=recipient_domain and state='suppressed')
       or not exists(select from public.decision_makers where startup_id=a.startup_id and prospect_id=o.prospect_id
                      and lower(email)=lower(m.recipient) and (data_expires_at is null or data_expires_at>clock_timestamp()))
    then raise exception 'Invalid follow-up context'; end if;
-   source:=jsonb_build_array(s.id,s.stage,s.approved,s.first_sent_at,m.id,m.thread_id,m.sender,m.recipient,
-     m.gmail_id,m.subject,m.body,previous.id,previous.gmail_id,previous.subject,previous.body,r.id,r.content_hash,r.approved_at);
+   source:=jsonb_build_array(s.id,s.generation_epoch,mailbox_identity,s.stage,s.approved,s.first_sent_at,m.id,m.thread_id,m.sender,m.recipient,
+     m.gmail_id,m.subject,m.body,previous.id,previous.gmail_id,previous.subject,previous.body,r.id,r.content_hash,r.approved_at,public.followup_input(a));
  else
    select * into strict e from public.prospect_evaluations where id=a.evaluation_id and startup_id=a.startup_id
     and prospect_id=a.prospect_id and icp_id=a.icp_id and icp_revision=a.icp_revision
@@ -347,7 +437,7 @@ begin
  select * into a from public.ai_business_applications where startup_id=new.startup_id and operation_key=new.operation_key for update;
  if not found then
    if new.runtime_ai->>'workflow'='intelligence.icp_fit' then raise exception 'Fit intent required' using errcode='42501'; end if;
-   if new.operation_key like 'outreach:%' or new.operation_key like 'outreach-regenerate:%'
+   if new.operation_key like 'outreach:%' or new.operation_key like 'outreach-regenerate:%' or new.operation_key like 'followup-draft:%'
    then raise exception 'Outreach intent required' using errcode='42501'; end if;
    return new;
  end if;
@@ -400,17 +490,19 @@ grant execute on function public.read_ai_application(uuid,uuid,uuid,text,bigint)
 -- Managed operations must never fall through to a receipt-only writer.
 -- Follow-up receipt writers retain the P02 fence.
 create function public.guard_managed_business_write() returns trigger
-language plpgsql security definer set search_path=pg_catalog,pg_temp as $$
+language plpgsql security invoker set search_path=pg_catalog,pg_temp as $$
 declare managed boolean;
 begin
+ if current_user <> (select pg_get_userbyid(relowner) from pg_class where oid='public.ai_business_applications'::regclass) then
+   raise exception 'Managed AI application required' using errcode='42501'; end if;
  select exists(select from public.ai_business_applications a where a.startup_id=new.startup_id
        and a.operation_key=new.context_snapshot->>'operation') into managed;
- if managed then raise exception 'Managed AI application required' using errcode='42501'; end if;
+ if not managed then raise exception 'Managed AI application required' using errcode='42501'; end if;
  return new;
 end $$;
 revoke all on function public.guard_managed_business_write() from public,anon,authenticated,service_role;
 create trigger managed_followup_write before insert or update of context_snapshot on public.outreach_draft_revisions
- for each row when (new.stage>0 and new.context_snapshot ? 'operation') execute function public.guard_managed_business_write();
+ for each row when (new.stage>0 and new.context_snapshot->>'operation' is not null) execute function public.guard_managed_business_write();
 
 -- BC03-B3-P03. The evaluation keyed by job and prospect drives both discovery
 -- progress and contact eligibility. Never overwrite shared prospect scores.
@@ -936,6 +1028,164 @@ begin
 end $$;
 revoke all on function public.apply_outreach_application(uuid,uuid,uuid,bigint,uuid) from public,anon,authenticated,service_role;
 grant execute on function public.apply_outreach_application(uuid,uuid,uuid,bigint,uuid) to service_role;
+
+create or replace function public.followup_action(sid uuid,actor uuid,seq uuid,action text,payload jsonb)
+returns text language plpgsql security invoker set search_path=pg_catalog,public,pg_temp as $$
+declare s followup_sequences; m mail_messages; d outreach_draft_revisions; content text; result text;
+begin
+ perform 1 from startups where id=sid and status='active' for update;
+ if not found or not exists(select from users where startup_id=sid and id=actor and role='owner') then raise exception 'Denied'; end if;
+ select * into strict s from followup_sequences where startup_id=sid and id=seq for update;
+ if s.stage is distinct from (payload->>'stage')::integer or s.revision_id is distinct from (payload->>'revisionId')::uuid
+  or s.status not in ('new','waiting','due','paused') or s.lease_until>clock_timestamp() then return 'blocked'; end if;
+ if action in ('pause','cancel') then
+  if s.send_revision is not null and email_accounting(sid,actor,s.send_revision,'cancel')<>'settled' then return 'blocked'; end if;
+  update followup_sequences set status=case action when 'pause' then 'paused' else 'cancelled' end,
+    approved=false,send_revision=null,revision_id=case when action='pause' then revision_id end,lease_id=null,lease_until=null where id=seq;
+  return action;
+ end if;
+ if action='resume' and s.status='paused' then
+  -- Older pauses discarded the pointer. Never reuse an approval or a send reservation.
+  select * into d from outreach_draft_revisions where startup_id=sid and outreach_id=s.outreach_id
+    and stage=s.stage order by revision desc limit 1 for update;
+  if d.approved_at is not null then
+   insert into outreach_draft_revisions(startup_id,outreach_id,stage,revision,subject,recipient,body,content_hash,context_snapshot,settings)
+    values(sid,s.outreach_id,s.stage,d.revision+1,d.subject,d.recipient,d.body,d.content_hash,
+      jsonb_build_object('original',s.original_id,'resumedFrom',d.id),d.settings) returning * into d;
+  end if;
+  update followup_sequences set status='waiting',approved=false,send_revision=null,revision_id=d.id,
+   first_body=case when stage=1 then coalesce(d.body,'') else first_body end,
+   final_body=case when stage=2 then coalesce(d.body,'') else final_body end,next_at=greatest(next_at,clock_timestamp()),retry_at=null where id=seq;
+  return action;
+ end if;
+ if s.stage>2 or s.status<>'due' or s.send_revision is not null or s.sync_blocked then return 'blocked'; end if;
+ select * into strict m from mail_messages where id=s.original_id and startup_id=sid and submission='SUBMITTED';
+ if action='generate' or payload->>'operationKey' is not null then raise exception 'Managed AI application required' using errcode='42501'; end if;
+ if action='edit' then
+  content:=trim(payload->>'body');
+  if coalesce(length(content),0) not between 1 and 10000 then return 'blocked'; end if;
+  insert into outreach_draft_revisions(startup_id,outreach_id,stage,revision,subject,recipient,body,content_hash,context_snapshot)
+   select sid,s.outreach_id,s.stage,coalesce(max(revision),0)+1,m.subject,m.recipient,content,
+    encode(sha256(convert_to(jsonb_build_array(m.subject,m.recipient,content)::text,'UTF8')),'hex'),
+    jsonb_build_object('original',m.id,'operation',payload->>'operationKey')
+   from outreach_draft_revisions where outreach_id=s.outreach_id and stage=s.stage returning * into d;
+  update followup_sequences set revision_id=d.id,approved=false,first_body=case when stage=1 then content else first_body end,
+   final_body=case when stage=2 then content else final_body end where id=seq;
+  return action;
+ end if;
+ if s.revision_id is null then return 'blocked'; end if;
+ if action='approve' and not s.approved then
+  update outreach_draft_revisions set approved_by=actor,approved_at=clock_timestamp()
+   where id=s.revision_id and stage=s.stage and outreach_id=s.outreach_id and approved_at is null;
+  if not found then return 'blocked'; end if;
+  update followup_sequences set approved=true where id=seq;
+  return action;
+ end if;
+ if action='send' and s.approved and payload->'confirm'='true'::jsonb then
+  result:=email_accounting(sid,actor,s.revision_id,'reserve',payload);
+  if result<>'reserved' then return result; end if;
+  update followup_sequences set send_revision=revision_id,next_at=clock_timestamp(),retry_at=null where id=seq;
+  return action;
+ end if;
+ return 'blocked';
+end $$;
+
+-- P05: exact request lookup, including committed historical effects. No provider needed for recovery.
+create function public.followup_generation(sid uuid,actor uuid,seq uuid,stage_no integer,revision_id uuid,request_id uuid,development boolean,plan jsonb default null)
+returns jsonb language plpgsql security definer set search_path=pg_catalog,pg_temp as $$
+declare a public.ai_business_applications; u public.usage_events; target jsonb; op text; info jsonb; period uuid; state text; app uuid;
+begin
+ if request_id is null or stage_no is null or stage_no not in (1,2) or development is null then raise exception 'Invalid follow-up request'; end if;
+ op:='followup-draft:'||seq||':'||request_id;
+ u:=public.lock_ai_execution(sid,actor,op);
+ if not exists(select from public.startups where id=sid and status='active') then raise exception 'Denied'; end if;
+ target:=jsonb_build_object('sequenceId',seq,'stage',stage_no,'revisionId',revision_id,'requestId',request_id);
+ select * into a from public.ai_business_applications x where x.startup_id=sid and x.kind='followup' and x.request_id=followup_generation.request_id for update;
+ if found then
+   if a.founder_id<>actor or a.operation_key<>op or a.stage<>stage_no or a.source_revision_id is distinct from revision_id or a.development<>development then raise exception 'Conflicting follow-up request'; end if;
+   if a.state='applied' then return jsonb_build_object('status','applied','revisionId',a.effect_revision_id); end if;
+   if a.state='bound' and u.outcome='failed' then return jsonb_build_object('status','failed'); end if;
+   if a.state='bound' and u.outcome<>'confirmed' and (u.ai_dispatched_at is not null or u.outcome='uncertain') then return jsonb_build_object('status','pending'); end if;
+ else
+   if u.id is not null then raise exception 'Unbound execution'; end if;
+   a.startup_id:=sid; a.founder_id:=actor; a.kind:='followup'; a.sequence_id:=seq; a.stage:=stage_no; a.source_revision_id:=revision_id;
+   a.settings:='{"callToAction":"reply"}';
+   select s.outreach_id,s.original_id,o.prospect_id into strict a.outreach_id,a.original_id,a.prospect_id
+      from public.followup_sequences s join public.outreach o on o.id=s.outreach_id and o.startup_id=s.startup_id where s.id=seq and s.startup_id=sid;
+ end if;
+ select id into period from public.subscriptions where startup_id=sid and status in ('active','trialing') and started_at<=clock_timestamp() and ends_at>clock_timestamp() for share;
+ if not found then raise exception 'SUBSCRIPTION_REQUIRED'; end if;
+ if a.id is not null and public.ai_application_source(a) is distinct from a.source_hash then raise exception 'Stale follow-up' using errcode='P5038'; end if;
+ perform public.ai_application_source(a);
+ if u.outcome='confirmed' then return jsonb_build_object('status','recover','applicationId',a.id,'executionId',u.id::text,'recoveryPeriod',case when u.subscription_id<>period then period end); end if;
+ info:=public.followup_input(a);
+ if a.id is null and plan is not null then
+   if plan->'input' is distinct from info then raise exception 'Changed follow-up input'; end if;
+   app:=public.prepare_ai_application(sid,actor,op,'followup','outreach.generate','1',plan->>'model',plan->>'requestHash',target,a.settings,development);
+ else app:=a.id; end if;
+ return jsonb_build_object('status','generate','applicationId',app,'operationKey',op,'target',target,'input',info);
+end $$;
+revoke all on function public.followup_generation(uuid,uuid,uuid,integer,uuid,uuid,boolean,jsonb) from public,anon,authenticated,service_role;
+grant execute on function public.followup_generation(uuid,uuid,uuid,integer,uuid,uuid,boolean,jsonb) to service_role;
+
+-- UTF-16 code units and ECMAScript whitespace, independent of database locale.
+create function public.followup_text(v text,max_units integer,header boolean default false) returns boolean
+language sql immutable strict security invoker set search_path=pg_catalog,pg_temp as $$
+ select length(v)+length(regexp_replace(v collate "C",U&'[\0001-\FFFF]','','g'))<=max_units
+ and v collate "C" ~ U&'[^\0009-\000D\0020\00A0\1680\2000-\200A\2028\2029\202F\205F\3000\FEFF]'
+ and v collate "C" !~ U&'[\0001-\0008\000B\000C\000E-\001F\007F-\009F]'
+ and (not header or (v collate "C" !~ U&'[\0009\000A\000D\2028\2029]'
+   and v collate "C" !~* U&'^[\0020\00A0\1680\2000-\200A\202F\205F\3000\FEFF]*(re|fw|fwd):'))
+$$;
+create function public.valid_followup_result(payload jsonb) returns boolean
+language plpgsql immutable security invoker set search_path=pg_catalog,pg_temp as $$
+begin
+ if jsonb_typeof(payload) is distinct from 'object' or jsonb_typeof(payload->'warnings') is distinct from 'array'
+   or jsonb_typeof(payload->'evidenceReferences') is distinct from 'array' then return false; end if;
+ return (payload ?& array['subject','body','personalizationReason','evidenceReferences','callToAction','warnings']
+   and payload-array['subject','body','personalizationReason','evidenceReferences','callToAction','warnings']='{}'
+   and jsonb_typeof(payload->'body')='string' and public.followup_text(payload->>'body',10000)
+   and jsonb_typeof(payload->'subject')='string' and public.followup_text(payload->>'subject',200,true)
+   and jsonb_typeof(payload->'personalizationReason')='string' and public.followup_text(payload->>'personalizationReason',20000)
+   and jsonb_array_length(payload->'warnings')<=10
+   and not exists(select from jsonb_array_elements(payload->'warnings') x where jsonb_typeof(x)<>'string' or not public.followup_text(x#>>'{}',20000))
+   and payload->>'callToAction'='reply' and (payload->>'body') collate "C" !~*'https?://'
+   and jsonb_array_length(payload->'evidenceReferences')<=20
+   and not exists(select from jsonb_array_elements(payload->'evidenceReferences') x where x <> '"company"'::jsonb)) is true;
+end $$;
+revoke all on function public.followup_text(text,integer,boolean),public.valid_followup_result(jsonb) from public,anon,authenticated,service_role;
+
+create function public.apply_followup_application(sid uuid,actor uuid,application_id uuid,execution_id bigint,recovery_period uuid default null)
+returns jsonb language plpgsql security definer set search_path=pg_catalog,pg_temp as $$
+declare a public.ai_business_applications; u public.usage_events; op text; s public.followup_sequences; m public.mail_messages; payload jsonb; content text; rid uuid; expires timestamptz;
+begin
+ select operation_key into strict op from public.ai_business_applications where id=application_id and startup_id=sid and founder_id=actor and kind='followup';
+ u:=public.lock_ai_execution(sid,actor,op);
+ select * into strict a from public.ai_business_applications where id=application_id for update;
+ if execution_id is null or a.execution_id is distinct from execution_id or u.id is distinct from execution_id or u.outcome is distinct from 'confirmed'
+   or u.runtime_ai->>'provider' is distinct from 'ollama' or not exists(select from public.startups where id=sid and status='active') then raise exception 'Denied' using errcode='42501'; end if;
+ if a.state='applied' then return jsonb_build_object('status','applied','revisionId',a.effect_revision_id); end if;
+ select ends_at into expires from public.subscriptions where startup_id=sid and id=coalesce(recovery_period,u.subscription_id)
+   and status in ('active','trialing') and started_at<=clock_timestamp() and ends_at>clock_timestamp() for share;
+ if not found then raise exception 'SUBSCRIPTION_REQUIRED'; end if;
+ select * into strict s from public.followup_sequences where id=a.sequence_id and startup_id=sid for update;
+ if a.state<>'bound' or public.ai_application_source(a) is distinct from a.source_hash then raise exception 'Stale follow-up' using errcode='P5038'; end if;
+ select * into strict m from public.mail_messages where id=a.original_id and startup_id=sid;
+ payload:=public.retrieve_ai_execution_result(sid,actor,op,u.id,a.workflow,a.prompt_version,a.model,a.request_hash)->'result';
+ content:=payload->>'body';
+ if not public.valid_followup_result(payload) then raise exception 'Invalid stored follow-up'; end if;
+ insert into public.outreach_draft_revisions(startup_id,outreach_id,stage,revision,subject,recipient,body,content_hash,context_snapshot,settings)
+ select sid,a.outreach_id,a.stage,coalesce(max(revision),0)+1,m.subject,m.recipient,content,
+   encode(sha256(convert_to(jsonb_build_array(m.subject,m.recipient,content)::text,'UTF8')),'hex'),
+   jsonb_build_object('original',m.id,'operation',op),a.settings from public.outreach_draft_revisions where outreach_id=a.outreach_id and stage=a.stage returning id into rid;
+ update public.followup_sequences set revision_id=rid,approved=false,first_body=case when stage=1 then content else first_body end,
+   final_body=case when stage=2 then content else final_body end where id=s.id;
+ update public.ai_business_applications set state='applied',effect_revision_id=rid,applied_at=clock_timestamp() where id=a.id and state='bound';
+ if not found or expires<=clock_timestamp() then raise exception 'Expired or conflicting follow-up'; end if;
+ return jsonb_build_object('status','applied','revisionId',rid);
+end $$;
+revoke all on function public.apply_followup_application(uuid,uuid,uuid,bigint,uuid) from public,anon,authenticated,service_role;
+grant execute on function public.apply_followup_application(uuid,uuid,uuid,bigint,uuid) to service_role;
 
 create or replace function public.bluecode_schema_version() returns integer
  language sql stable security invoker set search_path=pg_catalog,public,pg_temp as $$ select 38 $$;

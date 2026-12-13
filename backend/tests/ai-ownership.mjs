@@ -1,3 +1,4 @@
+import {followupVectors} from './followup-vectors.js';
 // Called only after qualification-concurrency verifies the disposable data directory and role.
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
@@ -5,6 +6,12 @@ import {randomUUID} from 'node:crypto';
 export async function verifyOwnership({database,query,run,race}) {
   const id=()=>"'"+randomUUID()+"'";
   const sid=id(),actor=id(),sub=id(),other=id(),otherActor=id();
+  const vectors=JSON.stringify(followupVectors).replace(/[^\x00-\x7f]/g,c=>'\\u'+c.charCodeAt(0).toString(16).padStart(4,'0'));
+  assert.equal(await query(`select bool_and(valid_followup_result(x->1) is not distinct from (x->>0)::boolean)
+    from jsonb_array_elements('${vectors}') x;`),'t');
+  console.log('PASS A06 shared vectors',followupVectors.length);
+  for(const fence of ['tenantRace','globalRace','pauseEmpty','pauseDraft','pauseApproved','rotate','reconnect','replaceSame','lostSettlement'])
+    await bindingLockRaces({run,race,id,query,applicationRace:true,fence});
   const scope=sid+','+actor;
   const receipt=`'{"inputTokens":1,"outputTokens":2,"totalTokens":3,"latencyMs":4}'`;
   const claim=(op,who=scope)=>`claim_ai_execution(${who},'${op}','outreach.generate','1','fixture',repeat('a',64),repeat('b',32))`;
@@ -90,6 +97,13 @@ export async function verifyOwnership({database,query,run,race}) {
 
   await discoveryRaces({run,query,race,sid,actor,id});
   await bindingLockRaces({run,race,id});
+  await bindingLockRaces({run,race,id,query,applicationRace:true});
+  await bindingLockRaces({run,race,id,query,applicationRace:true,manualEdit:true});
+
+  for(const fence of ['mailbox','reply','bounce','opt-out','suppression'])
+    await bindingLockRaces({run,race,id,query,applicationRace:true,fence});
+
+  await bindingLockRaces({run,race,id,query,applicationRace:true,renewal:true});
 
   const competing="select "+claim('race')+"->>'status';";
   await race('one AI execution claim',competing,competing,['claimed','duplicate']);
@@ -307,7 +321,7 @@ async function discoveryRaces({run,query,race,sid,actor,id}) {
 }
 
 // Only the existing SQL lock paths run here. There is no Gmail client or worker.
-async function bindingLockRaces({run,race,id}) {
+async function bindingLockRaces({run,race,id,query,applicationRace=false,manualEdit=false,fence=null,renewal=false}) {
   const sid=id(), actor=id(), pid=id(), oid=id(), seq=id(), mid=id(), rid=id();
   const scope=sid+','+actor;
   await run(`
@@ -319,16 +333,204 @@ async function bindingLockRaces({run,race,id}) {
     insert into outreach(id,startup_id,prospect_id,status,draft_provider) values(${oid},${sid},${pid},'sent','ollama');
     insert into mail_messages(id,startup_id,request_key,outreach_id,sender,recipient,subject,body,thread_id,gmail_id,tracking_token,submission)
       values(${mid},${sid},'outreach:'||${oid},${oid},'sender@example.invalid','owner@b3.invalid','Subject','Sent','thread','gmail',gen_random_uuid(),'SUBMITTED');
-    insert into outreach_draft_revisions(id,startup_id,outreach_id,stage,revision,subject,recipient,body,content_hash,approved_by,approved_at)
-      values(${rid},${sid},${oid},1,1,'Subject','owner@b3.invalid','Fixture','fixture',${actor},now());
+    insert into mailbox_connections(startup_id,provider,email,connected) values(${sid},'google','sender@example.invalid',true);
+    insert into outreach_draft_revisions(id,startup_id,outreach_id,stage,revision,subject,recipient,body,content_hash)
+      select ${rid},${sid},${oid},1,1,'Subject','owner@b3.invalid','Fixture','fixture' where ${fence!=='pauseEmpty'};
     insert into followup_sequences(id,startup_id,outreach_id,original_id,original_sent_at,status,first_body,final_body,revision_id,approved)
-      values(${seq},${sid},${oid},${mid},now(),'due','Fixture','',${rid},true);
+      values(${seq},${sid},${oid},${mid},now(),'due','Fixture','',${fence==='pauseEmpty'?'null':rid},false);
   `);
   const key=randomUUID(),op='followup-draft:'+seq.slice(1,-1)+':'+key;
   const prep=`prepare_ai_application(${scope},'${op}','followup','outreach.generate','1','fixture',repeat('a',64),
-    jsonb_build_object('requestId','${key}','sequenceId',${seq},'stage',1,'revisionId',${rid}),'{"callToAction":"reply"}')`;
+    jsonb_build_object('requestId','${key}','sequenceId',${seq},'stage',1,'revisionId',${fence==='pauseEmpty'?'null':rid}),'{"callToAction":"reply"}')`;
+  if(fence==='lostSettlement'){
+    const {runFollowupGeneration}=await import('../src/modules/followups/generation.js');
+    const {draftEngine}=await import('../src/ai/runtime/outreach.js');
+    const {generateFollowup}=await import('../../frontend/src/lib/followupRequest.js');
+    const user={startupId:sid.slice(1,-1),id:actor.slice(1,-1)};
+    const row={id:seq.slice(1,-1),stage:1,revision_id:rid.slice(1,-1),generation_epoch:0,
+      generationScope:{workspace:user.startupId,founder:user.id}};
+    const cache=new Map(),storage={getItem:k=>cache.get(k),setItem:(k,v)=>cache.set(k,v),removeItem:k=>cache.delete(k)};
+    await run(`update startups set product='Fixture' where id=${sid};`);
+    let calls=0,lost=0,reads=0,effect,requestId;
+    const provider={name:'ollama',model:'fixture',generate:async()=>{
+      calls++;
+      return {provider:'ollama',model:'fixture',content:followupVectors[0][1],usage:{inputTokens:2,outputTokens:5}};
+    }};
+    const literal=v=>v==null?'null':"'"+(typeof v==='object'?JSON.stringify(v):String(v)).replaceAll("'","''")+"'";
+
+    const db={async rpc(name,args){
+      if(name==='read_ai_application'&&args.execution_id){reads++;throw Error('Read offline');}
+      const params=Object.entries(args).map(([k,v])=>k+'=>'+literal(v)).join(',');
+      const data=JSON.parse(await run(`select to_jsonb(public.${name}(${params}));`));
+      if(name==='complete_ai_execution'){lost++;throw Error('Lost commit acknowledgement');}
+      return {data};
+    }};
+    const send=engineFactory=>async payload=>{
+      requestId??=payload.requestId;
+      assert.equal(payload.requestId,requestId);
+      effect=await runFollowupGeneration(db,user,{sequenceId:row.id,...payload},
+        {engineFactory,HttpError:Error,adapters:{provider,observability:{record:async()=>true}}});
+      return {action:'generate'};
+    };
+    await assert.rejects(generateFollowup(row,1,send(draftEngine),storage),/503/);
+    assert.deepEqual([calls,lost,reads,cache.size],[1,1,1,1]);
+    const proof=`select count(*)=1 and bool_and(u.outcome='confirmed' and u.runtime_ai->'receipt' @> '{"inputTokens":2,"outputTokens":5,"totalTokens":7}'::jsonb and a.state=`;
+    const join=` from usage_events u left join ai_business_applications a on a.execution_id=u.id where u.startup_id=${sid} and u.allowance_category='ai';`;
+    assert.equal(await query(proof+"'bound')"+join),'t');
+    await generateFollowup(structuredClone(row),1,send(()=>assert.fail('redispatch')),storage);
+    assert.equal(cache.size,0);
+    assert.equal(effect.status,'applied');
+    assert.equal(await query(proof+`'applied' and a.effect_revision_id='${effect.revisionId}')`+join),'t');
+    assert.equal(await query(`select count(*)=2 and count(*) filter(where revision=2 and body='Text')=1 from outreach_draft_revisions where outreach_id=${oid};`),'t');
+    assert.equal(calls,1);
+    console.log('PASS A01 A05 lost settlement, reload, one measured execution and one applied revision');
+    return;
+  }
+  if(applicationRace){
+    const app=await run(`select ${prep};`);
+    const c=JSON.parse(await run(`select claim_ai_execution(${scope},'${op}','outreach.generate','1','fixture',repeat('a',64),repeat('b',32));`));
+    assert.equal(c.status,'claimed');
+    assert.equal(await run(`select dispatch_ai_execution(${scope},'${op}','${c.token}');`),'dispatching');
+    assert.equal(await run(`select complete_ai_execution(${scope},'${op}','${c.token}',
+      '{"inputTokens":2,"outputTokens":5,"totalTokens":7,"latencyMs":42}',
+      '{"subject":"Fixture","body":"H02 draft","personalizationReason":"Fixture","evidenceReferences":[],"callToAction":"reply","warnings":[]}');`),'settled');
+    const snapshot=`select jsonb_build_array(to_jsonb(u),to_jsonb(r)) from usage_events u join ai_execution_results r on r.execution_id=u.id where u.id=${c.executionId};`;
+    const before=await query(snapshot);
+    assert.ok(before);
+    const apply=`apply_followup_application(${scope},'${app}',${c.executionId})`;
+    if(fence?.endsWith('Race')){
+      const tenant=fence==='tenantRace';
+      if(tenant)await run(`insert into outreach_restrictions(startup_id,domain,state) values(${sid},'b3.invalid','contacted');`);
+      const write=tenant?`update outreach_restrictions set state='suppressed' where startup_id=${sid};`:
+        "insert into hunter_suppressions values('b3.invalid') on conflict do nothing;";
+      const clear=tenant?`update outreach_restrictions set state='contacted' where startup_id=${sid};`:
+        "delete from hunter_suppressions where domain='b3.invalid';";
+      await Promise.all([
+        run(`begin; ${write} select pg_advisory_xact_lock(31887); select pg_sleep(1.5); commit;`),
+        assert.rejects(run(`do $$ begin for i in 1..300 loop exit when exists(select from pg_locks where locktype='advisory' and objid=31887 and granted); perform pg_sleep(0.01); end loop; end $$;
+          select ${apply};`),/Suppression busy/)
+      ]);
+      await assert.rejects(run(`select ${apply};`),/Invalid follow-up (context|recipient)/);
+      await run(clear);
+      await race('A04 '+fence,`select ${apply}->>'status';`,write+" select 'suppressed';",['applied','suppressed']);
+      await run(clear);
+      assert.equal(await query(snapshot),before);
+      return;
+    }
+    if(fence?.startsWith('pause')){
+      const action=name=>run(`select followup_action(${scope},${seq},'${name}',jsonb_build_object('stage',1,'revisionId',revision_id)) from followup_sequences where id=${seq};`);
+      if(fence==='pauseApproved')assert.equal(await action('approve'),'approve');
+      assert.equal(await action('pause'),'pause');
+      assert.equal(await action('resume'),'resume');
+      await run(`update followup_sequences set status='due' where id=${seq};`);
+      await assert.rejects(run(`select ${apply};`),/Stale follow-up|Invalid business context/);
+      assert.equal(await query(`select generation_epoch>0 and not approved and send_revision is null and
+        ${fence==='pauseEmpty'?'revision_id is null':'exists(select from outreach_draft_revisions where id=s.revision_id and approved_at is null and body=\'Fixture\')'}
+        from followup_sequences s where id=${seq};`),'t');
+      assert.equal(await run(`select followup_generation(${scope},${seq},1,revision_id,gen_random_uuid(),false)->>'status' from followup_sequences where id=${seq};`),'generate');
+      assert.equal(await query(snapshot),before);
+      console.log('PASS A02',fence);
+      return;
+    }
+    if(['rotate','replaceSame','reconnect'].includes(fence)){
+      const change=`update mailbox_connections set email='sender@example.invalid',connected=true where startup_id=${sid};`;
+      if(fence==='rotate'){
+        const payload=JSON.stringify({expected_cipher:'fixture',cipher:'rotated',operation:randomUUID()});
+        await run(`update mailbox_connections set gmail_refresh_cipher='fixture' where startup_id=${sid};`);
+        for(const name of ['refresh','rotate'])assert.equal(await run(`select gmail_mailbox_transition(${sid},'${name}','${payload}');`),'t');
+        const applied=await run(`select ${apply};`);
+        assert.equal(JSON.parse(applied).status,'applied');
+        await run(change);
+        assert.equal(await run(`select ${apply};`),applied);
+      }else{
+        if(fence==='reconnect')assert.equal(await run(`select gmail_mailbox_transition(${sid},'disconnect');`),'t');
+        await run(change);
+        await assert.rejects(run(`select ${apply};`),/Stale follow-up/);
+      }
+      assert.equal(await query(snapshot),before);
+      console.log('PASS A03',fence);
+      return;
+    }
+    if(renewal){
+      const lookup=`followup_generation(${scope},${seq},1,${rid},'${key}',false)`;
+      const originalPeriod=await query(`select subscription_id from usage_events where id=${c.executionId};`);
+      const initial=JSON.parse(await run(`select ${lookup};`));
+      assert.equal(initial.status,'recover');
+      assert.equal(initial.recoveryPeriod,null);
+      await run(`update subscriptions set status='expired',started_at=now()-interval '2 days',ends_at=now()-interval '1 day' where id='${originalPeriod}';`);
+      await assert.rejects(run(`select ${lookup};`),/SUBSCRIPTION_REQUIRED/);
+      await assert.rejects(run(`select ${apply};`),/SUBSCRIPTION_REQUIRED/);
+      const renewed=await query(`insert into subscriptions(startup_id,plan_code,status,ends_at) values(${sid},'starter','active',now()+interval '1 month') returning id;`);
+      const recovery=JSON.parse(await run(`select ${lookup};`));
+      assert.deepEqual(recovery,{status:'recover',applicationId:app,executionId:String(c.executionId),recoveryPeriod:renewed});
+      await assert.rejects(run(`select ${apply};`),/SUBSCRIPTION_REQUIRED/);
+      assert.equal(await query(`select count(*)=1 from outreach_draft_revisions where outreach_id=${oid} and stage=1;`),'t');
+      assert.equal(await query(snapshot),before);
+      const explicit=`apply_followup_application(${scope},'${app}',${c.executionId},'${renewed}')`;
+      const effect=JSON.parse(await run(`select ${explicit};`));
+      assert.equal(effect.status,'applied');
+      assert.deepEqual(JSON.parse(await run(`select ${explicit};`)),effect);
+      assert.deepEqual(JSON.parse(await run(`select ${lookup};`)),effect);
+      assert.equal(await query(`select count(*)=2 and count(*) filter(where id='${effect.revisionId}' and body='H02 draft')=1 from outreach_draft_revisions where outreach_id=${oid} and stage=1;`),'t');
+      assert.equal(await query(snapshot),before);
+      assert.equal(await query(`select count(*)=1 and bool_and(subscription_id='${originalPeriod}') from usage_events where startup_id=${sid} and allowance_category='ai';`),'t');
+      console.log('PASS P05 H05 expiry, explicit renewal and original-period accounting');
+      return;
+    }
+    if(fence){
+      const mutations={
+        mailbox:`update mailbox_connections set email='replacement@example.invalid' where startup_id=${sid} returning email;`,
+        reply:`insert into mail_observations(message_id,event_key,kind) values(${mid},'h04','REPLIED') returning kind;`,
+        bounce:`insert into mail_observations(message_id,event_key,kind) values(${mid},'h04','BOUNCED') returning kind;`,
+        'opt-out':`update prospects set ui=coalesce(ui,'{}'::jsonb)||'{"unsubscribed":true}'::jsonb where id=${pid} returning ui->>'unsubscribed';`,
+        suppression:`insert into outreach_restrictions(startup_id,domain,outreach_id,state) values(${sid},'b3.invalid',${oid},'suppressed') returning state;`
+      };
+      const expected={mailbox:'replacement@example.invalid',reply:'REPLIED',bounce:'BOUNCED','opt-out':'true',suppression:'suppressed'};
+      assert.equal(await query(mutations[fence]),expected[fence]);
+      const business=`select jsonb_build_array(to_jsonb(s),(select jsonb_agg(to_jsonb(r) order by r.revision) from outreach_draft_revisions r where r.outreach_id=${oid} and r.stage=1)) from followup_sequences s where s.id=${seq};`;
+      const fenced=await query(business);
+      assert.ok(fenced);
+      for(let attempt=0;attempt<2;attempt++){
+        await assert.rejects(run(`select ${apply};`),/Invalid business context|Invalid follow-up (mailbox|recipient|context|state)|Stale follow-up/);
+        assert.equal(await query(business),fenced);
+        assert.equal(await query(snapshot),before);
+        assert.equal(await query(`select count(*)=1 from ai_business_applications where id='${app}' and execution_id=${c.executionId} and state='bound' and effect_revision_id is null;`),'t');
+        assert.equal(await query(`select count(*)=1 from outreach_draft_revisions where outreach_id=${oid} and stage=1;`),'t');
+        assert.equal(await query(`select count(*)=1 from usage_events where startup_id=${sid} and allowance_category='ai';`),'t');
+      }
+      console.log('PASS P05 H04 application fence:',fence);
+      return;
+    }
+    if(manualEdit){
+      assert.equal(await run(`select followup_action(${scope},${seq},'edit',jsonb_build_object('stage',1,'revisionId',${rid},'body','Founder manual edit'));`),'edit');
+      const business=`select jsonb_build_array(to_jsonb(s), (select jsonb_agg(to_jsonb(r) order by r.revision) from outreach_draft_revisions r where r.outreach_id=${oid} and r.stage=1)) from followup_sequences s where s.id=${seq};`;
+      const edited=await query(business);
+      assert.equal(await query(`select count(*)=2 and count(*) filter(where revision=2 and body='Founder manual edit')=1 from outreach_draft_revisions where outreach_id=${oid} and stage=1;`),'t');
+      assert.equal(await query(`select first_body='Founder manual edit' and not approved and send_revision is null from followup_sequences where id=${seq};`),'t');
+      for(let attempt=0;attempt<2;attempt++){
+        await assert.rejects(run(`select ${apply};`),/Invalid business context|Stale follow-up/);
+        assert.equal(await query(business),edited);
+        assert.equal(await query(snapshot),before);
+        assert.equal(await query(`select count(*)=1 from ai_business_applications where id='${app}' and execution_id=${c.executionId} and state='bound' and effect_revision_id is null;`),'t');
+        assert.equal(await query(`select count(*)=1 from usage_events where startup_id=${sid} and allowance_category='ai';`),'t');
+      }
+      console.log('PASS P05 H03 manual edit preserved across stale application and replay');
+      return;
+    }
+    await race('P05 H02 concurrent follow-up application',`select ${apply}->>'status';`,`select ${apply}->>'status';`,['applied','applied']);
+    const effect=JSON.parse(await run(`select ${apply};`));
+    assert.equal(effect.status,'applied');
+    assert.equal(await query(`select count(*)=2 and count(*) filter(where id='${effect.revisionId}' and revision=2 and body='H02 draft')=1 from outreach_draft_revisions where outreach_id=${oid} and stage=1;`),'t');
+    assert.equal(await query(`select revision_id='${effect.revisionId}' and first_body='H02 draft' and not approved and send_revision is null from followup_sequences where id=${seq};`),'t');
+    assert.equal(await query(`select count(*)=1 from ai_business_applications where id='${app}' and execution_id=${c.executionId} and state='applied' and effect_revision_id='${effect.revisionId}';`),'t');
+    assert.equal(await query(snapshot),before);
+    assert.equal(await query(`select count(*)=1 from usage_events where startup_id=${sid} and allowance_category='ai';`),'t');
+    console.log('PASS P05 H02 single durable effect and unchanged accounting');
+    return;
+  }
   await race('B3 intent before delivery reservation',`select ${prep} is not null;`,
-    `select followup_action(${scope},${seq},'send',jsonb_build_object('stage',1,'revisionId',${rid},'estimate',0,'confirm',true));`,['t','send']);
+    `do $$ begin assert followup_action(${scope},${seq},'approve',jsonb_build_object('stage',1,'revisionId',${rid}))='approve'; end $$;
+    select followup_action(${scope},${seq},'send',jsonb_build_object('stage',1,'revisionId',${rid},'estimate',0,'confirm',true));`,['t','send']);
   const claim=`claim_ai_execution(${scope},'${op}','outreach.generate','1','fixture',repeat('a',64),repeat('b',32))`;
   const blocked=`do $$ begin perform ${claim}; raise exception 'Ineligible claim';
     exception when invalid_parameter_value then if sqlerrm<>'Invalid business context' then raise; end if; end $$; select 'blocked';`;
