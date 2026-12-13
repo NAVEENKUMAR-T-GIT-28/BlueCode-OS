@@ -1,26 +1,33 @@
 # BlueCode OS - Database Architecture
 
-## Hosted schema 35 and local schema 37
+## Schema 38 local reliability reference
 
-PostgreSQL / Supabase. Schema 35 is hosted; lifecycle RPC permissions and readiness verified. Stable baseline `219b804`. The diagrams below describe accepted local schema 37.
+[Canonical SQL](../../../backend/supabase/01_schema.sql) and the [37→38 migration](../../../backend/supabase/upgrade_37_to_38.sql) agree byte for byte on the migration suffix. Hosted schema 35 is the last verified baseline. The local chain is [35→36](../../../backend/supabase/upgrade_35_to_36.sql), [36→37](../../../backend/supabase/upgrade_36_to_37.sql), then 37→38. Deployment requires separate owner authorization.
 
-Local [35→36 migration](../../../backend/supabase/upgrade_35_to_36.sql) extends `usage_events` with `ai_request_hash`, `ai_claim_hash`, `ai_trace_id`, `ai_claimed_at` and `ai_dispatched_at`. The primary key, tenant operation constraint and original subscription FK are reused. Only the service role may call the new claim, dispatch and settlement RPCs from application roles. The ownership trigger prevents direct service-role writes to managed executions. [B1 transitions and deployment caveats](../../BLUECODE_DEVELOPMENT_HISTORY.md#bc03-b1-durable-execution-ownership) document legacy compatibility and the B1 ownership contract. Hosted migration remains deferred.
+| Version | Durable state | Integrity boundary |
+|---|---|---|
+| 36 | `usage_events` holds the request and claim hashes, trace ID, claim time and dispatch marker. | One workspace operation and original subscription. Only an eligible owner may dispatch once. |
+| 37 | `ai_execution_results.execution_id` is the primary key and references `usage_events.id`. | Validated private JSONB and confirmed receipt commit together. No legacy result backfill. |
+| 38 | `ai_business_applications` records intent, bound execution and applied effect. Its unique execution FK targets `usage_events`. | Exact Founder, target, settings, fingerprints and revision bind the effect. The effect and application marker commit together. |
+| 38 | `followup_sequences.generation_epoch` and `mailbox_connections.generation_identity` fence pending work. | Pause or mailbox replacement invalidates stale work. Normal credential refresh preserves eligibility. |
 
-The authoritative definition is [01_schema.sql](../../../backend/supabase/01_schema.sql). Schema 34 adds `subscriptions.payment_reference` (unique, nullable) and lifecycle RPCs. Schema 35 adds a reservation identity trigger and updates allowance functions; no new tables or foreign keys. Schema 33 recovery tables and fields remain.
+Applications recover confirmed output through restricted RPCs. New effects require a current entitlement and eligible source. Renewal recovery requires explicit authorization against the named period. AI accounting stays with the original period. Direct application-role mutation is restricted. Suppression writers and application checks share transaction-scoped domain locks. See the [workflow contract](../lld/BC-03-ai-intelligence.md#16-schema-38-business-applications) and [local evidence](../../BLUECODE_DEVELOPMENT_HISTORY.md#bc03-b3-and-b4-local-reliability-closure).
 
-Schema 37 adds `ai_execution_results` (execution_id PK/FK to usage_events.id, result JSONB, created_at). Atomic completion and restricted retrieval preserve original accounting and prevent inference replay. See [B2 evidence](../../BLUECODE_DEVELOPMENT_HISTORY.md#bc03-b2--atomic-result-persistence-and-recovery-2026-12-13).
+## Catalog inventory
+
+PostgreSQL 18.6 returned identical public table names, ordered columns, types, primary keys and foreign key mappings for the populated upgrade and canonical fresh installation. There are **43 tables, 528 columns and 75 foreign key constraints**. The overview shows 221 fields including all key endpoints. Both editable sources expand composite constraints into 129 column links. Two pairs occur in multiple constraints, giving 127 distinct links. Each WebP uses one arrow per constraint from referencing to referenced table.
 
 ## Database overview
 
-[Editable Eraser source](schema-37-overview.eraser)
+[Editable Eraser source](schema-38-overview.eraser)
 
-![Database overview](schema-37-overview.webp)
+![Database overview](schema-38-overview.webp)
 
 ## Full database schema
 
-[Editable Eraser source](schema-37-full.eraser)
+[Editable Eraser source](schema-38-full.eraser)
 
-![Full database schema](schema-37-full.webp)
+![Full database schema](schema-38-full.webp)
 
 ## Module classification
 
@@ -33,10 +40,10 @@ Schema 37 adds `ai_execution_results` (execution_id PK/FK to usage_events.id, re
 
 ## Maintenance
 
-Update canonical SQL, verify migration contracts, update both editable diagrams and regenerate lossless WebP images for each schema change. Images are rendered from the Eraser sources using Graphviz; editable sources can be opened in Eraser. Previous versions remain in Git history.
+Update canonical SQL, verify migration contracts, update both editable diagrams and regenerate lossless WebP images for each schema change. Keep only the latest pair of sources and exports. Earlier versions remain in Git history. Read the public catalog from both disposable paths with `pg_class`, `pg_attribute`, `pg_index` and `pg_constraint`. Pair `conkey` and `confkey` by ordinality and preserve composite groups. Check both Eraser files against the catalog. Render the established left-to-right layout with the module colors above. The schema 38 lossless exports use a local Pillow renderer because Graphviz was unavailable. No project dependency was added.
 
 Run `backend/supabase/maintenance/recovery_limits_cleanup.sql` periodically in separate transactions (proposed daily, repeat batches until fewer than 1000 deleted). Automatic scheduling is not installed.
 
 ## Limitations
 
-Composite foreign keys are represented as individual column links. RLS, grants, triggers, functions, indexes and check constraints are not fully represented. Canonical SQL remains authoritative. Live old-session revocation and deferred rate-limiter improvements remain open.
+Composite foreign keys are represented as individual column links. RLS, grants, triggers, functions, indexes and check constraints are not fully represented. Canonical SQL remains authoritative. Verify hosted function ownership, effective grants, Unicode collation availability, private result retention, deletion and backup policy before deployment. Live old-session revocation and deferred rate-limiter improvements remain open.

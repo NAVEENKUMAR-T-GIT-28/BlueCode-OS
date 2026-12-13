@@ -96,7 +96,7 @@ export async function verifyOwnership({database,query,run,race}) {
 
 
   await discoveryRaces({run,query,race,sid,actor,id});
-  await bindingLockRaces({run,race,id});
+  await bindingLockRaces({run,race,id,query});
   await bindingLockRaces({run,race,id,query,applicationRace:true});
   await bindingLockRaces({run,race,id,query,applicationRace:true,manualEdit:true});
 
@@ -224,7 +224,7 @@ async function discoveryRaces({run,query,race,sid,actor,id}) {
     insert into icps(id,startup_id,industries,roles,company_size,geography,pain_points,target_company_types)
     values(${iid},${sid},array['IT'],array['Owner'],'11-50','India','Time','B2B');
     select founder_manage_icp(${sid},${actor},${iid},null,updated_at) from icps where id=${iid};`);
-  for (const managed of [false,true]) for (const replaceFirst of [true,false]) {
+  for (const [managed,replaceFirst,domainRace] of [[false,true],[false,false],[true,true],[true,false],[true,false,true]]) {
     const job=id(),lease=id(),pid=id(),domain=randomUUID()+'.example';
     const op='fit:'+await run(`
       insert into discovery_jobs(id,startup_id,founder_id,icp_id,revision,status,criteria_snapshot,request_key,
@@ -295,6 +295,8 @@ async function discoveryRaces({run,query,race,sid,actor,id}) {
         set local role service_role; ${apply} commit;`),/Invalid observation/);
       await assert.rejects(query(`begin; update icps set industries=array['Changed'] where id=${iid};
         set local role service_role; ${apply} commit;`),/Stale ICP/);
+      await assert.rejects(run(`begin; insert into hunter_suppressions values('${domain}'); ${apply} rollback;`),
+        e=>/Invalid business context/.test(e.stderr));
       const history=()=>query(`select to_jsonb(u) from usage_events u where id=${grant.executionId};`);
       const original=await history();
       await assert.rejects(query(`begin;
@@ -304,8 +306,12 @@ async function discoveryRaces({run,query,race,sid,actor,id}) {
       assert.equal(await query(`select a.state='bound' and e.status='fit_processing' and not exists(
         select from usage_events where startup_id=${sid} and operation_key='qualified:'||${pid})
         from prospect_evaluations e join ai_business_applications a on a.evaluation_id=e.id where e.id='${eid}';`),'t');
-      await race('B3 concurrent fit recovery',recover,recover,['qualified','qualified']);
+      if(domainRace){
+        await race('P06 fit application before global suppression',recover,
+          `insert into hunter_suppressions values('${domain}') returning 'suppressed';`,['qualified','suppressed']);
+      }else await race('B3 concurrent fit recovery',recover,recover,['qualified','qualified']);
       assert.equal(await run(apply),'qualified');
+      if(domainRace)await run(`delete from hunter_suppressions where domain='${domain}';`);
       assert.equal(await run(recover),'');
       assert.equal(await history(),original);
       await assert.rejects(run(`delete from usage_events where startup_id=${sid} and operation_key='qualified:'||${pid};`),/Qualification application required/);
@@ -324,7 +330,8 @@ async function discoveryRaces({run,query,race,sid,actor,id}) {
 async function bindingLockRaces({run,race,id,query,applicationRace=false,manualEdit=false,fence=null,renewal=false}) {
   const sid=id(), actor=id(), pid=id(), oid=id(), seq=id(), mid=id(), rid=id();
   const scope=sid+','+actor;
-  await run(`
+  // Only the fixture owner can seed a historical revision and its sequence pointer.
+  await query(`
     insert into startups(id,company_name,setup_complete,onboarding_completed_at) values(${sid},'B3',true,now());
     insert into users(id,startup_id,name,email,password_hash) values(${actor},${sid},'Fixture',${actor}||'@example.invalid','unused');
     insert into subscriptions(startup_id,plan_code,ends_at) values(${sid},'trial',now()+interval '1 day');

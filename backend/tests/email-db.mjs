@@ -71,7 +71,8 @@ export async function verifyEmail({query,run,database}){
  assert.equal(await run(`select count(*) from usage_events where startup_id='${sid}' and subscription_id='${sub}' and units=1 and outcome='confirmed' and cost_inr is null;`),'1');
  assert.equal(await call(i,'confirmed',{...receipt,cost:1}),'reconciled');
  const sequence=randomUUID();
- await run(`insert into followup_sequences(id,startup_id,outreach_id,original_id,original_sent_at,next_at,status,first_body,final_body)
+ // Historical parent predates the outreach request-key convention.
+ await query(`insert into followup_sequences(id,startup_id,outreach_id,original_id,original_sent_at,next_at,status,first_body,final_body)
  values('${sequence}','${sid}','${outreach}','${parent}',now(),now(),'due','','');`);
  const act=(action,data)=>run(`select followup_action('${sid}','${actor}','${sequence}','${action}','${JSON.stringify({stage:1,...data})}');`);
  assert.equal(await act('edit',{body:'Checking in'}),'edit');

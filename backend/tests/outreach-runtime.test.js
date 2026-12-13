@@ -52,3 +52,11 @@ test('follow-up output length is rejected before successful settlement, never tr
   }
  }
 });
+
+test('workspace imports cannot assert AI provenance on manual drafts',async()=>{
+ const {outreachToDb}=await import('../src/modules/workspace/shared/workspaceMap.js');
+ const {row}=outreachToDb({subject:'Manual',body:'Preserve',draftModel:'fixture',draftProvider:'ollama',
+   draftGeneratedAt:'2026-01-01T00:00:00Z'});
+ assert.equal(row.body,'Preserve');
+ for(const k of ['draft_provider','draft_model','draft_generated_at'])assert.equal(Object.hasOwn(row,k),false);
+});

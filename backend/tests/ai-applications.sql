@@ -5,8 +5,15 @@ do $$
 declare p text;
 begin
  assert public.bluecode_schema_version()=38;
+ assert public.fit_label(U&'\FEFF\0009\FF29\FF34\00A0')='it';
+ assert public.fit_label(U&'\00C9COLE\2003')=U&'\00E9cole';
+ assert public.fit_label(' A  B ')='a  b';
  assert (select relrowsecurity from pg_class where oid='public.ai_business_applications'::regclass);
  foreach p in array array['anon','authenticated','service_role'] loop
+   assert not has_table_privilege(p,'public.followup_sequences','delete,truncate,trigger');
+   assert (select count(*)=4 and bool_and(has_function_privilege(p,oid,'execute')=
+      (p='service_role' and proname='followup_action')) from pg_proc where pronamespace='public'::regnamespace
+      and proname in ('followup_action','guard_followup_state','lock_ai_domains','fit_label'));
    assert not has_table_privilege(p,'public.outreach_batches','insert,update,delete,truncate,trigger');
    assert (select count(*)=6 and bool_and(has_function_privilege(p,oid,'execute')=
      (p='service_role' and proname in ('outreach_generation','apply_outreach_application')))
@@ -198,7 +205,13 @@ begin
    raise exception 'Approved revision replaced';
  exception when raise_exception then if sqlerrm<>'Invalid regeneration' then raise; end if; end;
  assert read_ai_application(sid,actor,second,op)->>'state'='intent';
+ begin
+   update outreach set status='sent' where id=oid;
+   raise exception 'Unsubmitted draft marked sent';
+ exception when insufficient_privilege then null; end;
+ execute 'reset role';
  update outreach set status='sent' where id=oid;
+ execute 'set local role service_role';
  insert into mail_messages(id,startup_id,request_key,outreach_id,sender,recipient,subject,body,thread_id,gmail_id,tracking_token,submission)
  values(mid,sid,'outreach:'||oid,oid,'sender@example.invalid','owner@company.invalid','Subject','Sent','thread','gmail',gen_random_uuid(),'SUBMITTED');
  insert into mailbox_connections(startup_id,provider,email,connected) values(sid,'google','sender@example.invalid',true) on conflict(startup_id,provider) do update set email=excluded.email,connected=true;
@@ -250,7 +263,37 @@ begin
  exception when insufficient_privilege then null; end;
  insert into mail_messages(startup_id,request_key,outreach_id,sender,recipient,subject,body,thread_id,gmail_id,tracking_token,submission)
  values(sid,'followup:'||oid||':1',oid,'sender@example.invalid','owner@company.invalid','Subject','First sent','thread','gmail-first',gen_random_uuid(),'SUBMITTED');
+ begin
+   update outreach_draft_revisions set body='forged' where id=(result->>'revisionId')::uuid;
+   raise exception 'Direct follow-up revision edit';
+ exception when insufficient_privilege then null; end;
+ begin
+   update outreach_draft_revisions set approved_at=now(),approved_by=actor where id=(result->>'revisionId')::uuid;
+   raise exception 'Direct approval';
+ exception when insufficient_privilege then null; end;
+ begin
+   insert into outreach_draft_revisions(startup_id,outreach_id,stage,revision,subject,recipient,body,content_hash)
+     values(sid,oid,1,2,'Subject','owner@company.invalid','forged','fake');
+   raise exception 'Unmarked follow-up insertion';
+ exception when insufficient_privilege then null; end;
+ begin
+   update followup_sequences set approved=true,send_revision=revision_id where id=seq;
+   raise exception 'Direct send authorization';
+ exception when insufficient_privilege then null; end;
+ begin
+   update followup_sequences set first_body='forged',revision_id=null where id=seq;
+   raise exception 'Direct sequence rewrite';
+ exception when insufficient_privilege then null; end;
+ begin
+   update followup_sequences set stage=2,revision_id=null,first_sent_at=now(),approved=false where id=seq;
+   raise exception 'Unauthorized advancement';
+ exception when insufficient_privilege then null; end;
+ assert apply_followup_application(sid,actor,second,(c->>'executionId')::bigint)=result;
+ raise notice 'PASS P06 direct revision, approval, delivery, body and stage writes denied';
+ -- Synthetic sent history. Actual delivery transitions run in discovery-db.mjs.
+ execute 'reset role';
  update followup_sequences set stage=2,revision_id=null,first_sent_at=now(),approved=false where id=seq;
+ execute 'set local role service_role';
  req:=gen_random_uuid(); op:='followup-draft:'||seq||':'||req;
  target:=jsonb_build_object('sequenceId',seq,'stage',2,'requestId',req,'revisionId',null);
  second:=prepare_ai_application(sid,actor,op,'followup',wf,'1','fixture',hash,target,'{"callToAction":"reply"}');

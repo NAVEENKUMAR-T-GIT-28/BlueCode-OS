@@ -351,8 +351,8 @@ Teammate: trigger, signal, intent methodology; sources, freshness, evidence, wei
 
 Six subsystems designed for initial development, one partial, three on hold. This is documentation progress only. The design is intentionally extensible without pretending that deferred intelligence is implemented. Repository source, provider documentation and hosted database were not inspected for this document. All physical schema and API proposals require reconciliation with the actual repository before implementation.
 
-## 15. Implemented local contract — schema 37
-Local schema 37 accepted after P01–P05 and Astra integrity corrections. Baseline `dbd8e5f`; final B2 checkpoint to be created by the owner. Hosted schema remains 35 (last verified). Migration `upgrade_36_to_37.sql` SHA-256: `F9CBC4AD92857789E52470D167B4D2E5253EB51AFDE8FF8CC54173B9CB964AD3` (accepted working-tree bytes).
+## 15. Validated results introduced in schema 37
+Local schema 37 accepted after P01–P05 and Astra integrity corrections. B2 checkpoint `d59f84c` supersedes baseline `dbd8e5f`. Hosted schema remains 35 (last verified). Migration `upgrade_36_to_37.sql` SHA-256: `F9CBC4AD92857789E52470D167B4D2E5253EB51AFDE8FF8CC54173B9CB964AD3` (accepted working-tree bytes).
 
 - `ai_execution_results` stores one nonempty validated JSONB object per `usage_events.id`, with a 262144-byte JSONB text bound, creation timestamp, restrictive FK, RLS and revoked direct application-role access.
 - `complete_ai_execution` atomically settles the original reservation and inserts the result under the B1 ownership fence. Identical replay is idempotent; conflicting result or receipt is rejected. `settle_claimed_ai` permits only failed/uncertain outcomes; successful completion requires the atomic RPC.
@@ -360,6 +360,27 @@ Local schema 37 accepted after P01–P05 and Astra integrity corrections. Baseli
 - P05 corrected identity/state validation (B2-01), storage-compatible output validation with measured failed settlement (B2-02), and schema 37 replay verification (B2-03). Ambiguous acknowledgement does not authorize another inference or blind settlement.
 - Owner acceptance: 178 backend tests, 177 passed, zero failed, one intentional hosted tenant integration skip; focused AI 76/76; syntax 134 files; OpenAPI passed. Disposable PostgreSQL 18.6 populated and fresh paths passed, including replay rejection, concurrent recovery, historical preservation and cleanup. Lost settlement acknowledgement recovered qualification with confirmed 30 tokens; deterministic invalid storage output retained measured usage without a result. Astra targeted tests: 57 passed, zero failed; JSONB text boundary 262144 accepted / 262145 rejected. These are recorded local results, not hosted certification.
 
-B2-04 (duplicate follow-up business application) remains mandatory B3 scope. B3 must audit interruption points, bind execution to the intended business operation, reconcile qualification and initial/follow-up drafts exactly once, fence stale owners and revisions, and test concurrent application and lost acknowledgements. No automatic approval or send. Determine migration necessity after source audit. B4 consolidates cross-workflow acceptance.
+## 16. Schema 38 business applications
+
+This local implementation supersedes earlier proposals for the four supported AI effects. See the [database reference](../database/README.md) and [acceptance evidence](../../BLUECODE_DEVELOPMENT_HISTORY.md#bc03-b3-and-b4-local-reliability-closure). The last verified hosted schema is 35.
+
+### Execution and business state
+
+1. Before dispatch, `prepare_ai_application` records an immutable `intent` in `ai_business_applications`. Workspace, owner, operation, workflow, prompt version, model, request hash, settings, exact target and source fingerprint must agree. A matching retry reuses the intent. Historical executions cannot be adopted.
+2. `claim_ai_execution` binds the original usage reservation to that intent in one transaction (`bound`). The caller receives a random token. Only its hash is stored. Before dispatch an expired 60-second claim can be replaced subject to business ownership and eligibility. The previous token loses authority. `dispatch_ai_execution` records the dispatch boundary before inference. A lost dispatch acknowledgement, pending dispatched execution or uncertain outcome never authorizes another provider submission.
+3. The engine validates output and storage compatibility. Completion commits the measured receipt and private result together as described in section 15. Invalid measured responses settle as failed without a publishable result. A missing result or ambiguous settlement remains subject to reconciliation.
+4. The application RPC resolves the exact execution, retrieves the stored output and validates the current target under locks. It commits the business changes and `applied` marker together. Failure rolls back both. A receipt, caller-supplied output or original execution token alone cannot authorize publication. An authorized retry reads the committed effect even if the acknowledgement was lost.
+
+| Effect | Recovery and commit boundary |
+|---|---|
+| [Qualification](BC-02-prospect-discovery.md#schema-38-qualification-recovery) | `recover_discovery_fit` resolves a confirmed result under the replacement discovery lease. `apply_fit_application` derives the evaluation and applicable qualification unit atomically. |
+| [Initial and regenerated outreach](BC-04-personalized-outreach.md#schema-38-draft-recovery) | `outreach_generation` recovers the ordered request. `apply_outreach_application` writes one unapproved revision, updates outreach and batch state, and records the effect ID. |
+| [Follow-up](BC-05-followup-reply-management.md#schema-38-follow-up-recovery) | `followup_generation` resolves the request. `apply_followup_application` writes the exact stage body and one unapproved revision. Replay returns that revision, closing B2-04. |
+
+### Shared integrity rules
+
+- Lock the workspace and verify Founder identity before mutation. Check the applicable subscription and workflow rows, source revision, evidence and recipient as required by the operation. Revalidate expiry before commit. Applied history remains readable by an authorized active workspace without a new subscription. Suspended workspaces cannot recover. [BC-07](BC-07-subscription-billing-management.md#schema-38-ai-accounting) governs explicit renewal and cost attribution.
+- Under READ COMMITTED, applications try the transaction-scoped Hunter domain locks for company and relevant recipient domains before rechecking suppression. Contention fails with SQLSTATE `40001` so the caller can retry the same operation without waiting in reverse order. Suppression triggers cover permitted direct DML and discovery HTTP 451. Tested races do not prove universal deadlock freedom.
+- Restricted RPCs, grants and triggers protect the ledger, private results, applications, evaluations, qualification usage, batches, draft provenance, revisions and sequence authority. Manual review, ordinary scheduling and recorded delivery or reply transitions remain separate. Generation never approves or sends mail.
 
 Deployment gates remain: B1-05 hosted ownership/effective privileges; B1-06 private result retention, anonymization, deletion and backups; B1-07 configurable generation parameter fingerprinting before provider activation. Node 25.9.0 retained; Nanoid engine warning deferred. No hosted migration, paid inference or production activation authorized.

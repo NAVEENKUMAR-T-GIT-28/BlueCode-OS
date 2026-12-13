@@ -84,8 +84,8 @@ export function outreachToDb(o) {
   const row = {
     subject: s(o.subject, 300) ?? "", body: String(o.body ?? "").slice(0, 10000),
     status: s(o.status, 80)?.toLowerCase() || "draft", approved_at: date(o.approvedAt),
-    draft_provider: s(o.draftProvider, 50), draft_model: s(o.draftModel, 100),
-    draft_generated_at: date(o.draftGeneratedAt), ui
+    // Generation provenance is assigned exclusively by the application RPC.
+    ui
   };
   const body = s(o.incomingReply, 10000);
   const reply = body ? {

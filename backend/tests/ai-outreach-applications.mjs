@@ -45,6 +45,14 @@ export async function verifyDrafts({query,run,race,database}){
  assert.equal(await query(`select count(*) from ai_business_applications where startup_id='${sid}';`),'0');
  const register=`select ${plan(key,targets,settings,items)}->>'registered';`;
  await race('P04 duplicate batch registration',register,register,['true','true']);
+ // Force a competing different selection to wait for the same request identity.
+ await race('P07 conflicting batch selection',register,
+   `do $$ begin
+      perform ${plan(key,[...targets].reverse())};
+      raise exception 'Conflicting selection accepted';
+    exception when check_violation then
+      if sqlerrm<>'Conflicting generation request' then raise; end if;
+    end $$; select 'rejected';`,['true','rejected']);
  const batch=await data(plan(key));
  assert.equal(batch.items.length,2);
  assert.equal(await query(`select count(*) from ai_business_applications where batch_id='${batch.batchId}';`),'2');
@@ -78,6 +86,7 @@ export async function verifyDrafts({query,run,race,database}){
  assert.equal((await data(plan(key))).items[0].status,'recover');
  const save=`select ${apply}->>'status';`;
  await race('P04 concurrent draft recovery',save,save,['draft','draft']);
+ // Replay is read-only. Check serialization on a still-unapplied regeneration below.
  const first=await data(apply);
  assert.equal(await history(),original);
  assert.equal(await run(`select count(*) from outreach_draft_revisions where startup_id='${sid}';`),'1');
@@ -107,7 +116,14 @@ export async function verifyDrafts({query,run,race,database}){
    const registered=await data(plan(id,chosen,{},[spec]));
    return {apply:await settle(registered.items[0],spec.requestHash,uncertain),lookup:plan(id,chosen,{})};
  };
+ await assert.rejects(run(`update outreach set draft_provider='fabricated' where id='${first.id}';`),
+   e=>e.stderr.includes('Initial draft RPC required'));
+ await assert.rejects(run(`insert into outreach(startup_id,prospect_id,draft_provider)
+   select startup_id,prospect_id,'ollama' from outreach where id='${first.id}';`),
+   e=>e.stderr.includes('Initial draft RPC required'));
  const stale=await regen(first);
+ await assert.rejects(run(`begin; insert into hunter_suppressions values('draft0.example');select ${stale.apply};rollback;`),
+   e=>/Invalid contact|Invalid business context|no rows/.test(e.stderr));
  const edit=await data(revision('edit',first.revisionId,{subject:'Manual',body:'Preserve'}));
  await assert.rejects(data(stale.apply),e=>e.stderr.includes('Stale revision'));
  const approved=await regen(edit);
@@ -125,7 +141,12 @@ export async function verifyDrafts({query,run,race,database}){
  await assert.rejects(data(late.apply),e=>e.stderr.includes('SUBSCRIPTION_REQUIRED'));
  const active=(await data(late.lookup)).items[0];
  assert.equal(active.recoveryPeriod,renewed);
- const renewedDraft=await data(late.apply.slice(0,-1)+`,'${active.recoveryPeriod}')`);
+ const authorized=late.apply.slice(0,-1)+`,'${active.recoveryPeriod}')`;
+ await race('P06 regenerated draft before tenant suppression',`select ${authorized}->>'status';`,
+   `insert into outreach_restrictions(startup_id,domain,state) values('${sid}','draft1.example','suppressed') returning state;`,
+   ['draft','suppressed']);
+ const renewedDraft=await data(authorized);
+ await run(`delete from outreach_restrictions where startup_id='${sid}' and domain='draft1.example';`);
  assert.equal(await ledger(),beforeRenewal);
  assert.equal(renewedDraft.id,resumed.items[1].id);
  assert.notEqual(renewedDraft.revisionId,resumed.items[1].revisionId);

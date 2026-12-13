@@ -4729,9 +4729,21 @@ create trigger retain_ai_applications before truncate on public.ai_business_appl
 
 -- P04. Rebuild the same server-owned prompt inputs at registration, binding,
 -- dispatch and application. No contact, product or recipient supplied by HTTP.
+-- Acquire domain locks without waiting behind a Hunter cleanup that may
+-- already need a workspace or prospect row we own. Re-read after acquisition.
+create function public.lock_ai_domains(company text,recipient text default null) returns void
+language plpgsql security invoker set search_path=pg_catalog,pg_temp as $$
+begin
+ if current_setting('transaction_isolation')<>'read committed' then raise exception 'AI application requires read committed'; end if;
+ if not pg_try_advisory_xact_lock(hashtextextended(lower(company),1))
+    or (recipient is not null and not pg_try_advisory_xact_lock(hashtextextended(lower(recipient),1)))
+ then raise exception 'Suppression busy' using errcode='40001'; end if;
+end $$;
+revoke all on function public.lock_ai_domains(text,text) from public,anon,authenticated,service_role;
+
 create function public.outreach_input(sid uuid,actor uuid,eid uuid,cid uuid,settings jsonb,development boolean)
 returns jsonb language plpgsql security invoker set search_path=pg_catalog,pg_temp as $$
-declare lead jsonb; person jsonb; profile public.startups; founder text; criteria jsonb; context jsonb;
+declare lead jsonb; person jsonb; profile public.startups; founder text; recipient_domain text; criteria jsonb; context jsonb;
 begin
  select * into strict profile from public.startups where id=sid and status='active' and onboarding_completed_at is not null for share;
  select name into strict founder from public.users where startup_id=sid and id=actor and role='owner' for share;
@@ -4747,7 +4759,11 @@ begin
  lead:=public.read_discovery(sid,actor,jsonb_build_object('view','contacts','evaluationId',eid,
     'development',development,'page',1,'limit',1))#>'{items,0}';
  select value into strict person from jsonb_array_elements(lead->'contacts') where value->>'id'=cid::text;
- if nullif(lead->>'domain','') is null or nullif(person->>'email','') is null or person->>'email'~'[[:space:]]'
+ recipient_domain:=lower(split_part(person->>'email','@',2));
+ perform public.lock_ai_domains(lead->>'domain',recipient_domain);
+ if exists(select from public.hunter_suppressions where lower(domain) in (lower(lead->>'domain'),recipient_domain))
+    or exists(select from public.outreach_restrictions where startup_id=sid and domain=recipient_domain and state='suppressed')
+    or nullif(lead->>'domain','') is null or nullif(person->>'email','') is null or person->>'email'~'[[:space:]]'
     or exists(select from public.outreach_restrictions where startup_id=sid and domain=lower(lead->>'domain'))
     or exists(select from public.mail_messages x join public.mail_observations obs on obs.message_id=x.id
         where x.startup_id=sid and lower(x.recipient)=lower(person->>'email')
@@ -4814,7 +4830,7 @@ declare m public.mail_messages; p public.prospects; profile public.startups; per
 begin
  select * into strict m from public.mail_messages where id=a.original_id and startup_id=a.startup_id for share;
  select * into strict p from public.prospects where id=a.prospect_id and startup_id=a.startup_id for share;
- select * into strict profile from public.startups where id=a.startup_id and status='active' for share;
+ select * into strict profile from public.startups where id=a.startup_id and status='active' and onboarding_completed_at is not null for share;
  select * into strict person from public.decision_makers where startup_id=a.startup_id and prospect_id=p.id
    and lower(email)=lower(m.recipient) and (data_expires_at is null or data_expires_at>clock_timestamp()) for share;
  perform 1 from public.mailbox_connections where startup_id=a.startup_id and provider='google' and connected
@@ -4867,14 +4883,9 @@ begin
    select * into strict m from public.mail_messages where id=s.original_id and startup_id=a.startup_id
      and outreach_id=o.id and request_key='outreach:'||o.id and submission='SUBMITTED'
      and thread_id is not null and gmail_id is not null and body is not null for share;
-   -- Domain-first Hunter cleanup may be waiting on our workspace/prospect.
-   -- Never wait in reverse order. Retry with a fresh READ COMMITTED snapshot.
-   if current_setting('transaction_isolation')<>'read committed' then raise exception 'Follow-up requires read committed'; end if;
    select * into strict p from public.prospects where startup_id=a.startup_id and id=o.prospect_id for share;
    recipient_domain:=lower(split_part(m.recipient,'@',2));
-   if not pg_try_advisory_xact_lock(hashtextextended(recipient_domain,1))
-     or not pg_try_advisory_xact_lock(hashtextextended(lower(p.domain),1))
-   then raise exception 'Suppression busy' using errcode='40001'; end if;
+   perform public.lock_ai_domains(p.domain,recipient_domain);
    select generation_identity into strict mailbox_identity from public.mailbox_connections
      where startup_id=a.startup_id and provider='google' for share;
    if s.stage=2 then
@@ -4938,9 +4949,10 @@ begin
      e.mode,e.status,e.discovery_job_id,observation,b.request_key,b.requested_count,contact,r.id,r.content_hash,r.approved_at,r.subject,r.body,r.context_snapshot);
  end if;
  select * into strict p from public.prospects where id=a.prospect_id and startup_id=a.startup_id for share;
+ if a.kind='fit' then perform public.lock_ai_domains(p.domain); end if;
  t:=clock_timestamp();
  if (p.data_expires_at is not null and p.data_expires_at<=t)
-    or exists(select from public.hunter_suppressions where domain=lower(p.domain))
+    or exists(select from public.hunter_suppressions where lower(domain)=lower(p.domain))
     or (j.id is not null and (j.lease_until is null or j.lease_until<=t))
  then raise exception 'Invalid business context'; end if;
  return encode(sha256(convert_to(jsonb_build_array(source,p.domain,p.company)::text,'UTF8')),'hex');
@@ -5142,6 +5154,22 @@ revoke all on function public.guard_fit_allowance() from public,anon,authenticat
 create trigger guard_fit_allowance before insert or update or delete on public.usage_events
  for each row execute function public.guard_fit_allowance();
 
+-- Same order as icp-fit.js: ECMAScript trim, NFKC, locale-neutral lowercase.
+-- Use the Unicode collation even in a C-locale disposable cluster.
+do $$ begin
+ if to_regcollation('pg_catalog."pg_unicode_fast"') is not null then
+   create collation public.fit_unicode from pg_catalog."pg_unicode_fast";
+ else
+   create collation public.fit_unicode from pg_catalog."und-x-icu";
+ end if;
+end $$;
+create function public.fit_label(v text) returns text
+language sql immutable strict security invoker set search_path=pg_catalog,pg_temp as $$
+ select lower(normalize(btrim(v,U&'\0009\000A\000B\000C\000D\0020\00A0\1680\2000\2001\2002\2003\2004\2005\2006\2007\2008\2009\200A\2028\2029\202F\205F\3000\FEFF'),NFKC)
+   collate public.fit_unicode)
+$$;
+revoke all on function public.fit_label(text) from public,anon,authenticated,service_role;
+
 -- Private schema-25 writer. The current lease fences writes independently
 -- of the immutable request key recorded by the original worker.
 create function public.write_fit_evaluation(sid uuid, actor uuid, eid uuid, result jsonb, worker_token uuid) returns text
@@ -5196,8 +5224,8 @@ begin
      where field is null or field not in ('industry','geography','size','type')
         or not exists (
           select from jsonb_array_elements_text(e.criteria_snapshot->'exclusions'->field) as v(label)
-          where lower(normalize(btrim(label),NFKC)) =
-                lower(normalize(btrim(e.criteria_snapshot->'company'->>field),NFKC))
+          where public.fit_label(label) =
+                public.fit_label(e.criteria_snapshot->'company'->>field)
         )
    ) then raise exception 'Invalid exclusion'; end if;
  elsif result ? 'excluded' or result->>'reason'='confirmed_exclusion' then
@@ -5287,12 +5315,12 @@ begin
       and payload->'confidence'='null' and jsonb_array_length(missing)>0))) is not true
  then raise exception 'Invalid stored fit result'; end if;
  foreach field in array array['industry','geography','size','type'] loop
-   company:=lower(normalize(btrim(snapshot->'company'->>field),NFKC));
+   company:=public.fit_label(snapshot->'company'->>field);
    if nullif(company,'') is null or coalesce(jsonb_array_length(snapshot->'criteria'->field),0)=0
-      or exists(select from jsonb_array_elements_text(snapshot->'exclusions'->field) x where lower(normalize(btrim(x),NFKC))=company)
+      or exists(select from jsonb_array_elements_text(snapshot->'exclusions'->field) x where public.fit_label(x)=company)
    then raise exception 'Invalid fit snapshot'; end if;
    points:=case when exists(select from jsonb_array_elements_text(snapshot->'criteria'->field) x
-          where lower(normalize(btrim(x),NFKC))=company) then 100 else 0 end;
+          where public.fit_label(x)=company) then 100 else 0 end;
    components:=components||jsonb_build_object(field,points);
    total:=total+points*case field when 'industry' then 30 when 'type' then 10 else 20 end;
  end loop;
@@ -5391,13 +5419,17 @@ language plpgsql security invoker set search_path=pg_catalog,pg_temp as $$
 begin
  if current_user<>pg_get_userbyid((select proowner from pg_proc where oid='public.guard_initial_draft()'::regprocedure)) then
    if tg_table_name='outreach_draft_revisions' then
-     if (tg_op<>'INSERT' and old.stage=0) or (tg_op<>'DELETE' and new.stage=0)
-     then raise exception 'Revision RPC required' using errcode='42501'; end if;
-   elsif (tg_op='INSERT' and (new.batch_id is not null or new.evaluation_id is not null))
-     or (tg_op='DELETE' and old.evaluation_id is not null)
+     raise exception 'Revision RPC required' using errcode='42501';
+   elsif (tg_op='INSERT' and (new.batch_id is not null or new.evaluation_id is not null
+       or new.draft_provider is not null or new.draft_model is not null or new.draft_generated_at is not null))
+     or (tg_op='UPDATE' and (old.draft_provider,old.draft_model,old.draft_generated_at,old.batch_id)
+        is distinct from (new.draft_provider,new.draft_model,new.draft_generated_at,new.batch_id))
+   or (tg_op='DELETE' and old.evaluation_id is not null)
      or (tg_op='UPDATE' and (old.evaluation_id is not null or new.evaluation_id is not null) and
        (to_jsonb(old)-array['status','sent_at','updated_at'] is distinct from to_jsonb(new)-array['status','sent_at','updated_at']
-        or (new.status is distinct from old.status and new.status in ('draft','approved','queued'))))
+        or (new.status is distinct from old.status and not (new.status='replied'
+          or (old.status='queued' and new.status='sending')
+          or (old.status in ('sending','uncertain') and new.status in ('sent','failed','uncertain'))))))
    then raise exception 'Initial draft RPC required' using errcode='42501'; end if;
  end if;
  if tg_op='DELETE' then return old; end if;
@@ -5624,66 +5656,111 @@ end $$;
 revoke all on function public.apply_outreach_application(uuid,uuid,uuid,bigint,uuid) from public,anon,authenticated,service_role;
 grant execute on function public.apply_outreach_application(uuid,uuid,uuid,bigint,uuid) to service_role;
 
-create or replace function public.followup_action(sid uuid,actor uuid,seq uuid,action text,payload jsonb)
-returns text language plpgsql security invoker set search_path=pg_catalog,public,pg_temp as $$
-declare s followup_sequences; m mail_messages; d outreach_draft_revisions; content text; result text;
+-- P06. Keep ordinary queue scheduling and observed stops available to workers.
+-- Only the review RPC and application transaction may publish content or authority.
+revoke truncate,trigger,delete on public.followup_sequences from public,anon,authenticated,service_role;
+create function public.guard_followup_state() returns trigger
+language plpgsql security invoker set search_path=pg_catalog,pg_temp as $$
 begin
- perform 1 from startups where id=sid and status='active' for update;
- if not found or not exists(select from users where startup_id=sid and id=actor and role='owner') then raise exception 'Denied'; end if;
- select * into strict s from followup_sequences where startup_id=sid and id=seq for update;
+ if current_user=pg_get_userbyid((select proowner from pg_proc where oid='public.guard_followup_state()'::regprocedure))
+ then return new; end if;
+ if tg_op='INSERT' then
+   if new.stage=1 and new.status in ('new','waiting','due') and not new.approved and new.revision_id is null
+      and new.send_revision is null and new.first_body='' and new.final_body='' and new.generation_epoch=0
+      and new.first_sent_at is null and new.second_sent_at is null
+      and exists(select from public.mail_messages where id=new.original_id and startup_id=new.startup_id
+        and outreach_id=new.outreach_id and request_key='outreach:'||new.outreach_id and submission='SUBMITTED')
+   then return new; end if;
+ elsif (old.id,old.startup_id,old.outreach_id,old.original_id,old.original_sent_at,old.first_body,old.final_body)
+       is not distinct from (new.id,new.startup_id,new.outreach_id,new.original_id,new.original_sent_at,new.first_body,new.final_body)
+   and not (old.sync_blocked and not new.sync_blocked)
+   and (old.status=new.status or old.status in ('new','waiting','due')
+        or (old.status='paused' and new.status in ('replied','cancelled'))) then
+   if (old.stage,old.first_sent_at,old.second_sent_at,old.revision_id,old.approved,old.send_revision)
+      is not distinct from (new.stage,new.first_sent_at,new.second_sent_at,new.revision_id,new.approved,new.send_revision)
+   then return new; end if;
+   -- The delivery worker clears approval only after the exact authorized submission.
+   if old.status='due' and old.stage in (1,2) and old.approved and old.send_revision=old.revision_id
+     and new.stage=old.stage+1 and new.status in ('waiting','due') and new.revision_id is null
+     and not new.approved and new.send_revision is null
+     and exists(select from public.mail_messages where startup_id=old.startup_id and outreach_id=old.outreach_id
+       and request_key='followup:'||old.outreach_id||':'||old.stage and draft_revision_id=old.send_revision and submission='SUBMITTED')
+   then return new; end if;
+ end if;
+ raise exception 'Follow-up RPC required' using errcode='42501';
+end $$;
+revoke all on function public.guard_followup_state() from public,anon,authenticated,service_role;
+create trigger guard_followup_state before insert or update on public.followup_sequences
+ for each row execute function public.guard_followup_state();
+
+create or replace function public.followup_action(sid uuid,actor uuid,seq uuid,action text,payload jsonb)
+returns text language plpgsql security definer set search_path=pg_catalog,pg_temp as $$
+declare s public.followup_sequences; m public.mail_messages; d public.outreach_draft_revisions; content text; result text;
+begin
+ perform 1 from public.startups where id=sid and status='active' for update;
+ if not found or not exists(select from public.users where startup_id=sid and id=actor and role='owner' for share) then raise exception 'Denied'; end if;
+ select * into strict s from public.followup_sequences where startup_id=sid and id=seq for update;
  if s.stage is distinct from (payload->>'stage')::integer or s.revision_id is distinct from (payload->>'revisionId')::uuid
   or s.status not in ('new','waiting','due','paused') or s.lease_until>clock_timestamp() then return 'blocked'; end if;
  if action in ('pause','cancel') then
-  if s.send_revision is not null and email_accounting(sid,actor,s.send_revision,'cancel')<>'settled' then return 'blocked'; end if;
-  update followup_sequences set status=case action when 'pause' then 'paused' else 'cancelled' end,
+  if s.send_revision is not null and public.email_accounting(sid,actor,s.send_revision,'cancel')<>'settled' then return 'blocked'; end if;
+  update public.followup_sequences set status=case action when 'pause' then 'paused' else 'cancelled' end,
     approved=false,send_revision=null,revision_id=case when action='pause' then revision_id end,lease_id=null,lease_until=null where id=seq;
   return action;
  end if;
  if action='resume' and s.status='paused' then
   -- Older pauses discarded the pointer. Never reuse an approval or a send reservation.
-  select * into d from outreach_draft_revisions where startup_id=sid and outreach_id=s.outreach_id
+  select * into d from public.outreach_draft_revisions where startup_id=sid and outreach_id=s.outreach_id
     and stage=s.stage order by revision desc limit 1 for update;
   if d.approved_at is not null then
-   insert into outreach_draft_revisions(startup_id,outreach_id,stage,revision,subject,recipient,body,content_hash,context_snapshot,settings)
+   insert into public.outreach_draft_revisions(startup_id,outreach_id,stage,revision,subject,recipient,body,content_hash,context_snapshot,settings)
     values(sid,s.outreach_id,s.stage,d.revision+1,d.subject,d.recipient,d.body,d.content_hash,
       jsonb_build_object('original',s.original_id,'resumedFrom',d.id),d.settings) returning * into d;
   end if;
-  update followup_sequences set status='waiting',approved=false,send_revision=null,revision_id=d.id,
+  update public.followup_sequences set status='waiting',approved=false,send_revision=null,revision_id=d.id,
    first_body=case when stage=1 then coalesce(d.body,'') else first_body end,
    final_body=case when stage=2 then coalesce(d.body,'') else final_body end,next_at=greatest(next_at,clock_timestamp()),retry_at=null where id=seq;
   return action;
  end if;
  if s.stage>2 or s.status<>'due' or s.send_revision is not null or s.sync_blocked then return 'blocked'; end if;
- select * into strict m from mail_messages where id=s.original_id and startup_id=sid and submission='SUBMITTED';
+ select * into strict m from public.mail_messages where id=s.original_id and startup_id=sid and submission='SUBMITTED';
  if action='generate' or payload->>'operationKey' is not null then raise exception 'Managed AI application required' using errcode='42501'; end if;
  if action='edit' then
   content:=trim(payload->>'body');
   if coalesce(length(content),0) not between 1 and 10000 then return 'blocked'; end if;
-  insert into outreach_draft_revisions(startup_id,outreach_id,stage,revision,subject,recipient,body,content_hash,context_snapshot)
+  insert into public.outreach_draft_revisions(startup_id,outreach_id,stage,revision,subject,recipient,body,content_hash,context_snapshot)
    select sid,s.outreach_id,s.stage,coalesce(max(revision),0)+1,m.subject,m.recipient,content,
     encode(sha256(convert_to(jsonb_build_array(m.subject,m.recipient,content)::text,'UTF8')),'hex'),
     jsonb_build_object('original',m.id,'operation',payload->>'operationKey')
-   from outreach_draft_revisions where outreach_id=s.outreach_id and stage=s.stage returning * into d;
-  update followup_sequences set revision_id=d.id,approved=false,first_body=case when stage=1 then content else first_body end,
+   from public.outreach_draft_revisions where outreach_id=s.outreach_id and stage=s.stage returning * into d;
+  update public.followup_sequences set revision_id=d.id,approved=false,first_body=case when stage=1 then content else first_body end,
    final_body=case when stage=2 then content else final_body end where id=seq;
   return action;
  end if;
- if s.revision_id is null then return 'blocked'; end if;
+ if s.revision_id is null or not exists(select from public.outreach_draft_revisions r
+   where r.startup_id=sid and r.id=s.revision_id and r.outreach_id=s.outreach_id and r.stage=s.stage
+     and r.body=case when s.stage=1 then s.first_body else s.final_body end
+     and r.recipient=m.recipient and r.subject=m.subject
+     and not exists(select from public.outreach_draft_revisions x where x.outreach_id=s.outreach_id
+      and x.stage=s.stage and x.revision>r.revision) for share) then return 'blocked'; end if;
  if action='approve' and not s.approved then
-  update outreach_draft_revisions set approved_by=actor,approved_at=clock_timestamp()
+  update public.outreach_draft_revisions set approved_by=actor,approved_at=clock_timestamp()
    where id=s.revision_id and stage=s.stage and outreach_id=s.outreach_id and approved_at is null;
   if not found then return 'blocked'; end if;
-  update followup_sequences set approved=true where id=seq;
+  update public.followup_sequences set approved=true where id=seq;
   return action;
  end if;
  if action='send' and s.approved and payload->'confirm'='true'::jsonb then
-  result:=email_accounting(sid,actor,s.revision_id,'reserve',payload);
+  result:=public.email_accounting(sid,actor,s.revision_id,'reserve',payload);
   if result<>'reserved' then return result; end if;
-  update followup_sequences set send_revision=revision_id,next_at=clock_timestamp(),retry_at=null where id=seq;
+  update public.followup_sequences set send_revision=revision_id,next_at=clock_timestamp(),retry_at=null where id=seq;
   return action;
  end if;
  return 'blocked';
 end $$;
+
+revoke all on function public.followup_action(uuid,uuid,uuid,text,jsonb) from public,anon,authenticated;
+grant execute on function public.followup_action(uuid,uuid,uuid,text,jsonb) to service_role;
 
 -- P05: exact request lookup, including committed historical effects. No provider needed for recovery.
 create function public.followup_generation(sid uuid,actor uuid,seq uuid,stage_no integer,revision_id uuid,request_id uuid,development boolean,plan jsonb default null)

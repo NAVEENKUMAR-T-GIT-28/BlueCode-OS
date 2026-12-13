@@ -249,4 +249,10 @@ All tests below are planned, not executed.
 - Historical data access remains subject to applicable retention and report eligibility rules.
 - Proposed service/API names and error codes are design suggestions, not verified current implementation.
 
-No application code, hosted database, payment configuration or repository state has been changed. Implementation and runtime validation remain pending.
+The following local AI accounting contract supersedes the original proposal within its tested scope. Payment integration remains deferred.
+
+## Schema 38 AI accounting
+
+The [business application](BC-03-ai-intelligence.md#16-schema-38-business-applications) references the original `usage_events.id`. Execution settlement, measured tokens and cost stay with its original subscription, including late receipts. Replaying an applied effect requires authorized access and creates no usage. Expiry prevents new effects and preserves confirmed results. Suspension blocks recovery.
+
+Automatic recovery requires the original eligible period. Explicit recovery after renewal names the exact active subscription UUID and revalidates ownership, entitlement and business eligibility. A new permitted qualification unit belongs to the current eligible period. The `qualified:<prospect>` key deduplicates usage and an earlier-period charge retains the `REQUALIFICATION_POLICY_UNRESOLVED` hold. Draft generation reserves no email delivery. Existing explicit send accounting, plan prices and limits remain unchanged.

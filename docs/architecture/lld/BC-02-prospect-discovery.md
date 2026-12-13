@@ -87,4 +87,12 @@ DIS-06/07 depend on BC-03. Accounting and tenant safeguards must precede live pa
 ## Migration and release gates
 Audit current repository and provider documentation first. Reuse compatible schema, add only necessary fields/tables. Transactional upgrade and matching canonical fresh schema; preserve existing records, RLS, grants and tenant constraints. Backfill only evidenced ICP relationships. Mock provider tests before controlled live calls. No hosted migration, commit or push without approval.
 
-Open technical decisions: exact Hunter filters, credit semantics, licensing, retention, current schema and worker infrastructure, retry bounds, contact ranking tie-breakers, API contracts and BC-03 scoring methodology. Proposed physical fields and routes require verification. No source or database changes made. Meeting scheduling, SES, payment gateway and outreach implementation are out of scope.
+Open technical decisions: exact Hunter filters, credit semantics, licensing, retention, hosted deployment, retry bounds, contact ranking tie-breakers, API contracts and BC-03 scoring methodology. Proposed physical fields and routes require verification. Meeting scheduling, SES, payment gateway and outreach implementation are out of scope.
+
+## Schema 38 qualification recovery
+
+The [local BC-03 contract](BC-03-ai-intelligence.md#16-schema-38-business-applications) governs fit-only evaluation. Keep the original request key and exact workspace, Founder, job, item, prospect, observation, approved ICP revision and frozen criteria. Unknown company type stays unknown. Rubric v1 compares labels after ECMAScript trim, NFKC and Unicode lowercase. The pass threshold remains 70.
+
+A replacement worker calls `recover_discovery_fit` with its current job lease. It may apply a confirmed result in its original active period without inference or the old execution token. Stopped jobs, stale leases, changed evidence, suppressed domains and mismatched ICP revisions fail closed. Uncertain or missing results stay on hold. An authorized historical replay returns the recorded outcome.
+
+`apply_fit_application` derives the score from the protected result, updates the evaluation used by item progress and contact eligibility, consumes any permitted qualification unit and marks the application in one transaction. The legacy finish RPC handles deterministic and failed outcomes only. A stale jobless diagnostic publishes no score or supporting model evidence. See [renewal restrictions](BC-07-subscription-billing-management.md#schema-38-ai-accounting).

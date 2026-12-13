@@ -1,0 +1,565 @@
+// BlueCode OS | PostgreSQL schema 38 | local reliability | last hosted verification 35
+// 43 tables. Composite keys expand into column links grouped by FK constraint.
+// Required fields, defaults, checks and indexes are not fully represented.
+
+// Identity and workspace
+startups [icon: user, color: blue] {
+  id uuid pk
+  status text
+  created_at timestamptz
+}
+
+users [icon: user, color: blue] {
+  id uuid pk
+  startup_id uuid
+  name text
+  email text
+  created_at timestamptz
+}
+
+founder_sessions [icon: user, color: blue] {
+  id uuid pk
+  startup_id uuid
+  user_id uuid
+  created_at timestamptz
+}
+
+auth_challenges [icon: user, color: blue] {
+  id uuid pk
+  startup_id uuid
+  user_id uuid
+  created_at timestamptz
+  purpose text
+  delivery_state text
+  invalidated_at timestamptz
+}
+
+legal_acceptances [icon: user, color: blue] {
+  id uuid pk
+  startup_id uuid
+  user_id uuid
+  accepted_at timestamptz
+  created_at timestamptz
+}
+
+documents [icon: user, color: blue] {
+  id uuid pk
+  startup_id uuid
+  name text
+  created_at timestamptz
+}
+
+activities [icon: user, color: blue] {
+  id bigint pk
+  startup_id uuid
+  user_id uuid
+  kind text
+  created_at timestamptz
+}
+
+audit_events [icon: user, color: blue] {
+  id bigint pk
+  startup_id uuid
+  user_id uuid
+  created_at timestamptz
+}
+
+recovery_limits [icon: user, color: blue] {
+  action text pk
+  scope text pk
+  key_digest text pk
+  window_start timestamptz
+  hits int
+}
+
+// Subscription and accounting
+plans [icon: credit-card, color: green] {
+  code text pk
+  name text
+}
+
+subscriptions [icon: credit-card, color: green] {
+  id uuid pk
+  startup_id uuid
+  plan_code text
+  status text
+  created_at timestamptz
+  payment_reference text
+}
+
+usage_events [icon: credit-card, color: green] {
+  id bigint pk
+  startup_id uuid
+  user_id uuid
+  kind text
+  created_at timestamptz
+  operation_key text
+  outcome text
+  subscription_id uuid
+  allowance_category text
+  ai_request_hash text
+  ai_claim_hash bytea
+  ai_trace_id text
+  ai_claimed_at timestamptz
+  ai_dispatched_at timestamptz
+}
+
+// Discovery and AI
+ai_execution_results [icon: database, color: purple] {
+  execution_id bigint pk
+  result jsonb
+  created_at timestamptz
+}
+
+icps [icon: search, color: purple] {
+  id uuid pk
+  startup_id uuid
+  name text
+  created_at timestamptz
+}
+
+prospects [icon: search, color: purple] {
+  id uuid pk
+  startup_id uuid
+  icp_id uuid
+  domain text
+  created_at timestamptz
+}
+
+prospect_signals [icon: search, color: purple] {
+  id uuid pk
+  startup_id uuid
+  prospect_id uuid
+  created_at timestamptz
+}
+
+decision_makers [icon: search, color: purple] {
+  id uuid pk
+  startup_id uuid
+  prospect_id uuid
+  name text
+  email text
+  created_at timestamptz
+}
+
+discovery_jobs [icon: search, color: purple] {
+  id uuid pk
+  startup_id uuid
+  icp_id uuid
+  status text
+  created_at timestamptz
+}
+
+discovery_items [icon: search, color: purple] {
+  startup_id uuid
+  job_id uuid pk
+  prospect_id uuid pk
+}
+
+prospect_icps [icon: search, color: purple] {
+  startup_id uuid pk
+  prospect_id uuid pk
+  icp_id uuid pk
+  created_at timestamptz
+}
+
+prospect_evaluations [icon: search, color: purple] {
+  id uuid pk
+  startup_id uuid
+  prospect_id uuid
+  icp_id uuid
+  discovery_job_id uuid
+  status text
+  fit_score int
+  final_score int
+  operation_key text
+  created_at timestamptz
+}
+
+hunter_allowances [icon: search, color: purple] {
+  startup_id uuid pk
+  cycle timestamptz pk
+  kind text pk
+  item_hash text pk
+}
+
+hunter_requests [icon: search, color: purple] {
+  id bigint pk
+  startup_id uuid
+}
+
+hunter_suppressions [icon: search, color: purple] {
+  domain text pk
+}
+
+ai_business_applications [icon: database, color: purple] {
+  id uuid pk
+  startup_id uuid
+  founder_id uuid
+  kind text
+  operation_key text
+  workflow text
+  source_hash text
+  request_id uuid
+  prospect_id uuid
+  evaluation_id uuid
+  icp_id uuid
+  job_id uuid
+  batch_id uuid
+  item_index smallint
+  contact_id uuid
+  outreach_id uuid
+  sequence_id uuid
+  original_id uuid
+  stage smallint
+  source_revision_id uuid
+  execution_id bigint
+  state text
+  bound_at timestamptz
+  effect_revision_id uuid
+  applied_at timestamptz
+}
+
+// Outreach and Gmail
+outreach [icon: mail, color: orange] {
+  id uuid pk
+  startup_id uuid
+  prospect_id uuid
+  decision_maker_id uuid
+  status text
+  created_at timestamptz
+  batch_id uuid
+  evaluation_id uuid
+}
+
+outreach_batches [icon: mail, color: orange] {
+  id uuid pk
+  startup_id uuid
+  user_id uuid
+  status text
+  created_at timestamptz
+}
+
+outreach_draft_revisions [icon: mail, color: orange] {
+  id uuid pk
+  startup_id uuid
+  outreach_id uuid
+  stage smallint
+  approved_by uuid
+  created_at timestamptz
+}
+
+outreach_restrictions [icon: mail, color: orange] {
+  startup_id uuid pk
+  domain text pk
+  outreach_id uuid
+  created_at timestamptz
+}
+
+mailbox_connections [icon: mail, color: orange] {
+  startup_id uuid pk
+  provider text pk
+  email text
+  generation_identity uuid
+}
+
+gmail_oauth_states [icon: mail, color: orange] {
+  startup_id uuid pk
+  provider text pk
+  created_at timestamptz
+}
+
+campaign_templates [icon: mail, color: orange] {
+  id uuid pk
+  startup_id uuid
+  founder_id uuid
+  name text
+}
+
+campaign_deliveries [icon: mail, color: orange] {
+  id uuid pk
+  template_id uuid
+  prospect_id uuid
+  created_at timestamptz
+  status text
+  startup_id uuid
+}
+
+campaign_senders [icon: mail, color: orange] {
+  startup_id uuid pk
+}
+
+mail_messages [icon: mail, color: orange] {
+  id uuid pk
+  startup_id uuid
+  outreach_id uuid
+  created_at timestamptz
+  draft_revision_id uuid
+  accepted_at timestamptz
+}
+
+// Followups and tracking
+outreach_replies [icon: activity, color: yellow] {
+  id uuid pk
+  startup_id uuid
+  outreach_id uuid
+  created_at timestamptz
+}
+
+follow_ups [icon: activity, color: yellow] {
+  id uuid pk
+  startup_id uuid
+  outreach_id uuid
+  status text
+  created_at timestamptz
+}
+
+followup_sequences [icon: activity, color: yellow] {
+  id uuid pk
+  startup_id uuid
+  outreach_id uuid
+  original_id uuid
+  stage smallint
+  status text
+  revision_id uuid
+  send_revision uuid
+  generation_epoch bigint
+}
+
+email_events [icon: activity, color: yellow] {
+  id bigint pk
+  startup_id uuid
+  outreach_id uuid
+}
+
+mail_observations [icon: activity, color: yellow] {
+  message_id uuid pk
+  event_key text pk
+  kind text
+}
+
+// Admin
+admin_users [icon: shield, color: gray] {
+  id uuid pk
+  name text
+  email text
+  created_at timestamptz
+}
+
+admin_sessions [icon: shield, color: gray] {
+  id uuid pk
+  admin_user_id uuid
+  created_at timestamptz
+}
+
+admin_audit_events [icon: shield, color: gray] {
+  id bigint pk
+  admin_user_id uuid
+  created_at timestamptz
+}
+
+// Foreign key relationships
+// activities_startup_id_fkey: activities (startup_id) -> startups (id)
+activities.startup_id > startups.id
+// activities_user_id_fkey: activities (user_id, startup_id) -> users (id, startup_id)
+activities.user_id > users.id
+activities.startup_id > users.startup_id
+// admin_audit_events_admin_user_id_fkey: admin_audit_events (admin_user_id) -> admin_users (id)
+admin_audit_events.admin_user_id > admin_users.id
+// admin_sessions_admin_user_id_fkey: admin_sessions (admin_user_id) -> admin_users (id)
+admin_sessions.admin_user_id > admin_users.id
+// ai_business_applications_batch_id_startup_id_fkey: ai_business_applications (batch_id, startup_id) -> outreach_batches (id, startup_id)
+ai_business_applications.batch_id > outreach_batches.id
+ai_business_applications.startup_id > outreach_batches.startup_id
+// ai_business_applications_contact_id_prospect_id_startup_id_fkey: ai_business_applications (contact_id, prospect_id, startup_id) -> decision_makers (id, prospect_id, startup_id)
+ai_business_applications.contact_id > decision_makers.id
+ai_business_applications.prospect_id > decision_makers.prospect_id
+ai_business_applications.startup_id > decision_makers.startup_id
+// ai_business_applications_effect_revision_id_startup_id_fkey: ai_business_applications (effect_revision_id, startup_id) -> outreach_draft_revisions (id, startup_id)
+ai_business_applications.effect_revision_id > outreach_draft_revisions.id
+ai_business_applications.startup_id > outreach_draft_revisions.startup_id
+// ai_business_applications_evaluation_id_startup_id_fkey: ai_business_applications (evaluation_id, startup_id) -> prospect_evaluations (id, startup_id)
+ai_business_applications.evaluation_id > prospect_evaluations.id
+ai_business_applications.startup_id > prospect_evaluations.startup_id
+// ai_business_applications_execution_id_fkey: ai_business_applications (execution_id) -> usage_events (id)
+ai_business_applications.execution_id > usage_events.id
+// ai_business_applications_founder_id_startup_id_fkey: ai_business_applications (founder_id, startup_id) -> users (id, startup_id)
+ai_business_applications.founder_id > users.id
+ai_business_applications.startup_id > users.startup_id
+// ai_business_applications_icp_id_startup_id_fkey: ai_business_applications (icp_id, startup_id) -> icps (id, startup_id)
+ai_business_applications.icp_id > icps.id
+ai_business_applications.startup_id > icps.startup_id
+// ai_business_applications_job_id_prospect_id_fkey: ai_business_applications (job_id, prospect_id) -> discovery_items (job_id, prospect_id)
+ai_business_applications.job_id > discovery_items.job_id
+ai_business_applications.prospect_id > discovery_items.prospect_id
+// ai_business_applications_job_id_startup_id_fkey: ai_business_applications (job_id, startup_id) -> discovery_jobs (id, startup_id)
+ai_business_applications.job_id > discovery_jobs.id
+ai_business_applications.startup_id > discovery_jobs.startup_id
+// ai_business_applications_original_id_outreach_id_startup_i_fkey: ai_business_applications (original_id, outreach_id, startup_id) -> mail_messages (id, outreach_id, startup_id)
+ai_business_applications.original_id > mail_messages.id
+ai_business_applications.outreach_id > mail_messages.outreach_id
+ai_business_applications.startup_id > mail_messages.startup_id
+// ai_business_applications_outreach_id_startup_id_fkey: ai_business_applications (outreach_id, startup_id) -> outreach (id, startup_id)
+ai_business_applications.outreach_id > outreach.id
+ai_business_applications.startup_id > outreach.startup_id
+// ai_business_applications_prospect_id_startup_id_fkey: ai_business_applications (prospect_id, startup_id) -> prospects (id, startup_id)
+ai_business_applications.prospect_id > prospects.id
+ai_business_applications.startup_id > prospects.startup_id
+// ai_business_applications_sequence_id_fkey: ai_business_applications (sequence_id) -> followup_sequences (id)
+ai_business_applications.sequence_id > followup_sequences.id
+// ai_business_applications_source_revision_id_startup_id_fkey: ai_business_applications (source_revision_id, startup_id) -> outreach_draft_revisions (id, startup_id)
+ai_business_applications.source_revision_id > outreach_draft_revisions.id
+ai_business_applications.startup_id > outreach_draft_revisions.startup_id
+// ai_execution_results_execution_id_fkey: ai_execution_results (execution_id) -> usage_events (id)
+ai_execution_results.execution_id > usage_events.id
+// audit_events_startup_id_fkey: audit_events (startup_id) -> startups (id)
+audit_events.startup_id > startups.id
+// audit_events_user_id_fkey: audit_events (user_id) -> users (id)
+audit_events.user_id > users.id
+// auth_challenges_user_id_startup_id_fkey: auth_challenges (user_id, startup_id) -> users (id, startup_id)
+auth_challenges.user_id > users.id
+auth_challenges.startup_id > users.startup_id
+// campaign_deliveries_prospect_id_fkey: campaign_deliveries (prospect_id, startup_id) -> prospects (id, startup_id)
+campaign_deliveries.prospect_id > prospects.id
+campaign_deliveries.startup_id > prospects.startup_id
+// campaign_deliveries_template_id_fkey: campaign_deliveries (template_id, startup_id) -> campaign_templates (id, startup_id)
+campaign_deliveries.template_id > campaign_templates.id
+campaign_deliveries.startup_id > campaign_templates.startup_id
+// campaign_senders_startup_id_fkey: campaign_senders (startup_id) -> startups (id)
+campaign_senders.startup_id > startups.id
+// campaign_templates_founder_id_fkey: campaign_templates (founder_id, startup_id) -> users (id, startup_id)
+campaign_templates.founder_id > users.id
+campaign_templates.startup_id > users.startup_id
+// campaign_templates_startup_id_fkey: campaign_templates (startup_id) -> startups (id)
+campaign_templates.startup_id > startups.id
+// decision_makers_prospect_id_startup_id_fkey: decision_makers (prospect_id, startup_id) -> prospects (id, startup_id)
+decision_makers.prospect_id > prospects.id
+decision_makers.startup_id > prospects.startup_id
+// discovery_items_job_id_startup_id_fkey: discovery_items (job_id, startup_id) -> discovery_jobs (id, startup_id)
+discovery_items.job_id > discovery_jobs.id
+discovery_items.startup_id > discovery_jobs.startup_id
+// discovery_items_prospect_id_startup_id_fkey: discovery_items (prospect_id, startup_id) -> prospects (id, startup_id)
+discovery_items.prospect_id > prospects.id
+discovery_items.startup_id > prospects.startup_id
+// discovery_jobs_icp_id_startup_id_fkey: discovery_jobs (icp_id, startup_id) -> icps (id, startup_id)
+discovery_jobs.icp_id > icps.id
+discovery_jobs.startup_id > icps.startup_id
+// documents_startup_id_fkey: documents (startup_id) -> startups (id)
+documents.startup_id > startups.id
+// email_events_outreach_id_startup_id_fkey: email_events (outreach_id, startup_id) -> outreach (id, startup_id)
+email_events.outreach_id > outreach.id
+email_events.startup_id > outreach.startup_id
+// follow_ups_outreach_id_startup_id_fkey: follow_ups (outreach_id, startup_id) -> outreach (id, startup_id)
+follow_ups.outreach_id > outreach.id
+follow_ups.startup_id > outreach.startup_id
+// followup_sequences_original_id_fkey: followup_sequences (original_id, outreach_id, startup_id) -> mail_messages (id, outreach_id, startup_id)
+followup_sequences.original_id > mail_messages.id
+followup_sequences.outreach_id > mail_messages.outreach_id
+followup_sequences.startup_id > mail_messages.startup_id
+// followup_sequences_outreach_id_startup_id_fkey: followup_sequences (outreach_id, startup_id) -> outreach (id, startup_id)
+followup_sequences.outreach_id > outreach.id
+followup_sequences.startup_id > outreach.startup_id
+// followup_sequences_revision_id_startup_id_fkey: followup_sequences (revision_id, startup_id) -> outreach_draft_revisions (id, startup_id)
+followup_sequences.revision_id > outreach_draft_revisions.id
+followup_sequences.startup_id > outreach_draft_revisions.startup_id
+// followup_sequences_send_revision_startup_id_fkey: followup_sequences (send_revision, startup_id) -> outreach_draft_revisions (id, startup_id)
+followup_sequences.send_revision > outreach_draft_revisions.id
+followup_sequences.startup_id > outreach_draft_revisions.startup_id
+// founder_sessions_user_id_startup_id_fkey: founder_sessions (user_id, startup_id) -> users (id, startup_id)
+founder_sessions.user_id > users.id
+founder_sessions.startup_id > users.startup_id
+// gmail_oauth_states_startup_id_fkey: gmail_oauth_states (startup_id) -> startups (id)
+gmail_oauth_states.startup_id > startups.id
+// hunter_allowances_startup_id_fkey: hunter_allowances (startup_id) -> startups (id)
+hunter_allowances.startup_id > startups.id
+// hunter_requests_startup_id_fkey: hunter_requests (startup_id) -> startups (id)
+hunter_requests.startup_id > startups.id
+// icps_startup_id_fkey: icps (startup_id) -> startups (id)
+icps.startup_id > startups.id
+// legal_acceptances_startup_id_fkey: legal_acceptances (startup_id) -> startups (id)
+legal_acceptances.startup_id > startups.id
+// legal_acceptances_user_id_fkey: legal_acceptances (user_id, startup_id) -> users (id, startup_id)
+legal_acceptances.user_id > users.id
+legal_acceptances.startup_id > users.startup_id
+// mail_messages_draft_revision_id_startup_id_fkey: mail_messages (draft_revision_id, startup_id) -> outreach_draft_revisions (id, startup_id)
+mail_messages.draft_revision_id > outreach_draft_revisions.id
+mail_messages.startup_id > outreach_draft_revisions.startup_id
+// mail_messages_outreach_id_startup_id_fkey: mail_messages (outreach_id, startup_id) -> outreach (id, startup_id)
+mail_messages.outreach_id > outreach.id
+mail_messages.startup_id > outreach.startup_id
+// mail_messages_startup_id_fkey: mail_messages (startup_id) -> startups (id)
+mail_messages.startup_id > startups.id
+// mail_observations_message_id_fkey: mail_observations (message_id) -> mail_messages (id)
+mail_observations.message_id > mail_messages.id
+// mailbox_connections_startup_id_fkey: mailbox_connections (startup_id) -> startups (id)
+mailbox_connections.startup_id > startups.id
+// outreach_batch_id_startup_id_fkey: outreach (batch_id, startup_id) -> outreach_batches (id, startup_id)
+outreach.batch_id > outreach_batches.id
+outreach.startup_id > outreach_batches.startup_id
+// outreach_decision_maker_id_startup_id_fkey: outreach (decision_maker_id, prospect_id, startup_id) -> decision_makers (id, prospect_id, startup_id)
+outreach.decision_maker_id > decision_makers.id
+outreach.prospect_id > decision_makers.prospect_id
+outreach.startup_id > decision_makers.startup_id
+// outreach_evaluation_id_startup_id_fkey: outreach (evaluation_id, startup_id) -> prospect_evaluations (id, startup_id)
+outreach.evaluation_id > prospect_evaluations.id
+outreach.startup_id > prospect_evaluations.startup_id
+// outreach_prospect_id_startup_id_fkey: outreach (prospect_id, startup_id) -> prospects (id, startup_id)
+outreach.prospect_id > prospects.id
+outreach.startup_id > prospects.startup_id
+// outreach_batches_user_id_startup_id_fkey: outreach_batches (user_id, startup_id) -> users (id, startup_id)
+outreach_batches.user_id > users.id
+outreach_batches.startup_id > users.startup_id
+// outreach_draft_revisions_approved_by_startup_id_fkey: outreach_draft_revisions (approved_by, startup_id) -> users (id, startup_id)
+outreach_draft_revisions.approved_by > users.id
+outreach_draft_revisions.startup_id > users.startup_id
+// outreach_draft_revisions_outreach_id_startup_id_fkey: outreach_draft_revisions (outreach_id, startup_id) -> outreach (id, startup_id)
+outreach_draft_revisions.outreach_id > outreach.id
+outreach_draft_revisions.startup_id > outreach.startup_id
+// outreach_replies_outreach_id_startup_id_fkey: outreach_replies (outreach_id, startup_id) -> outreach (id, startup_id)
+outreach_replies.outreach_id > outreach.id
+outreach_replies.startup_id > outreach.startup_id
+// outreach_restrictions_outreach_id_startup_id_fkey: outreach_restrictions (outreach_id, startup_id) -> outreach (id, startup_id)
+outreach_restrictions.outreach_id > outreach.id
+outreach_restrictions.startup_id > outreach.startup_id
+// outreach_restrictions_startup_id_fkey: outreach_restrictions (startup_id) -> startups (id)
+outreach_restrictions.startup_id > startups.id
+// prospect_evaluations_discovery_job_id_startup_id_fkey: prospect_evaluations (discovery_job_id, startup_id) -> discovery_jobs (id, startup_id)
+prospect_evaluations.discovery_job_id > discovery_jobs.id
+prospect_evaluations.startup_id > discovery_jobs.startup_id
+// prospect_evaluations_icp_id_startup_id_fkey: prospect_evaluations (icp_id, startup_id) -> icps (id, startup_id)
+prospect_evaluations.icp_id > icps.id
+prospect_evaluations.startup_id > icps.startup_id
+// prospect_evaluations_prospect_id_startup_id_fkey: prospect_evaluations (prospect_id, startup_id) -> prospects (id, startup_id)
+prospect_evaluations.prospect_id > prospects.id
+prospect_evaluations.startup_id > prospects.startup_id
+// prospect_evaluations_startup_id_operation_key_fkey: prospect_evaluations (startup_id, operation_key) -> usage_events (startup_id, operation_key)
+prospect_evaluations.startup_id > usage_events.startup_id
+prospect_evaluations.operation_key > usage_events.operation_key
+// prospect_icps_icp_id_startup_id_fkey: prospect_icps (icp_id, startup_id) -> icps (id, startup_id)
+prospect_icps.icp_id > icps.id
+prospect_icps.startup_id > icps.startup_id
+// prospect_icps_prospect_id_startup_id_fkey: prospect_icps (prospect_id, startup_id) -> prospects (id, startup_id)
+prospect_icps.prospect_id > prospects.id
+prospect_icps.startup_id > prospects.startup_id
+// prospect_signals_prospect_id_startup_id_fkey: prospect_signals (prospect_id, startup_id) -> prospects (id, startup_id)
+prospect_signals.prospect_id > prospects.id
+prospect_signals.startup_id > prospects.startup_id
+// prospects_icp_id_startup_id_fkey: prospects (icp_id, startup_id) -> icps (id, startup_id)
+prospects.icp_id > icps.id
+prospects.startup_id > icps.startup_id
+// prospects_startup_id_fkey: prospects (startup_id) -> startups (id)
+prospects.startup_id > startups.id
+// subscriptions_plan_code_fkey: subscriptions (plan_code) -> plans (code)
+subscriptions.plan_code > plans.code
+// subscriptions_startup_id_fkey: subscriptions (startup_id) -> startups (id)
+subscriptions.startup_id > startups.id
+// usage_events_startup_id_fkey: usage_events (startup_id) -> startups (id)
+usage_events.startup_id > startups.id
+// usage_events_subscription_id_startup_id_fkey: usage_events (subscription_id, startup_id) -> subscriptions (id, startup_id)
+usage_events.subscription_id > subscriptions.id
+usage_events.startup_id > subscriptions.startup_id
+// usage_events_user_id_fkey: usage_events (user_id, startup_id) -> users (id, startup_id)
+usage_events.user_id > users.id
+usage_events.startup_id > users.startup_id
+// users_startup_id_fkey: users (startup_id) -> startups (id)
+users.startup_id > startups.id

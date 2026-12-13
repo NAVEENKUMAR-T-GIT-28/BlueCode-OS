@@ -482,3 +482,9 @@ Package numbering is a planning breakdown, not a rigid migration order: OUT-09 s
 8. Candidate tables, outbox, locking strategy, endpoint names, five-second interval, pagination/validation defaults are proposed engineering decisions, not approved physical implementation.
 
 **Completion status:** BC-04.01–BC-04.10 design discussion complete. Implementation, migrations, source verification and acceptance testing not performed. Production release not approved.
+
+## Schema 38 draft recovery
+
+An explicit Founder request registers the batch and every ordered evaluation/contact selection together before dispatch. The same key with reordered targets or changed settings is rejected. Retry the original request to read committed items, apply confirmed results without a provider and continue eligible unstarted items. Dispatched or uncertain items remain on hold.
+
+Regeneration requires the exact latest unapproved source revision. The application transaction rechecks Founder, entitlement, current lead, approved ICP, contact evidence and domain restrictions. It writes the stored draft, revision, business state and effect marker together. A later manual edit, approval or revocation cannot be overwritten by a stale result. Workspace imports cannot assert AI provenance. Manual review uses `outreach_revision`. Approval and explicit delivery authorization remain separate from generation. See [BC-03](BC-03-ai-intelligence.md#16-schema-38-business-applications).
