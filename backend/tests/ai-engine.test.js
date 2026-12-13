@@ -42,7 +42,8 @@ function setup({reserve,dispatch,settle,fetcher=async()=>answer()}={}) {
       assert.equal(args.claim_token,claim.token);
       return dispatch?dispatch(args):{data:'dispatching'};
     }
-    assert.equal(name,'settle_claimed_ai');
+    if(name==='retrieve_ai_execution_result')return {data:{status:'pending'}};
+    assert.equal(name,Object.hasOwn(args,'validated_result')?'complete_ai_execution':'settle_claimed_ai');
     ends.push(args);
     return settle?settle(args):{data:'settled'};
   }}});
@@ -85,7 +86,7 @@ test('lost evaluation save acknowledgement retains settled tokens and cannot rep
   await assert.rejects(qualifyProspect({...args,db}),/EVALUATION_RPC_REJECTED/);
   assert.deepEqual(calls,['begin_fit_evaluation','finish_fit_evaluation','begin_fit_evaluation']);
   assert.equal(completion.result.aiReceipt.usage.totalTokens,20);
-  assert.deepEqual(h.ends,[{...scope,claim_token:claim.token,final_state:'confirmed',receipt}]);
+  assert.deepEqual(h.ends,[{...scope,claim_token:claim.token,receipt,validated_result:output}]);
   assert.equal(h.dispatches.length,1);
 });
 
@@ -96,7 +97,7 @@ test('registered fit binds tenant, actor and prompt version and settles only act
   assert.deepEqual(run,{workflowId:request.workflowId,promptVersion:'1',
     provider:'ollama',model:'qwen3:4b',output,usage:{...receipt,costInr:0},observability:'delivered'});
   assert.deepEqual(h.starts,[{...scope,workflow:request.workflowId,version:'1',model:'qwen3:4b',request_hash:h.starts[0].request_hash,trace_id:traceId}]);
-  assert.deepEqual(h.ends,[{...scope,claim_token:claim.token,final_state:'confirmed',receipt}]);
+  assert.deepEqual(h.ends,[{...scope,claim_token:claim.token,receipt,validated_result:output}]);
   assert.deepEqual(h.dispatches,['/api/generate']);
 });
 
@@ -210,7 +211,7 @@ test('lost settlement acknowledgement preserves receipt and does not replay',asy
   const h=setup({settle:()=>{throw Error('lost acknowledgement');}});
   await assert.rejects(h.execute(request),{message:'AI_SETTLEMENT_UNCERTAIN',
     operationKey:request.operationKey,usage:{...receipt,costInr:0}});
-  assert.deepEqual(h.ends,[{...scope,claim_token:claim.token,final_state:'confirmed',receipt}]);
+  assert.deepEqual(h.ends,[{...scope,claim_token:claim.token,receipt,validated_result:output}]);
   await assert.rejects(h.execute(request),/AI_DUPLICATE_OPERATION/);
   assert.equal(h.dispatches.length,1);
   assert.equal(h.ends.length,1);

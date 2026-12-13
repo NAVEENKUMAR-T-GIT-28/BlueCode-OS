@@ -14,7 +14,7 @@ async function query(sql){
  return (await p).stdout.trim();
 }
 assert.equal(resolve(await query('show data_directory')),resolve(dir));
-assert.equal(await query("select bluecode_schema_version()=36 and inet_server_addr()='127.0.0.1'::inet;"),'t');
+assert.equal(await query("select bluecode_schema_version()=37 and inet_server_addr()='127.0.0.1'::inet;"),'t');
 assert.equal(await query("select has_function_privilege('service_role','public.discovery_step(uuid,uuid,uuid,uuid,text,jsonb)','EXECUTE') and not has_function_privilege('anon','public.discovery_step(uuid,uuid,uuid,uuid,text,jsonb)','EXECUTE') and not has_function_privilege('authenticated','public.discovery_step(uuid,uuid,uuid,uuid,text,jsonb)','EXECUTE');"),'t');
 assert.equal(await query("select has_table_privilege('service_role','public.gmail_oauth_states','SELECT,INSERT,DELETE') and not has_table_privilege('anon','public.gmail_oauth_states','SELECT') and not has_table_privilege('authenticated','public.gmail_oauth_states','SELECT');"),'t');
 const run=sql=>query('set role service_role; '+sql);
@@ -77,10 +77,10 @@ console.log('PASS',database,'lease fencing, blocked duplicate, recovery and dedu
 const {processDiscovery}=await import('../src/modules/prospects/services/discovery-worker.js');
 const {createEngine}=await import('../src/ai/runtime/engine.js');
 const {createAccounting}=await import('../src/ai/runtime/accounting.js');
-const objects=['payload','result','receipt'];
-const ids=['actor','sid','jid','token','job','iid','pid','eid'];
+const objects=['payload','result','receipt','validated_result'];
+const ids=['actor','sid','jid','token','job','iid','pid','eid','claim_token'];
 const db={rpc:async(name,args)=>{
- const params=Object.entries(args).map(([k,v])=>k+'=>'+(objects.includes(k)?json(v):"'"+v+"'"+(ids.includes(k)?'::uuid':'')));
+ const params=Object.entries(args).map(([k,v])=>k+'=>'+(objects.includes(k)?json(v):"'"+v+"'"+(ids.includes(k)?'::uuid':k==='execution_id'?'::bigint':'')));
  const result=await run('select to_jsonb(public.'+name+'('+params.join(',')+'));');
  return {data:result?JSON.parse(result):null};
 }};
@@ -115,7 +115,7 @@ async function managedReceipt(scope,op,workflow,model,receipt){
  const grant=JSON.parse(await run(`select claim_ai_execution(${scope},'${op}','${workflow}','1','${model}',repeat('a',64),repeat('b',32));`));
  assert.equal(grant.status,'claimed');
  assert.equal(await run(`select dispatch_ai_execution(${scope},'${op}','${grant.token}');`),'dispatching');
- assert.equal(await run(`select settle_claimed_ai(${scope},'${op}','${grant.token}','confirmed',${json(receipt)});`),'settled');
+ assert.equal(await run(`select complete_ai_execution(${scope},'${op}','${grant.token}',${json(receipt)},'{"fixture":true}');`),'settled');
 }
 const read=async(view,extra={})=>JSON.parse(await run(`select read_discovery(${identity},${json({view,icpId:iid,page:1,limit:25,development:true,...extra})});`));
 const leads=await read('leads');

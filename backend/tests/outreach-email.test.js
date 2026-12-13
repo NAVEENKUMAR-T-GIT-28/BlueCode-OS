@@ -74,7 +74,7 @@ test('Outreach owns Gmail submission, manual tracking, and previously mailed lin
     if(table==='outreach_batches')return respond({id:randomUUID()});
     if(table==='claim_ai_execution')return Response.json({status:'claimed',executionId:'123',token:randomUUID()});
     if(table==='dispatch_ai_execution')return Response.json('dispatching');
-    if(table==='settle_claimed_ai')return Response.json('settled');
+    if(['settle_claimed_ai','complete_ai_execution'].includes(table))return Response.json('settled');
     if(table==='gmail_mailbox_transition'){
       if(body.action==='begin')state=body.payload.state_hash;
       if(body.action==='consume')return Response.json(state===body.payload.state_hash);

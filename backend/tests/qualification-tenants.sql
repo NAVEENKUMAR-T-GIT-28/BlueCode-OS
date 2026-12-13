@@ -21,7 +21,7 @@ declare
  receipt jsonb:='{"inputTokens":1,"outputTokens":1,"totalTokens":2,"latencyMs":1}';
  finish jsonb:='{"status":"insufficient_data","fitScore":null}';
 begin
- assert current_user='service_role' and bluecode_schema_version()=36;
+ assert current_user='service_role' and bluecode_schema_version()=37;
  assert not exists(select from pg_class where oid in ('public.icps'::regclass,
    'public.prospects'::regclass,'public.prospect_icps'::regclass,'public.prospect_evaluations'::regclass,
    'public.usage_events'::regclass) and (not relrowsecurity
@@ -121,18 +121,18 @@ begin
    fence:=(granted->>'token')::uuid;
    assert dispatch_ai_execution(a,ua,op,fence)='dispatching';
  begin
-   perform settle_claimed_ai(a,ub,op,fence,'confirmed',receipt);
+   perform complete_ai_execution(a,ub,op,fence,receipt,'{"fixture":true}');
    assert false, 'Foreign actor settled usage';
  exception when insufficient_privilege then assert sqlerrm='Denied'; end;
  begin
-   perform settle_claimed_ai(b,ub,op,fence,'confirmed',receipt);
+   perform complete_ai_execution(b,ub,op,fence,receipt,'{"fixture":true}');
    assert false, 'Foreign tenant settled usage';
  exception when insufficient_privilege then assert sqlerrm='Denied'; end;
  assert (select outcome='pending' from usage_events where startup_id=a and operation_key=op);
  assert claim_ai_execution(a,ua,op,'intelligence.icp_fit','1','fixture',repeat('a',64),repeat('b',32))->>'status'='duplicate';
  perform cancel_founder_trial(a,ua);
- assert settle_claimed_ai(a,ua,op,fence,'confirmed',receipt)='settled';
- assert settle_claimed_ai(a,ua,op,fence,'confirmed',receipt)='duplicate';
+ assert complete_ai_execution(a,ua,op,fence,receipt,'{"fixture":true}')='settled';
+ assert complete_ai_execution(a,ua,op,fence,receipt,'{"fixture":true}')='duplicate';
  assert finish_fit_evaluation(a,ua,ev,jsonb_build_object('status','fit_passed','fitScore',80,
    'aiReceipt',jsonb_build_object('operationKey',op)))='SUBSCRIPTION_REQUIRED';
  assert (select status='fit_passed' and exact_fit_score=80 and qualification_blocked_reason='SUBSCRIPTION_REQUIRED'

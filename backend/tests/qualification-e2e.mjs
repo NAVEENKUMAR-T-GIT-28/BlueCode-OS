@@ -24,7 +24,7 @@ async function query(sql) {
   return (await child).stdout.trim();
 }
 assert.equal(resolve(await query('show data_directory')),resolve(dataDir));
-assert.equal(await query("select inet_server_addr()='127.0.0.1'::inet and bluecode_schema_version()=36;"),'t');
+assert.equal(await query("select inet_server_addr()='127.0.0.1'::inet and bluecode_schema_version()=37;"),'t');
 const run=sql=>query('set role service_role; '+sql);
 const json=async sql=>JSON.parse(await run(sql));
 // Encode even synthetic model output as data, never interpolate it as SQL.
@@ -34,13 +34,16 @@ const signatures={
   claim_ai_execution:['sid','actor','op','workflow','version','model','request_hash','trace_id'],
   dispatch_ai_execution:['sid','actor','op','claim_token'],
   settle_claimed_ai:['sid','actor','op','claim_token','final_state','receipt'],
+  complete_ai_execution:['sid','actor','op','claim_token','receipt','validated_result'],
+  retrieve_ai_execution_result:['sid','actor','op','execution_id','workflow','version','model','request_hash'],
   finish_fit_evaluation:['sid','actor','eid','result']
 };
 async function rpc(name,args) {
   assert.ok(Object.hasOwn(signatures,name));
   assert.deepEqual(Object.keys(args).sort(),[...signatures[name]].sort());
   const sqlArgs=signatures[name].map(k=>{
-    if(['receipt','result'].includes(k))return literal(JSON.stringify(args[k]))+'::jsonb';
+    if(['receipt','result','validated_result'].includes(k))return literal(JSON.stringify(args[k]))+'::jsonb';
+    if(k==='execution_id')return literal(args[k])+'::bigint';
     return literal(args[k])+(['sid','actor','pid','iid','job','eid','claim_token'].includes(k)?'::uuid':'');
   });
   return json(`select to_jsonb(public.${name}(${sqlArgs.join(',')}));`);
@@ -121,7 +124,7 @@ async function control(scenario) {
   const request=await prospect();
   const calls=[];
   const diagnostic={};
-  let eid,trace;
+  let eid,trace,originalPeriod;
   const db={rpc:async(name,args)=>{
     calls.push(name);
     if(name==='begin_fit_evaluation'){
@@ -130,7 +133,7 @@ async function control(scenario) {
       return {data};
     }
     const data=await rpc(name,args);
-    if ((scenario==='lost-settlement' && name==='settle_claimed_ai') ||
+    if ((scenario==='lost-settlement' && name==='complete_ai_execution') ||
         (scenario==='lost-finish' && name==='finish_fit_evaluation')) throw Error('simulated lost acknowledgement');
     return {data};
   }};
@@ -139,6 +142,7 @@ async function control(scenario) {
     fetcher:async(url,options)=>{
       calls.push('generate');
       const held=await ledger(eid);
+      originalPeriod=held.subscription_id;
       assert.equal(held.outcome,'pending');
       assert.equal(held.user_id,actor);
       assert.ok(held.ai_dispatched_at && held.ai_claimed_at);
@@ -164,6 +168,7 @@ async function control(scenario) {
       }
       if(scenario==='timeout')throw new DOMException('fixture','TimeoutError');
       return Response.json({done:true,done_reason:'stop',response:JSON.stringify(
+        scenario==='storage-invalid'?{...simulated,reasoning:'private\u0000fixture'}:
         scenario==='invalid-output'?{...simulated,evidenceReferences:['invented']}:simulated),
         prompt_eval_count:20,eval_count:10,total_duration:25000000});
     }
@@ -197,8 +202,7 @@ async function control(scenario) {
     }
   }};
   const pending=qualifyProspect({...request,db,engine:instrumented});
-  if(scenario==='lost-settlement')await assert.rejects(pending,/AI_SETTLEMENT_UNCERTAIN/);
-  else if(scenario==='lost-finish')await assert.rejects(pending,/EVALUATION_RPC_UNCERTAIN/);
+  if(scenario==='lost-finish')await assert.rejects(pending,/EVALUATION_RPC_UNCERTAIN/);
   else {
     const answer=await pending;
     if(live){
@@ -207,30 +211,34 @@ async function control(scenario) {
         persisted:(await evaluation(eid)).status,score:answer.result.fitScore,trace:observed,
         settlement:usage?.outcome,tokens:usage?.runtime_ai?.receipt?.totalTokens}));
     }
-    assert.equal(answer.status,['invalid-output','timeout'].includes(scenario)?'failed':'qualified');
+    assert.equal(answer.status,['invalid-output','storage-invalid','timeout'].includes(scenario)?'failed':'qualified');
   }
-  const expected=['begin_fit_evaluation','claim_ai_execution','dispatch_ai_execution','generate','settle_claimed_ai','trace'];
-  if(scenario!=='lost-settlement')expected.push('finish_fit_evaluation');
+  const failed=['invalid-output','storage-invalid','timeout'].includes(scenario);
+  const expected=['begin_fit_evaluation','claim_ai_execution','dispatch_ai_execution','generate',failed?'settle_claimed_ai':'complete_ai_execution'];
+  expected.push(...(scenario==='lost-settlement'?['retrieve_ai_execution_result']:['trace']),'finish_fit_evaluation');
   assert.deepEqual(calls,expected);
-  assert.equal(observed,'delivered');
+  assert.equal(observed,scenario==='lost-settlement'?'recovered':'delivered');
   const row=await evaluation(eid);
   const usage=await ledger(eid);
   const receipt=usage.runtime_ai.receipt;
+  if(scenario==='storage-invalid') {
+    assert.ok(originalPeriod);
+    assert.equal(usage.subscription_id,originalPeriod);
+    assert.deepEqual(receipt,{inputTokens:20,outputTokens:10,totalTokens:30,latencyMs:25});
+    assert.equal(await query(`select count(*) from ai_execution_results where execution_id=${usage.id};`),'0');
+  }
   assert.equal(usage.cost_inr,0);
   assert.equal(usage.units,0);
-  assert.equal(usage.outcome,scenario==='timeout'?'uncertain':scenario==='invalid-output'?'failed':'confirmed');
+  assert.equal(usage.outcome,scenario==='timeout'?'uncertain':failed?'failed':'confirmed');
   if(scenario==='timeout')assert.equal(receipt.totalTokens,null);
   else {
     assert.equal(receipt.totalTokens,receipt.inputTokens+receipt.outputTokens);
     assert.ok(receipt.totalTokens>0);
-    assert.equal(JSON.parse(trace['langfuse.observation.usage_details']).total,receipt.totalTokens);
+    if(scenario!=='lost-settlement')assert.equal(JSON.parse(trace['langfuse.observation.usage_details']).total,receipt.totalTokens);
   }
   const qualified=Number(await run(`select count(*) from usage_events where startup_id='${sid}'
      and operation_key='qualified:${request.prospectId}' and allowance_category='qualified' and units=1 and outcome='confirmed';`));
-  if(scenario==='lost-settlement'){
-    assert.equal(row.status,'fit_processing');
-    assert.equal(qualified,0);
-  } else if(['invalid-output','timeout'].includes(scenario)){
+  if(['invalid-output','storage-invalid','timeout'].includes(scenario)){
     assert.equal(row.status,'failed');
     assert.equal(row.exact_fit_score,null);
     assert.equal(qualified,0);
@@ -251,6 +259,6 @@ async function control(scenario) {
   }
   console.log('PASS',database,'synthetic evidence control',scenario,row.status,usage.outcome,receipt.totalTokens,'tokens',observed);
 }
-for(const scenario of ['accepted','invalid-output','timeout','lost-settlement','lost-finish'])await control(scenario);
+for(const scenario of ['accepted','invalid-output','storage-invalid','timeout','lost-settlement','lost-finish'])await control(scenario);
 if(liveBase)await control('local-ollama');
 assert.deepEqual(await evaluation(first.evaluationId),saved);

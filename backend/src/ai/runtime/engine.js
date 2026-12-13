@@ -1,3 +1,4 @@
+import {isDeepStrictEqual} from 'node:util';
 import {createHash,randomBytes} from 'node:crypto';
 import {createOllama} from './ollama.js';
 import {normalizeUsage} from './provider.js';
@@ -6,6 +7,40 @@ import {getWorkflow} from './workflows.js';
 // Shared within one Node process, including separately constructed engines.
 let busy = false;
 const safeCodes = new Set(['AI_BUSY','AI_INVALID_RESPONSE','AI_PROVIDER_ERROR','AI_INVALID_INPUT']);
+// Match octet_length(result::text) for PostgreSQL JSONB, including spaces
+// after separators, escaped text and the expanded decimal form of numbers.
+function storageCompatible(output) {
+  let remaining=262144;
+  function spend(bytes) { remaining-=bytes; return remaining>=0; }
+  function stringFits(value) {
+    return value.length<=remaining && !value.includes('\0') && value.isWellFormed() &&
+      spend(Buffer.byteLength(JSON.stringify(value)));
+  }
+  function fits(value) {
+    if (typeof value==='string') return stringFits(value);
+    if (value===null || typeof value==='boolean') return spend(String(value).length);
+    if (typeof value==='number' && Number.isFinite(value)) {
+      const [digits,exp]=Math.abs(value).toString().split('e');
+      if (!exp) return spend(String(value).length);
+      const length=Number(exp)>0 ? Number(exp)+1 : 1-Number(exp)+digits.replace('.','').length;
+      return spend(length+Number(value<0));
+    }
+    if (typeof value!=='object' || !spend(2)) return false;
+    const array=Array.isArray(value);
+    if (!array && Object.getPrototypeOf(value)!==Object.prototype) return false;
+    const keys=Object.keys(value);
+    if (array && keys.length!==value.length) return false;
+    if (!spend(2*Math.max(0,keys.length-1))) return false;
+    for (const key of keys) {
+      if (!array && (!stringFits(key) || !spend(2))) return false;
+      if (!fits(value[key])) return false;
+    }
+    return true;
+  }
+  try {
+    return !!output && typeof output==='object' && !Array.isArray(output) && Object.keys(output).length>0 && fits(output);
+  } catch { return false; }
+}
 function prepare(workflow, input) {
   try {
     if (workflow.validateInput(input)) {
@@ -31,22 +66,44 @@ export function createEngine({provider = createOllama(), observability = createO
     busy = true;
     const startedAt = new Date().toISOString();
     let outcome, failure, claim, dispatched = false;
+    const identity={operationKey,workflowId,promptVersion:workflow.version,model,requestHash};
+    async function recover(executionId, state) {
+      const recovered=await accounting.retrieve(user,{...identity,executionId});
+      if (recovered.status !== 'completed') return null;
+      if (recovered.executionId!==executionId || !['claimed','dispatching','uncertain','confirmed'].includes(state) ||
+          !workflow.validateOutput(recovered.result) || !storageCompatible(recovered.result)) throw new Error('AI_ACCOUNTING_UNAVAILABLE');
+      return {workflowId,promptVersion:workflow.version,provider:name,model,
+        output:structuredClone(recovered.result),usage:normalizeUsage(recovered.receipt,name),
+        traceId:recovered.traceId,observability:'recovered'};
+    }
     try {
       if (billable) {
-        claim = await accounting.reserve(user,{operationKey,workflowId,promptVersion:workflow.version,model,provider:name,requestHash,traceId});
+        try { claim = await accounting.reserve(user,{...identity,provider:name,traceId}); }
+        catch (error) {
+          if (error?.message !== 'AI_DUPLICATE_OPERATION' || !error.executionId) throw error;
+          const recovered=await recover(error.executionId,error.executionState);
+          if (recovered) return recovered;
+          throw error;
+        }
         // Do not infer on a missing, rejected or lost dispatch acknowledgement.
         await accounting.dispatch(user,{operationKey,token:claim.token});
       }
       dispatched = true;
       const result = await provider.generate({prompt,schema:workflow.schema,traceId});
       if ((name && result?.provider !== name) || (model && result?.model !== model) ||
-          !workflow.validateOutput(result?.content)) throw Object.assign(new Error('AI_INVALID_RESPONSE'),{usage:result?.usage});
+          !workflow.validateOutput(result?.content) || !storageCompatible(result.content)) throw Object.assign(new Error('AI_INVALID_RESPONSE'),{usage:result?.usage});
       outcome = {workflowId,promptVersion:workflow.version,provider:result.provider,model:result.model,
         output:structuredClone(result.content),usage:normalizeUsage(result.usage,name),traceId};
-      if (billable) await accounting.settle(user,{operationKey,token:claim.token,state:'confirmed',usage:outcome.usage});
+      if (billable) await accounting.complete(user,{operationKey,token:claim.token,usage:outcome.usage,output:outcome.output});
       return outcome;
     } catch (error) {
       if (!dispatched) throw error;
+      if (outcome && claim) {
+        try {
+          const recovered=await recover(claim.executionId,'dispatching');
+          if (recovered && recovered.traceId===outcome.traceId && isDeepStrictEqual(recovered.output,outcome.output) && isDeepStrictEqual(recovered.usage,outcome.usage)) { outcome=undefined; dispatched=false; return recovered; }
+        } catch { /* No repeat inference or settlement on ambiguous completion. */ }
+      }
       if (outcome) { failure = Object.assign(new Error('AI_SETTLEMENT_UNCERTAIN'),{usage:outcome.usage,operationKey}); outcome = undefined; throw failure; }
       const code = error?.name === 'TimeoutError' || error?.name === 'AbortError' ? 'AI_TIMEOUT' : safeCodes.has(error?.message) ? error.message : 'AI_PROVIDER_ERROR';
       failure = Object.assign(new Error(code),{usage:normalizeUsage(error?.usage,name)});

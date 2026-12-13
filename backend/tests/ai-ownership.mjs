@@ -10,7 +10,7 @@ export async function verifyOwnership({database,query,run,race}) {
   const claim=(op,who=scope)=>`claim_ai_execution(${who},'${op}','outreach.generate','1','fixture',repeat('a',64),repeat('b',32))`;
   const get=async op=>JSON.parse(await run('select '+claim(op)+';'));
   const dispatch=(op,token)=>`select dispatch_ai_execution(${scope},'${op}','${token}');`;
-  const settle=(op,token,state)=>`select settle_claimed_ai(${scope},'${op}','${token}','${state}',${receipt});`;
+  const settle=(op,token,state)=>state==='confirmed'?`select complete_ai_execution(${scope},'${op}','${token}',${receipt},'{"fixture":true}');`:`select settle_claimed_ai(${scope},'${op}','${token}','${state}',${receipt});`;
   const where=op=>`where startup_id=${sid} and operation_key='${op}'`;
   const rejected=(sql,pattern=/Denied|ownership RPC required|Immutable|Retain AI|permission denied for function settle_ai_execution/)=>assert.rejects(run(sql),pattern);
   await run(`
@@ -61,6 +61,33 @@ export async function verifyOwnership({database,query,run,race}) {
     assert.equal(await run("select to_jsonb(usage_events) "+prior),historical);
   }
   console.log('PASS',database,'legacy RPC, allowance and direct role bypasses blocked');
+  const b2=await get('b2-completion-race');
+  assert.equal(await run(dispatch('b2-completion-race',b2.token)),'dispatching');
+  const completion=`select complete_ai_execution(${scope},'b2-completion-race','${b2.token}',${receipt},'{"draft":"race"}');`;
+  await race('B2 atomic completion',completion,completion,['settled','duplicate']);
+  assert.equal(await query(`select count(*)=1 and bool_and(r.result='{"draft":"race"}'::jsonb and u.outcome='confirmed' and u.subscription_id=${sub} and u.runtime_ai->'receipt'=${receipt}::jsonb) from ai_execution_results r join usage_events u on u.id=r.execution_id where u.id=${b2.executionId};`),'t');
+  for(const role of ['anon','authenticated','service_role']) {
+    for(const statement of [`insert into ai_execution_results(execution_id,result) values(${b2.executionId},'{}')`,`update ai_execution_results set result='{}' where execution_id=${b2.executionId}`,`delete from ai_execution_results where execution_id=${b2.executionId}`]) {
+      await assert.rejects(query(`set role ${role}; ${statement};`),/permission denied/);
+    }
+  }
+  console.log('PASS',database,'B2 concurrent result and accounting, direct mutation denied');
+  // Race an authorized reader against atomic completion on a separate execution.
+  const recoveryOp='b2-recovery-race';
+  const recoveryClaim=await get(recoveryOp);
+  assert.equal(await run(dispatch(recoveryOp,recoveryClaim.token)),'dispatching');
+  const recover=`retrieve_ai_execution_result(${scope},'${recoveryOp}',${recoveryClaim.executionId},'outreach.generate','1','fixture',repeat('a',64))`;
+  const finish=`select complete_ai_execution(${scope},'${recoveryOp}','${recoveryClaim.token}',${receipt},'{"draft":"recovery"}');`;
+  await race('B2 completion versus retrieval',finish,`select ${recover}->>'status';`,['settled','completed']);
+  const before=await row(recoveryOp);
+  const expected={status:'completed',executionId:recoveryClaim.executionId,result:{draft:'recovery'},receipt:JSON.parse(receipt.slice(1,-1)),traceId:'b'.repeat(32)};
+  const readers=await Promise.all(Array.from({length:4},()=>run(`select ${recover};`)));
+  for(const reader of readers) assert.deepEqual(JSON.parse(reader),expected);
+  assert.equal(await row(recoveryOp),before);
+  assert.equal(await query(`select count(*) from ai_execution_results where execution_id=${recoveryClaim.executionId};`),'1');
+  console.log('PASS',database,'B2 P04 concurrent recovery returns one immutable result without accounting mutation');
+
+
   await discoveryRaces({run,race,sid,actor,id});
 
   const competing="select "+claim('race')+"->>'status';";

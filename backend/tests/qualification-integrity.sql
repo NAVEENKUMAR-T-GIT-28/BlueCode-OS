@@ -19,7 +19,7 @@ declare
  "geography":"India","pain_points":"Time","target_company_types":"B2B","objective":"Book qualified discovery conversations"}';
  granted jsonb; fence uuid; fn regprocedure; bad jsonb; boundary numeric;
 begin
- assert public.bluecode_schema_version()=36;
+ assert public.bluecode_schema_version()=37;
  assert to_regprocedure('public.begin_fit_evaluation(uuid,uuid,uuid,uuid,uuid,timestamptz,text,jsonb)') is null;
  foreach fn in array array['public.begin_fit_evaluation(uuid,uuid,uuid,uuid,uuid,text)'::regprocedure,
    'public.finish_fit_evaluation(uuid,uuid,uuid,jsonb)'::regprocedure,
@@ -221,8 +221,8 @@ begin
    fence:=(granted->>'token')::uuid;
    assert dispatch_ai_execution(sid,actor,op,fence)='dispatching';
    assert claim_ai_execution(sid,actor,op,'intelligence.icp_fit','1','fixture',repeat('a',64),repeat('b',32))->>'status'='duplicate';
-   assert settle_claimed_ai(sid,actor,op,fence,'confirmed',receipt)='settled';
-   assert settle_claimed_ai(sid,actor,op,fence,'confirmed',receipt)='duplicate';
+   assert complete_ai_execution(sid,actor,op,fence,receipt,'{"fixture":true}')='settled';
+   assert complete_ai_execution(sid,actor,op,fence,receipt,'{"fixture":true}')='duplicate';
    if n=3 then
      assert reserve_allowance(sid,actor,'held','qualified',199,0)='reserved';
    end if;
@@ -265,7 +265,7 @@ begin
    assert granted->>'status'='claimed';
    fence:=(granted->>'token')::uuid;
    assert dispatch_ai_execution(sid,actor,op,fence)='dispatching';
-   assert settle_claimed_ai(sid,actor,op,fence,'confirmed',receipt)='settled';
+   assert complete_ai_execution(sid,actor,op,fence,receipt,'{"fixture":true}')='settled';
    r:=jsonb_build_object('status',case when boundary>=70 then 'fit_passed' else 'fit_failed' end,
       'fitScore',boundary,'aiReceipt',jsonb_build_object('operationKey',op));
    assert finish_fit_evaluation(sid,actor,eid,r)=(case when boundary>=70 then 'qualified' else 'fit_failed' end);

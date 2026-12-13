@@ -10,7 +10,7 @@ if ($EmailOnly) {
 $ErrorActionPreference='Stop'
 $PSNativeCommandUseErrorActionPreference=$false
 Set-Location (Join-Path $PSScriptRoot '..')
-if ((git rev-parse --show-toplevel) -ne "$env:USERPROFILE/Downloads/Bluecode-OS".Replace('\','/')) { throw 'Unexpected repository' }
+if ((git rev-parse --show-toplevel) -ne (Split-Path (Get-Location).Path -Parent).Replace('\','/')) { throw 'Unexpected repository' }
 if ((git branch --show-current) -ne 'main') { throw 'Expected main branch' }
 $schema21='56ae790:backend/supabase/01_schema.sql'
 if ((git cat-file -t $schema21) -ne 'blob' -or $LASTEXITCODE -ne 0) { throw "Missing historical schema: $schema21" }
@@ -72,7 +72,8 @@ $recovery=(Get-Content -Raw supabase/upgrade_32_to_33.sql).Replace("`r","").Trim
 $lifecycle=(Get-Content -Raw supabase/upgrade_33_to_34.sql).Replace("`r","").TrimEnd()
 $accounting=(Get-Content -Raw supabase/upgrade_34_to_35.sql).Replace("`r","").TrimEnd()
 $ownership=(Get-Content -Raw supabase/upgrade_35_to_36.sql).Replace("`r","").TrimEnd()
-if (!$canonical.Contains($upgrade) -or !$canonical.Contains($next) -or !$canonical.Contains($latest) -or !$canonical.Contains($oauth) -or !$canonical.Contains($mailbox) -or !$canonical.Contains($emailUsage) -or !$canonical.Contains($revisions) -or !$canonical.Contains($conversation) -or !$canonical.Contains($followups) -or !$canonical.Contains($analytics) -or !$canonical.Contains($recovery) -or !$canonical.Contains($lifecycle) -or !$canonical.Contains($accounting) -or !$canonical.EndsWith($ownership,[StringComparison]::Ordinal)) {throw 'Schema and upgrade differ'}
+$results=(Get-Content -Raw supabase/upgrade_36_to_37.sql).Replace("`r","").TrimEnd()
+if (!$canonical.Contains($upgrade) -or !$canonical.Contains($next) -or !$canonical.Contains($latest) -or !$canonical.Contains($oauth) -or !$canonical.Contains($mailbox) -or !$canonical.Contains($emailUsage) -or !$canonical.Contains($revisions) -or !$canonical.Contains($conversation) -or !$canonical.Contains($followups) -or !$canonical.Contains($analytics) -or !$canonical.Contains($recovery) -or !$canonical.Contains($lifecycle) -or !$canonical.Contains($accounting) -or !$canonical.Contains($ownership) -or !$canonical.EndsWith($results,[StringComparison]::Ordinal)) {throw 'Schema and upgrade differ'}
 
 $name='bc03-3a3-'+[guid]::NewGuid().ToString('N')
 $root=Join-Path $env:TEMP $name
@@ -198,6 +199,14 @@ select settle_ai_execution(:'tenant',:'founder','legacy-'||state,state,'{"inputT
  $repeat36=psql @pgArgs -d upgrade_test -f supabase/upgrade_35_to_36.sql 2>&1
  if ($LASTEXITCODE -eq 0 -or "$repeat36" -notmatch 'Expected schema 35') {throw 'Repeat upgrade 36'}
  'PASS schema 35 historical AI operations retained and repeated migration refused'
+ $before37=psql @pgArgs -d upgrade_test -Atc $usageHistory
+ Assert-LocalCommand
+ psql @pgArgs -d upgrade_test -q -f supabase/upgrade_36_to_37.sql
+ Assert-LocalCommand
+ $after37=psql @pgArgs -d upgrade_test -Atc $usageHistory
+ Assert-LocalCommand
+ if ($before37 -ne $after37) {throw 'Migration 37 changed historical usage'}
+ 'PASS B2 schema 37 historical accounting unchanged'
  $retained=psql @pgArgs -d upgrade_test -Atc $history
  Assert-LocalCommand
  if (!$prior -or $prior -ne $retained) {throw 'Migration changed evaluation history'}
@@ -208,6 +217,9 @@ select settle_ai_execution(:'tenant',:'founder','legacy-'||state,state,'{"inputT
    $after=psql @pgArgs -d $database -Atc $catalog
    Assert-LocalCommand
    if(!$before -or $before -ne $after){throw 'Catalog changed'}
+   Write-Host "B2 focused SQL: $database"
+   psql @pgArgs -d $database -f tests/ai-execution-results.sql
+   Assert-LocalCommand
    if ($OwnershipOnly) {
      psql @pgArgs -d $database -f tests/subscription-accounting.sql -f tests/qualification-integrity.sql -f tests/qualification-tenants.sql
      Assert-LocalCommand
@@ -248,6 +260,21 @@ select settle_ai_execution(:'tenant',:'founder','legacy-'||state,state,'{"inputT
    }
    Assert-LocalCommand
  }
+ # Reapply only on the disposable upgrade path, after committed execution fixtures.
+ $snapshot37=@'
+select public.bluecode_schema_version(),
+ (select md5(jsonb_agg(to_jsonb(u) order by u.id)::text) from public.usage_events u),
+ (select md5(jsonb_agg(to_jsonb(r) order by r.execution_id)::text) from public.ai_execution_results r);
+'@
+ $saved37=psql @pgArgs -d upgrade_test -Atc $snapshot37
+ Assert-LocalCommand
+ if ($saved37 -notmatch '^37\|[a-f0-9]{32}\|' -or ($OwnershipOnly -and $saved37.EndsWith('|'))) { throw 'Missing schema 37 replay fixtures' }
+ $repeat37=psql @pgArgs -d upgrade_test -f supabase/upgrade_36_to_37.sql 2>&1
+ if ($LASTEXITCODE -eq 0 -or ($repeat37 -join ' ') -notmatch 'Expected schema 36') { throw 'Expected schema 37 replay rejection at schema 36 precondition' }
+ $after37=psql @pgArgs -d upgrade_test -Atc $snapshot37
+ Assert-LocalCommand
+ if ($after37 -cne $saved37) { throw 'Schema 37 replay changed version, accounting or results' }
+ Write-Host 'PASS schema 37 replay rejected (Expected schema 36), version, accounting and results unchanged'
  if ($RecoveryOnly -or $OwnershipOnly) { return }
  $repeat=psql @pgArgs -d upgrade_test -f supabase/upgrade_22_to_23.sql 2>&1
  if ($LASTEXITCODE -eq 0 -or "$repeat" -notmatch 'Expected schema 22') { throw 'Incorrect migration precondition' }

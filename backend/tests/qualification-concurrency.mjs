@@ -21,7 +21,7 @@ async function query(sql) {
   return stdout.trim();
 }
 assert.equal(resolve(await query('show data_directory')),resolve(dataDir));
-assert.equal(await query("select inet_server_addr()='127.0.0.1'::inet and bluecode_schema_version()=36"),'t');
+assert.equal(await query("select inet_server_addr()='127.0.0.1'::inet and bluecode_schema_version()=37"),'t');
 const service="set role service_role; set statement_timeout='15s';";
 const run=sql=>query(service+sql);
 
@@ -92,6 +92,9 @@ assert.equal(await run(`select count(*) from prospect_evaluations where startup_
 assert.equal(await run(`select count(*) from usage_events where startup_id=${sid};`),'0');
 
 // Separate complete, synthetic ledger controls. Production snapshots remain unchanged.
+const recoveredOutput={status:'evaluated',businessRelevanceScore:50,confidence:80,reasoning:'Synthetic',evidenceReferences:['company_description','founder_offering'],missingInformation:[]};
+const recoveredReceipt={inputTokens:10,outputTokens:5,totalTokens:15,latencyMs:25};
+assert.ok(fitWorkflow.validateOutput(recoveredOutput));
 async function ledgerFixture() {
   const company=uuid(),eid=randomUUID(),op=`fit:${eid}`;
   await run(`
@@ -112,8 +115,7 @@ async function ledgerFixture() {
   assert.equal(await run(`select dispatch_ai_execution(${identity},'${op}','${winner.token}');`),'dispatching');
   return {
     eid,company,op,input,token:winner.token,
-    settle:`select settle_claimed_ai(${identity},'${op}','${winner.token}','confirmed',
-      '{"inputTokens":10,"outputTokens":5,"totalTokens":15,"latencyMs":25}');`,
+    settle:`select complete_ai_execution(${identity},'${op}','${winner.token}','{"inputTokens":10,"outputTokens":5,"totalTokens":15,"latencyMs":25}','${JSON.stringify(recoveredOutput)}');`,
     finish:`select finish_fit_evaluation(${identity},'${eid}',
       '{"status":"fit_passed","fitScore":70,"confidence":80,"reason":"Synthetic","components":{"relevance":50},
         "evidenceReferences":["company_description"],"aiReceipt":{"operationKey":"${op}"}}');`
@@ -131,7 +133,18 @@ async function assertNoReplay(outcome) {
   assert.equal(await run(`select count(*)=1 and bool_and(operation_key='${active.op}'
     and allowance_category='ai' and outcome='${outcome}' and units=0)
     from usage_events where startup_id=${sid};`),'t');
+  let executionId, retrievals=0;
   const accounting=createAccounting({db:{rpc:async(name,args)=>{
+    if(name==='retrieve_ai_execution_result') {
+      retrievals++;
+      assert.match(args.request_hash,/^[a-f0-9]{64}$/);
+      assert.match(args.execution_id,/^[1-9]\d*$/);
+      assert.deepEqual(args,{sid:user.startupId,actor:user.id,op:active.op,execution_id:executionId,
+        workflow:'intelligence.icp_fit',version:'1',model:'fixture',request_hash:args.request_hash});
+      const data=JSON.parse(await run(`select retrieve_ai_execution_result(${identity},'${active.op}',${args.execution_id},'intelligence.icp_fit','1','fixture','${args.request_hash}');`));
+      assert.deepEqual(data,outcome==='confirmed'?{status:'completed',executionId:args.execution_id,result:recoveredOutput,receipt:recoveredReceipt,traceId:'b'.repeat(32)}:{status:outcome});
+      return {data};
+    }
     assert.equal(name,'claim_ai_execution');
     assert.match(args.request_hash,/^[a-f0-9]{64}$/);
     assert.match(args.trace_id,/^[a-f0-9]{32}$/);
@@ -140,13 +153,21 @@ async function assertNoReplay(outcome) {
     const data=JSON.parse(await run(`select claim_ai_execution(${identity},'${active.op}','intelligence.icp_fit','1','fixture','${args.request_hash}','${args.trace_id}');`));
     assert.equal(data.state,outcome==='pending'?'dispatching':outcome);
     assert.equal(data.outcome,outcome);
+    executionId=data.executionId;
     return {data};
   }}});
   const engine=createEngine({accounting,observability:{record:async()=> 'disabled'},
     provider:{name:'ollama',model:'fixture',generate:async()=>{dispatches++; throw Error('Unexpected redispatch');}}});
-  await assert.rejects(engine.execute({workflowId:'intelligence.icp_fit',input,user,operationKey:active.op}),
-    {message:'AI_DUPLICATE_OPERATION'});
+  const execute=()=>engine.execute({workflowId:'intelligence.icp_fit',input,user,operationKey:active.op});
+  if(outcome==='confirmed') {
+    const recovered=await execute();
+    assert.deepEqual(recovered.output,recoveredOutput);
+    for(const [key,value] of Object.entries(recoveredReceipt)) assert.equal(recovered.usage[key],value);
+    assert.equal(recovered.traceId,'b'.repeat(32));
+    assert.equal(recovered.observability,'recovered');
+  } else await assert.rejects(execute(),{message:'AI_DUPLICATE_OPERATION'});
   assert.equal(dispatches,0);
+  assert.equal(retrievals,1);
   assert.equal(await run(expectError(`begin_fit_evaluation(${identity},${active.company},${iid},null,'recover')`,
     'Duplicate evaluation')),'rejected');
 }
@@ -162,6 +183,7 @@ console.log('PASS',database,'pending and uncertain recovery: zero dispatches, pr
 // A recovered receipt, never a second inference, supplies the terminal outcome.
 await race('AI settlement',active.settle,active.settle,['settled','duplicate']);
 await assertNoReplay('confirmed');
+console.log('PASS',database,'confirmed recovery: original output, receipt and trace without redispatch');
 await assert.rejects(run(active.settle.replace('"latencyMs":25','"latencyMs":26')),
   e=>e.stderr.includes('Receipt already settled'));
 await race('qualification settlement',active.finish,active.finish,['qualified','duplicate']);
