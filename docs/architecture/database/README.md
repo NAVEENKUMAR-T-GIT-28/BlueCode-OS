@@ -1,22 +1,22 @@
 # BlueCode OS - Database Architecture
 
-## Current schema 33
+## Current schema 35
 
-PostgreSQL / Supabase. Schema 33 was migrated to the hosted database and password recovery was verified live. Source checkpoint: `ccf0bf7` (`checkpoint/bc01-schema-33`).
+PostgreSQL / Supabase. Schema 35 is hosted; lifecycle RPC permissions and readiness verified. Stable baseline `cd7c3a7`; BC-07 checkpoint pending promotion.
 
-The authoritative definition is [01_schema.sql](../../../backend/supabase/01_schema.sql). Schema 33 adds `recovery_limits` and three `auth_challenges` columns: `purpose`, `delivery_state`, `invalidated_at`.
+The authoritative definition is [01_schema.sql](../../../backend/supabase/01_schema.sql). Schema 34 adds `subscriptions.payment_reference` (unique, nullable) and lifecycle RPCs. Schema 35 adds a reservation identity trigger and updates allowance functions; no new tables or foreign keys. Schema 33 recovery tables and fields remain.
 
 ## Database overview
 
-[Editable Eraser source](schema-33-overview.eraser)
+[Editable Eraser source](schema-35-overview.eraser)
 
-![Database overview](schema-33-overview.webp)
+![Database overview](schema-35-overview.webp)
 
 ## Full database schema
 
-[Editable Eraser source](schema-33-full.eraser)
+[Editable Eraser source](schema-35-full.eraser)
 
-![Full database schema](schema-33-full.webp)
+![Full database schema](schema-35-full.webp)
 
 ## Module classification
 

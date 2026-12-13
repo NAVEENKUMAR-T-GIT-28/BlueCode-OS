@@ -1,6 +1,6 @@
 # BlueCode OS — Master implementation plan
 
-Updated: 2026-12-13 | Development branch: main | Hosted schema: 32
+Updated: 2026-12-13 | Development branch: main | Hosted schema: 35
 
 ## 1. Authority and working rules
 
@@ -10,9 +10,9 @@ Work in `C:\Users\navee\Downloads\Bluecode-OS` on main. Inspect Git status and a
 
 ## 2. Current checkpoint and acceptance boundary
 
-- Last verified functional commit: `cc1db25` / `checkpoint/email-local-schema-32`, promoted to GitHub stable-version. Later database documentation commit/synchronization hash is not supplied; inspect Git before edits.
-- Hosted schema 32; local canonical schema 33 pending deployment. Owner applied migrations 25→32, verified versions, OAuth/RPC access, catalog and readiness. Backup waived for that rollout only.
-- Local final regression: 141 total, 140 passed, 0 failed, 1 intentional DB integration skip; syntax 125, OpenAPI and frontend build passed. Disposable PostgreSQL fresh and populated paths verified within email scope.
+- Stable baseline: `cd7c3a7` (schema 33 documentation); BC-07 schema 35 implementation accepted within tested scope, checkpoint promotion pending.
+- Hosted schema 35: owner verified sequential migrations 33→34→35, service-only lifecycle RPC permissions, health and readiness (Supabase connected, schema current, plans verified).
+- Final regression: 152 total, 151 passed, zero failed, one intentional tenant repository integration skip; syntax 131, OpenAPI structural validation, frontend helper tests 3/3 and build passed. Disposable populated and fresh database paths passed lifecycle, accounting and recovery tests.
 - Founder navigation/empty states and live Gmail OAuth persistence verified. Live email submission, refresh/revocation, worker, populated reports and full release acceptance remain open.
 - Protected stash: `backup-before-sprint-3a2-20261212-181809`. Admin and PayU on hold.
 
@@ -21,10 +21,10 @@ Work in `C:\Users\navee\Downloads\Bluecode-OS` on main. Inspect Git status and a
 | Phase | Scope | Current status | Closure target |
 |---|---|---|---|
 | 00 | Baseline | Recorded | checkpoint/baseline-00 |
-| 01 | Database foundation | Schema 32 installed; workflow-specific gates remain | checkpoint/db-final |
+| 01 | Database foundation | Schema 35 installed; workflow-specific gates remain | checkpoint/db-final |
 | 02 | Backend core | Active; final contract/security integration open | checkpoint/backend-core |
-| 03 | BC-01 identity/onboarding | Registration/session/onboarding implemented; recovery implemented; hardening and live acceptance open | checkpoint/bc-01 |
-| 04 | BC-07 subscriptions | Trial, multi-ICP and accounting implemented; lifecycle closure open | checkpoint/bc-07 |
+| 03 | BC-01 identity/onboarding | Core registration/session/onboarding and live recovery accepted; release hardening open | checkpoint/bc-01 |
+| 04 | BC-07 subscriptions | Core lifecycle/accounting/frontend accepted; PayU and release gates deferred | checkpoint/bc-07 |
 | 05 | BC-03 AI | Development runtime and qualification integrated; production and recovery open | checkpoint/bc-03 |
 | 06 | BC-02 discovery | Local fixture integration implemented; live Hunter open | checkpoint/bc-02 |
 | 07 | BC-04 outreach | Local email implementation accepted; live gates open | checkpoint/bc-04 |
@@ -35,23 +35,17 @@ Work in `C:\Users\navee\Downloads\Bluecode-OS` on main. Inspect Git status and a
 
 Closure tags are targets, not claims that tags exist. Execute remaining work in the original phase order; already implemented later-phase work is retained.
 
-## 4. Immediate sprint — BC-01 REG-03
+## 4. Completed core milestones and remaining gates
 
-Core implementation and initial local acceptance passed: 149/150 regression tests (one intentional skip), both disposable database paths, frontend build. Remaining: hardening verification, deterministic lock-wait tests, timing calibration, cleanup scheduling, hosted migration and live acceptance. Zod advisory remains a separate release blocker.
+BC-01 REG-03: hosted schema 33, live OTP receipt, verification, reset and new login accepted. Deferred: old password rejection and live old-session revocation evidence, deterministic lock-wait tests, timing calibration, automatic cleanup scheduling, auth limiter isolation, sanitized SMTP diagnostics and recovery UI polish. Zod advisory remains a release blocker.
 
-- [ ] Inspect existing auth_challenges, auth routes, session revocation, frontend auth and SMTP configuration against BC-01.09. Reuse suitable code.
-- [ ] Implement registered-email request → six-digit cryptographic OTP via platform Nodemailer SMTP → verification → single-use recovery authorization → password reset → login. Independent of Gmail and entitlement.
-- [ ] Enforce keyed OTP digest, five-minute expiry, five attempts, 60-second resend cooldown, invalidate old OTP on resend, per-account/IP limits across challenges, generic non-enumerating responses and safe comparison. Recovery authorization digest only, five-minute expiry; atomic consumption, password update and all Founder session revocation. No auto-login or sensitive logs. TLS and safe SMTP failure handling.
-- [ ] Preserve existing Founder design; integrate request, verify, resend and reset states; update active OpenAPI and env examples only.
-- [ ] Add schema 33 only if required by inspected invariants; pair incremental migration with canonical SQL/readiness, verify both install paths and update database diagram references. Do not alter hosted DB.
-- [ ] Test expiry, attempts, resend, unknown account, SMTP failure, concurrent consumption/reset, replay, session revocation, tenant isolation and unclaimed/expired recovery using synthetic fixtures. Run focused tests, final regression and frontend build. Record live SMTP as separate acceptance.
-- [ ] Review remaining REG-01–09 legal manifest, registration atomicity, cookie/CSRF/session lifecycle, onboarding resume, booking URL, stale ICP approval and preclaim empty states. Close only missing evidence.
+BC-07 A–D: lifecycle, accounting, Founder subscription UI, disposable database tests, regression and hosted readiness accepted within tested scope. Paid activation is internal only; payment verification remains future PayU work. UTC calendar-month periods, renewal after expiry, immediate trial cancellation, paid cancellation at period end, no automatic renewal/conversion or proration. Historical usage retained. Schema 34 adds unique payment reference; schema 35 protects reservation identity and corrects allowance projection and timestamp handling.
 
 ## 5. Subsequent work and exit criteria
 
-### BC-07 — subscription and billing
-- [ ] Reconcile SUB-01–05 lifecycle, cancellation/expiry, no overlap, once-only trial, history and paid-cycle boundaries. Resolve timezone, downgrade ICP selection and payment decisions before affected work. PayU disabled; no auto conversion/renewal or fake payment success.
-- [ ] Verify remaining cross-consumer cap, period and late settlement cases; reuse atomic reserve/settle/release/reconcile, category AND total limits, unknown cost blocking. No duplicate accounting.
+### BC-07 — deferred acceptance
+- [ ] Live cancellation, expired-account restrictions, populated usage, concurrent paid activation and cross-consumer concurrency acceptance; review legacy Admin compatibility and ICP downgrade policy. PayU and Admin remain on hold.
+- [ ] Verify durable reconciliation for unresolved reservations across consumers and full API contract documentation. No duplicate accounting or public payment bypass.
 
 ### BC-03 — AI intelligence
 - [ ] Close remaining AI-01–09 evidence: consumer eligibility, retention, evidence mapping, relevance calibration, durable result recovery and safe interrupted execution. Existing fit-only development threshold 70; no invented attributes or silent fallback. Earlier live controls both scored 80 with zero relevance; calibration remains open.
@@ -91,4 +85,4 @@ One Founder each; internal costs/tokens Admin-only. Catalog immutable without ap
 
 After each sprint update this plan's current status, remaining checkboxes and next task. Append dated implementation evidence to development history: scope, changed files, migration/hash, exact tests/results including failures/skips, decisions, blockers, commit/tag (actual hash in subsequent entry). Keep historical evidence intact. Update HLD/LLDs only for approved requirements changes; update Eraser sources and exports when schema changes, noting any pending regeneration. Review diff before commit; separately authorize hosted migration and stable promotion. Never run historical commands merely because they appear in the archive.
 
-**Next action:** verify REG-03 hardening, checkpoint locally, obtain approval for hosted schema 33 and controlled SMTP/browser acceptance. No production release or Admin work authorized by this plan.
+**Next action:** BC-03 central AI engine closure: durable result recovery, calibration and provider-independent accounting, followed by production adapter contract validation using fixtures. No paid calls or production release authorized.

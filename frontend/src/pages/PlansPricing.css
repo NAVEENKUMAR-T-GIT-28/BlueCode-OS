@@ -52,3 +52,7 @@
  .pricing-usage-grid { grid-template-columns: 1fr; }
  .pricing-history-list article { align-items: flex-start; }
 }
+.pricing-period-detail { color: #526790; font-size: 12px; line-height: 1.6; }
+.pricing-current-panel > .button { margin: 4px 8px 4px 0; }
+.pricing-history-controls { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-top: 12px; font-size: 12px; }
+.pricing-history-controls .button:disabled { opacity: .55; cursor: not-allowed; }

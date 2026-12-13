@@ -655,3 +655,18 @@ git status --short
 ## 2026-12-13 — REG-03 local acceptance
 
 Owner execution: schema 33 populated and fresh paths passed, including recovery grants, cooldown, pending delivery, attempts, concurrent verify/reset, revocation, stale hash and limiter. Regression 150 total, 149 passed, zero failed, one intentional integration skip. Syntax 129, OpenAPI passed; frontend build exit 0. No hosted migration or live SMTP. Subsequent hardening patch changes the undeployed migration; prior checksum and test results do not attest to the revised migration.
+
+## 2026-12-13 — REG-03 hosted acceptance and stable checkpoint
+
+Owner verified hosted schema 33 password recovery, live SMTP OTP receipt, verification, password reset and new login. Hardened local regression 149 passed, zero failed, one intentional skip. Auth limiter returned 429 on dashboard after reset; restart cleared in-memory counters and owner deferred limiter isolation. Old-password rejection and live old-session revocation not independently verified. Functional commit `ccf0bf7`, documentation commit `cd7c3a7`, both promoted to stable-version with tags `checkpoint/bc01-schema-33` and `checkpoint/schema-33-database-docs`.
+
+## 2026-12-13 — BC-07 core subscription closure (schema 35)
+
+- A: internal paid activation and renewal after expiry, unique payment reference, UTC monthly periods, trial cancellation immediately and paid cancellation at period end; no public activation endpoint.
+- B: immutable reservation identity, active workspace and period checks, category/total email balance, manual replies, original-period accounting. Initial accounting SQL assertion failed; timestamp correction uses one clock_timestamp sample per usage invocation. Both disposable paths then passed.
+- C: lifecycle status, remaining days, period-aware usage, cancellation confirmation, history pagination and disabled payment messaging in existing Founder UI. Three helper tests passed; Vite build passed (1872 modules, 521.90 kB main chunk warning).
+- D: backend 152 tests, 151 passed, zero failed, one intentional tenant repository integration skip; syntax 131 files, OpenAPI structural validation passed. Populated and fresh PostgreSQL 18.6 tests passed lifecycle/accounting, email reservation/concurrency/uncertainty/late settlement and recovery regression; repeated upgrade refused; temporary cluster removed.
+- Owner screenshots showed active trial, zero-use allowance bars, history, paid-plan unavailable message and Gmail connection visibility. Owner applied hosted 33→34→35 and verified both lifecycle RPCs deny anon/authenticated and allow service_role. Corrected health URLs `/api/health` and `/api/ready` returned ok/ready with Supabase connected, schema current and plans verified.
+- Migration SHA-256 (Windows CRLF): 33→34 `3596759D3053D7D1A1F93D43867CB214F9F7B4EF2F00565F6F0CB714A7436DDA`; 34→35 `8FAA6D619B353649B2B8380006BAC82585B3C540F8377EDA513B81A53FD5F88A`. Reconstructed LF hashes respectively `cdf5d1d935cdea1e61c9ea7b62d167c49baee044df1315a7e313b52101a907f7` and `b0177e603ce549b0ed0807318f334bfc380f9e33aa0fa566077f114fedfdff63`; CRLF conversion reproduces owner hashes.
+- Acceptance limited to tested core scope. PayU/Admin deferred; live paid activation, cancellation, expired-account restrictions, populated usage, concurrent paid activation, full cross-consumer reconciliation, legacy Admin compatibility and production hardening remain open. No live paid calls or email sends performed for this checkpoint.
+- Checkpoint target `checkpoint/bc07-schema-35`; actual commit and remote promotion pending owner execution. Next BC-03.

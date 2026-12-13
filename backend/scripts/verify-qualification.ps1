@@ -65,7 +65,9 @@ $conversation=(Get-Content -Raw supabase/upgrade_29_to_30.sql).Replace("`r","").
 $followups=(Get-Content -Raw supabase/upgrade_30_to_31.sql).Replace("`r","").TrimEnd()
 $analytics=(Get-Content -Raw supabase/upgrade_31_to_32.sql).Replace("`r","").TrimEnd()
 $recovery=(Get-Content -Raw supabase/upgrade_32_to_33.sql).Replace("`r","").TrimEnd()
-if (!$canonical.Contains($upgrade) -or !$canonical.Contains($next) -or !$canonical.Contains($latest) -or !$canonical.Contains($oauth) -or !$canonical.Contains($mailbox) -or !$canonical.Contains($emailUsage) -or !$canonical.Contains($revisions) -or !$canonical.Contains($conversation) -or !$canonical.Contains($followups) -or !$canonical.Contains($analytics) -or !$canonical.EndsWith($recovery,[StringComparison]::Ordinal)) {throw 'Schema and upgrade differ'}
+$lifecycle=(Get-Content -Raw supabase/upgrade_33_to_34.sql).Replace("`r","").TrimEnd()
+$accounting=(Get-Content -Raw supabase/upgrade_34_to_35.sql).Replace("`r","").TrimEnd()
+if (!$canonical.Contains($upgrade) -or !$canonical.Contains($next) -or !$canonical.Contains($latest) -or !$canonical.Contains($oauth) -or !$canonical.Contains($mailbox) -or !$canonical.Contains($emailUsage) -or !$canonical.Contains($revisions) -or !$canonical.Contains($conversation) -or !$canonical.Contains($followups) -or !$canonical.Contains($analytics) -or !$canonical.Contains($recovery) -or !$canonical.Contains($lifecycle) -or !$canonical.EndsWith($accounting,[StringComparison]::Ordinal)) {throw 'Schema and upgrade differ'}
 
 $name='bc03-3a3-'+[guid]::NewGuid().ToString('N')
 $root=Join-Path $env:TEMP $name
@@ -163,6 +165,10 @@ select public.begin_fit_evaluation(:'sid',:'actor',:'other',:'kept',:'job','prio
  Assert-LocalCommand
  psql @pgArgs -d upgrade_test -q -f supabase/upgrade_32_to_33.sql
  Assert-LocalCommand
+ psql @pgArgs -d upgrade_test -q -f supabase/upgrade_33_to_34.sql
+ Assert-LocalCommand
+ psql @pgArgs -d upgrade_test -q -f supabase/upgrade_34_to_35.sql
+ Assert-LocalCommand
  $retained=psql @pgArgs -d upgrade_test -Atc $history
  Assert-LocalCommand
  if (!$prior -or $prior -ne $retained) {throw 'Migration changed evaluation history'}
@@ -173,6 +179,10 @@ select public.begin_fit_evaluation(:'sid',:'actor',:'other',:'kept',:'job','prio
    $after=psql @pgArgs -d $database -Atc $catalog
    Assert-LocalCommand
    if(!$before -or $before -ne $after){throw 'Catalog changed'}
+   psql @pgArgs -d $database -f tests/subscription-lifecycle.sql
+   Assert-LocalCommand
+   psql @pgArgs -d $database -f tests/subscription-accounting.sql
+   Assert-LocalCommand
    if ($RecoveryOnly) {
      node tests/qualification-concurrency.mjs $port $database $dataDir --recovery-only
      Assert-LocalCommand

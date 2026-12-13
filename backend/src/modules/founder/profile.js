@@ -2,6 +2,8 @@ import { z } from 'zod';
 import { db } from '../../infrastructure/database/supabase.js';
 import { ok, parse, HttpError } from '../../shared/helpers.js';
 
+import {subscriptionView} from '../subscriptions/lifecycle.js';
+
 const companyColumns = {
   "companyName": "company_name",
   "industry": "industry",
@@ -50,8 +52,8 @@ const docFields='id,clientRef:client_ref,name,category,type:mime_type,size:size_
 
 export const documents = async sid => ok(await db.from('documents').select(docFields).eq('startup_id',sid)
   .order('uploaded_at').order('id'));
-export const subscription = async sid => ok(await db.from('subscriptions').select('plan_code,status,started_at,ends_at')
-  .eq('startup_id',sid).order('created_at',{ascending:false}).order('id').limit(1).maybeSingle());
+export const subscription = async sid => subscriptionView(ok(await db.from('subscriptions').select('plan_code,status,started_at,ends_at,cancelled_at,cancel_at_period_end')
+  .eq('startup_id',sid).order('started_at',{ascending:false}).order('id').limit(1).maybeSingle()));
 
 export async function profile(user,settings) {
   const [s,a,extra]=await Promise.all([
