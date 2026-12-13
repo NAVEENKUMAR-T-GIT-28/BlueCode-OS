@@ -1,6 +1,6 @@
 # BlueCode OS — Master implementation plan
 
-Updated: 2026-12-13 | Development branch: main | Hosted schema: 35 | Local canonical schema: 39 (BC03 local MVP verified, owner checkpoint pending)
+Updated: 2026-12-13 | Development branch: main | Hosted schema: 39 (owner-reported structure) | Local canonical schema: 39 (BC03 local MVP accepted)
 
 ## 1. Authority and working rules
 
@@ -10,7 +10,8 @@ Work in `C:\Users\navee\Downloads\Bluecode-OS` on main. Inspect Git status and a
 
 ## 2. Current checkpoint and acceptance boundary
 
-- Stable baseline `219b804` (`checkpoint/bc07-schema-35`). Local main, stable-version and origin/stable-version resolved to this commit at BC03-A entry. BC-07 core acceptance is limited to tested scope.
+- Current local checkpoint `6ad0f8a` (`checkpoint/bc03-complete-schema-39`) on main and stable-version, also the locally recorded origin/stable-version. Owner reports hosted schema 39 with 44 base tables, 541 columns and 75 foreign keys. Hosted grants, RLS and live behavior remain unverified here.
+- Previous stable baseline `219b804` (`checkpoint/bc07-schema-35`). Local main, stable-version and origin/stable-version resolved to this commit at BC03-A entry. BC-07 core acceptance is limited to tested scope.
 - Hosted schema 35: owner verified sequential migrations 33→34→35, service-only lifecycle RPC permissions, health and readiness (Supabase connected, schema current, plans verified).
 - BC-07 checkpoint evidence includes 152 tests, 151 passed, zero failed, one intentional tenant repository integration skip, syntax 131, OpenAPI structural validation, frontend helper tests 3/3 and build passed. Disposable populated and fresh database paths passed lifecycle, accounting and recovery tests.
 - Founder navigation/empty states and live Gmail OAuth persistence verified. Live email submission, refresh/revocation, worker, populated reports and full release acceptance remain open.
@@ -25,7 +26,7 @@ Work in `C:\Users\navee\Downloads\Bluecode-OS` on main. Inspect Git status and a
 | 02 | Backend core | Active; final contract/security integration open | checkpoint/backend-core |
 | 03 | BC-01 identity/onboarding | Core registration/session/onboarding and live recovery accepted; release hardening open | checkpoint/bc-01 |
 | 04 | BC-07 subscriptions | Core lifecycle/accounting/frontend accepted; PayU and release gates deferred | checkpoint/bc-07 |
-| 05 | BC-03 AI | A–E checkpointed. F/G local MVP verified. Production and cross-module acceptance remain open | checkpoint/bc03-complete-schema-39 |
+| 05 | BC-03 AI | Local MVP accepted at `6ad0f8a`. Production and cross-module acceptance remain open | checkpoint/bc03-complete-schema-39 |
 | 06 | BC-02 discovery | Local fixture integration implemented; live Hunter open | checkpoint/bc-02 |
 | 07 | BC-04 outreach | Local email implementation accepted; live gates open | checkpoint/bc-04 |
 | 08 | BC-05 follow-ups/replies | Local implementation accepted; live worker gates open | checkpoint/bc-05 |
@@ -68,6 +69,7 @@ BC-07 A–D: lifecycle, accounting, Founder subscription UI, disposable database
 - [ ] Approve production model, rates, bounds, FX, rounding, reconciliation and trace privacy before controlled live verification. Preserve uncertain holds and prohibit blind retries. Production trigger, buying-signal, intent and final qualification (AI-10–12) deferred pending methodology. No paid calls without authorization.
 
 ### BC-02 — discovery
+- [ ] **Local acceptance candidate.** Schema 40 suppression, cross-provider reservation races and Founder browser fixtures passed on the owner machine. [DIS-10 evidence](BLUECODE_DEVELOPMENT_HISTORY.md#bc02-dis10-local-acceptance-candidate). Consolidated regression and catalog comparison remain pending before checkpoint.
 - [ ] Close DIS-01–10 remaining live Hunter mapping, licensing/expiry, cost and provider acceptance. Explicit approved ICP and quantity 25/50/100 capped by allowance; no automatic search or widening. Preserve server snapshot, workspace/domain dedup, provenance, unknown fields, job leases, tenant isolation and uncertain AI pause.
 - [ ] Verify populated discovery → qualification → DM selection, up to three contacts and scoped primary selection; no automatic outreach. Retain existing local fixture passes.
 
@@ -103,4 +105,24 @@ After each sprint update this plan's current status, remaining checkboxes and ne
 
 **Approved B3 recovery policy** — Allow authorized historical reads of committed effects without new generation eligibility. Suspended workspaces cannot recover or mutate. Require active entitlement and current eligibility for unapplied results. Renewal allows explicit, fully revalidated recovery only. Keep AI receipts and costs on the original period. Any new qualification unit uses the current eligible period under existing deduplication and cross-cycle restrictions. Hold uncertain executions for reconciliation.
 
-**Next action** is owner review for `checkpoint/bc03-complete-schema-39`. Phase 05 production acceptance remains open. Hosted schema 35 is the last verified baseline. Require separate authorization for deployment and subsequent stages.
+**Next action** is the [BC02 verification handoff](BLUECODE_DEVELOPMENT_HISTORY.md#bc02-discovery-verification-handoff). BC01 and BC07 core and BC03 local MVP are accepted. BC02 is active. BC04, BC05 and BC06 retain implementation evidence with integration acceptance outstanding. BC08 Admin remains deferred. The HLD defines no BC09 module. Hosted structure alone does not close any production gate. Preserve provisional plan values until testing-team measurements are available.
+
+
+## BC02 final acceptance checkpoint
+
+BC02 local MVP functional acceptance: COMPLETE.
+
+DIS-01 through DIS-10D passed within the agreed local acceptance scope.
+Canonical schema 40 and its fresh database catalog are verified.
+The complete acceptance evidence and remaining technical debt are
+recorded in BLUECODE_DEVELOPMENT_HISTORY.md.
+
+Checkpoint: checkpoint/bc02-complete-schema-40.
+
+Next implementation package: BC04 personalized outreach acceptance.
+Investigate the existing Outreach frontend assertions during BC04/BC05.
+Retain the profile assertion and bundle-size investigation for
+Founder integration.
+
+Hosted schema 40 migration, stable-version promotion and production
+activation remain separately controlled owner approval gates.

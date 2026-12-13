@@ -1,4 +1,4 @@
-// BlueCode OS | PostgreSQL schema 39 | local C/D/E | last hosted verification 35
+// BlueCode OS | PostgreSQL schema 40 | local BC02 | owner-reported hosted 39
 // 44 tables. Composite keys expand into column links grouped by FK constraint.
 // Required fields, defaults, checks and indexes are not fully represented.
 
@@ -385,6 +385,7 @@ hunter_requests [icon: search, color: purple] {
   reported_credits numeric
   discovery_op text
   credit_unit text
+  dispatched_domain text
 }
 
 hunter_suppressions [icon: search, color: purple] {

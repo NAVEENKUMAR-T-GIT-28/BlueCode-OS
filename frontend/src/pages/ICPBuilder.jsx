@@ -131,11 +131,11 @@ export default function ICPBuilder() {
 
           <div className="form-field">
             <label>Target geography <span>*</span></label>
-            <input className="input" value={form.geography} onChange={e => update("geography", e.target.value)} placeholder="e.g. India, Bengaluru, Southeast Asia" required />
+            <input className="input" value={form.geography} onChange={e => update("geography", e.target.value)} placeholder="One country, e.g. India or IN" required />
           </div>
           <div className="form-field">
             <label htmlFor="target-company-size">Target company size <span>*</span></label>
-            <input id="target-company-size" className="input company-size-text" type="text" value={form.size} onChange={e => update("size", e.target.value)} placeholder="e.g. 25–75 employees, 100+ employees" required autoComplete="off" />
+            <input id="target-company-size" className="input company-size-text" type="text" value={form.size} onChange={e => update("size", e.target.value)} placeholder="Hunter range, e.g. 11-50 or 51-200" required autoComplete="off" />
 
           </div>
 
@@ -150,7 +150,7 @@ export default function ICPBuilder() {
 
           <div className="form-field full-field">
             <label htmlFor="target-company-types">What types of companies do you want to contact as potential customers?</label>
-            <textarea id="target-company-types" className="input textarea" rows={3} value={form.targetCompanyTypes} onChange={e => update("targetCompanyTypes", e.target.value)} placeholder="For example: early-stage B2B SaaS companies, manufacturing firms modernising operations, or mid-sized businesses expanding into new markets." />
+            <textarea id="target-company-types" className="input textarea" rows={3} value={form.targetCompanyTypes} onChange={e => update("targetCompanyTypes", e.target.value)} placeholder="One Hunter company type, e.g. privately held or public company" />
             <small className="field-help">Describe your ideal customer in your own words. You can mention business model, growth stage, industry niche or buying situation.</small>
           </div>
 

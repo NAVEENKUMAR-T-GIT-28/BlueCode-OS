@@ -1,21 +1,29 @@
+import {z} from 'zod';
 import {normalizeDiscoveryCandidate} from './discovery-contract.js';
 import {qualifyProspect} from '../../../ai/runtime/qualification.js';
 
-const clean=x=>typeof x==='string'&&x.trim()?x.trim():null;
+const emailFormat=z.string().email();
+const clean=x=>typeof x==='string'&&x.isWellFormed()&&!x.includes('\0')&&x.trim()?x.trim():null;
 const sizes=['1-10','11-50','51-200','201-500','501-1000','1001-5000','5001-10000','10001+'];
 const types=['educational','educational institution','government agency','non profit','partnership','privately held','public company','self employed','self owned','sole proprietorship'];
 const names=new Intl.DisplayNames(['en'],{type:'region',fallback:'none'});
 function country(label){
+ if(!clean(label))return;
  for(let i=0;i<676;i++){
    const code=String.fromCharCode(65+Math.floor(i/26),65+i%26);
    const name=names.of(code);
-   if(name && [code,name].some(s=>s.toLowerCase()===label.trim().toLowerCase()))return code;
+   // Intl also recognizes aliases, supranational groups and pseudo-regions.
+   if(name && !['EU','EZ','UN','ZZ','XA','XB','XK','AC','CP','DG','EA','IC','QO','TA'].includes(code)
+     && new Intl.Locale('en-'+code).region===code && [code,name].some(s=>s.toLowerCase()===label.trim().toLowerCase()))return code;
  }
 }
 export function filters(icp){
+ const list=values=>Array.isArray(values)&&values.length&&values.every(value=>!!clean(value));
+ if(!list(icp?.industries)||!list(icp.roles)||(icp.target_company_types!=null&&typeof icp.target_company_types!=='string')||
+    (icp.exclusions!=null&&typeof icp.exclusions!=='string'))throw Error('UNMAPPED_CRITERIA');
  const code=country(icp.geography);
  const type=clean(icp.target_company_types)?.toLowerCase();
- if(!code||!sizes.includes(icp.company_size)||!icp.industries?.length||
+ if(!code||!sizes.includes(icp.company_size)||
    (type&&!types.includes(type))||clean(icp.exclusions))throw Error('UNMAPPED_CRITERIA');
  return {industry:{include:icp.industries},headquarters_location:{include:[{country:code}]},
    headcount:[icp.company_size],...(type?{company_type:{include:[type]}}:{})};
@@ -25,10 +33,11 @@ export function filters(icp){
 export function rankContacts(emails,roles){
  const byEmail=new Map();
  for(const e of emails){
+   if(!e || typeof e !== 'object' || Array.isArray(e))continue;
    const email=clean(e.value)?.toLowerCase();
    const position=clean(e.position);
    const name=[clean(e.first_name),clean(e.last_name)].filter(Boolean).join(' ');
-   if(e.type!=='personal'||!email||!name||!position||!roles.some(role=>role.trim().toLowerCase()===position.toLowerCase()))continue;
+   if(e.type!=='personal'||!emailFormat.safeParse(email).success||!name||!position||!roles.some(role=>role.trim().toLowerCase()===position.toLowerCase()))continue;
    const confidence=Number.isInteger(e.confidence)&&e.confidence>=0&&e.confidence<=100?e.confidence:null;
    const candidate={name,email,position,confidence,first:clean(e.first_name),last:clean(e.last_name),
      department:clean(e.department),seniority:clean(e.seniority),verification:clean(e.verification?.status),linkedin:clean(e.linkedin)};
@@ -69,15 +78,19 @@ async function receive(task,criteria,icp,send,pricing,paginate){
    receipt.http=response.status;
    const body=await response.json().catch(()=>null);
    const raw=response.headers.get('X-Credits-Used')??body?.meta?.credits_used;
-   receipt.credits=raw!=null&&/^\d+(\.\d+)?$/.test(String(raw))?Number(raw):null;
+   const measured=(typeof raw==='number'||typeof raw==='string')&&/^\d+(\.\d+)?$/.test(String(raw))&&Number(raw)<=Number.MAX_SAFE_INTEGER;
+   receipt.credits=measured?Number(raw):null;
    receipt.unit=response.headers.get('X-Credits-Unit');
-   receipt.cost=task.kind==='discover'?0:pricing?.actual(receipt.credits,receipt.unit)??null;
+   // Discover is documented free. Domain Search needs an actual measurement.
+   const cost=task.kind==='discover'?0:measured?pricing?.actual(receipt.credits,receipt.unit):null;
+   receipt.cost=Number.isFinite(cost)&&cost>=0?cost:null;
    if(!response.ok){
      const retry=response.headers.get('Retry-After');
      receipt.delay=Number.isFinite(Number(retry))?Number(retry):Math.max(0,(Date.parse(retry)-Date.now())/1000);
      if([400,401,403,422,429,451].includes(response.status))receipt.state='failed';
      return receipt;
    }
+   if(body?.errors?.length)return receipt;
    if(task.kind==='discover'){
      if(!Array.isArray(body?.data)||body.data.length>task.limit)return receipt;
      receipt.items=body.data.flatMap(raw=>{
@@ -87,9 +100,9 @@ async function receive(task,criteria,icp,send,pricing,paginate){
        if(location&&country(location)===criteria.headquarters_location.include[0].country)company.location=icp.geography;
        return [{...company,description:clean(raw.description),company_type:clean(raw.company_type)}];
      });
-     receipt.more=paginate&&body.data.length===task.limit&&body.meta?.results>task.offset+task.limit;
+     receipt.more=paginate&&body.data.length===task.limit&&Number.isSafeInteger(body.meta?.results)&&body.meta.results>task.offset+task.limit;
    }else{
-     if(!Array.isArray(body?.data?.emails)||body.data.domain?.toLowerCase()!==task.domain)return receipt;
+     if(!Array.isArray(body?.data?.emails)||clean(body.data.domain)?.toLowerCase()!==task.domain)return receipt;
      Object.assign(receipt,rankContacts(body.data.emails,icp.roles));
    }
    receipt.state='confirmed';
@@ -126,7 +139,13 @@ export async function processDiscovery({db,engine,send,pricing,paginate=false}){
      }else{
        if(lost)break;
        const receipt=await receive(task,criteria,icp,send,pricing,paginate);
-       await step('receipt',receipt);
+       // Retry only a transport failure writing the receipt. The RPC fences
+       // both operation and lease. A committed receipt cannot settle twice.
+       try{await step('receipt',receipt);}
+       catch(error){
+         if(error.message==='DISCOVERY_RPC_FAILED'||lost)throw error;
+         await step('receipt',receipt);
+       }
        if(receipt.state!=='confirmed')break;
      }
    }

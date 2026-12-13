@@ -2,7 +2,7 @@
 # Run in a new pwsh process. Optional real inference uses only local Ollama and Langfuse.
 # Default verifies through 3A.4. Select synthetic E2E with -IncludeE2E or
 # synthetic plus live E2E with -LiveOllamaBaseUrl http://127.0.0.1:11400.
-param([string]$LiveOllamaBaseUrl, [switch]$RecoveryOnly, [switch]$IncludeE2E, [switch]$DiscoveryOnly, [switch]$EmailOnly, [switch]$OwnershipOnly)
+param([string]$LiveOllamaBaseUrl, [switch]$RecoveryOnly, [switch]$IncludeE2E, [switch]$DiscoveryOnly, [switch]$EmailOnly, [switch]$OwnershipOnly, [switch]$NodeChecks)
 if ($EmailOnly) {
  if ($DiscoveryOnly) { throw 'Select one verification mode' }
  $DiscoveryOnly=$true
@@ -41,12 +41,19 @@ if ($OwnershipOnly) {
   node --test tests/ai-runtime-accounting.test.js tests/ai-runtime-integration.test.js
   Assert-VerificationStep 'Runtime accounting and replay'
 } else {
-if ((pnpm --version) -ne '9.15.0') { throw 'Resolve the backend packageManager pin before running checks' }
-pnpm check
+if ($NodeChecks) {
+  # Direct equivalents of package.json scripts for offline fixture verification.
+  node scripts/check.js
+  Assert-VerificationStep 'JavaScript syntax'
+  node --test tests/app-import.test.js
+} else {
+  if ((pnpm --version) -ne '9.15.0') { throw 'Resolve the backend packageManager pin before running checks' }
+  pnpm check
+}
 Assert-VerificationStep 'Syntax and import'
 node --test tests/core-readiness.test.js
 Assert-VerificationStep 'Readiness'
-pnpm openapi:validate
+if ($NodeChecks) { node scripts/validate-openapi.js } else { pnpm openapi:validate }
 Assert-VerificationStep 'OpenAPI structure'
 node --test tests/openapi.test.js
 Assert-VerificationStep 'OpenAPI tests'
@@ -75,7 +82,8 @@ $ownership=(Get-Content -Raw supabase/upgrade_35_to_36.sql).Replace("`r","").Tri
 $results=(Get-Content -Raw supabase/upgrade_36_to_37.sql).Replace("`r","").TrimEnd()
 $applications=(Get-Content -Raw supabase/upgrade_37_to_38.sql).Replace("`r","").TrimEnd()
 $commercial=(Get-Content -Raw supabase/upgrade_38_to_39.sql).Replace("`r","").TrimEnd()
-if (!$canonical.Contains($upgrade) -or !$canonical.Contains($next) -or !$canonical.Contains($latest) -or !$canonical.Contains($oauth) -or !$canonical.Contains($mailbox) -or !$canonical.Contains($emailUsage) -or !$canonical.Contains($revisions) -or !$canonical.Contains($conversation) -or !$canonical.Contains($followups) -or !$canonical.Contains($analytics) -or !$canonical.Contains($recovery) -or !$canonical.Contains($lifecycle) -or !$canonical.Contains($accounting) -or !$canonical.Contains($ownership) -or !$canonical.Contains($results) -or !$canonical.Contains($applications) -or !$canonical.EndsWith($commercial,[StringComparison]::Ordinal)) {throw 'Schema and upgrade differ'}
+$suppression=(Get-Content -Raw supabase/upgrade_39_to_40.sql).Replace("`r","").TrimEnd()
+if (!$canonical.Contains($upgrade) -or !$canonical.Contains($next) -or !$canonical.Contains($latest) -or !$canonical.Contains($oauth) -or !$canonical.Contains($mailbox) -or !$canonical.Contains($emailUsage) -or !$canonical.Contains($revisions) -or !$canonical.Contains($conversation) -or !$canonical.Contains($followups) -or !$canonical.Contains($analytics) -or !$canonical.Contains($recovery) -or !$canonical.Contains($lifecycle) -or !$canonical.Contains($accounting) -or !$canonical.Contains($ownership) -or !$canonical.Contains($results) -or !$canonical.Contains($applications) -or !$canonical.Contains($commercial) -or !$canonical.EndsWith($suppression,[StringComparison]::Ordinal)) {throw 'Schema and upgrade differ'}
 
 $name='bc03-3a3-'+[guid]::NewGuid().ToString('N')
 $root=Join-Path $env:TEMP $name
@@ -274,6 +282,16 @@ select public.bluecode_schema_version(),
  Assert-LocalCommand
  if ($v39 -cne ($saved37 -replace '^37','39')) {throw 'Historical accounting changed in schema 39'}
  'PASS schema 39 historical accounting and private results unchanged'
+ psql @pgArgs -d upgrade_test -q -f supabase/upgrade_39_to_40.sql
+ Assert-LocalCommand
+ $v40=psql @pgArgs -d upgrade_test -Atc $snapshot37
+ Assert-LocalCommand
+ if ($v40 -cne ($v39 -replace '^39','40')) {throw 'Historical accounting changed in schema 40'}
+ $repeat40=psql @pgArgs -d upgrade_test -f supabase/upgrade_39_to_40.sql 2>&1
+ if ($LASTEXITCODE -eq 0 -or ($repeat40 -join ' ') -notmatch 'Expected schema 39') {throw 'Expected schema 40 replay rejection'}
+ $after40=psql @pgArgs -d upgrade_test -Atc $snapshot37
+ Assert-LocalCommand
+ if ($after40 -cne $v40) {throw 'Schema 40 replay changed data'}
  psql @pgArgs -d fresh_test -q -f supabase/01_schema.sql -f supabase/02_seed.sql
  Assert-LocalCommand
  foreach($database in @('upgrade_test','fresh_test')) {
@@ -329,7 +347,7 @@ select public.bluecode_schema_version(),
  $snapshot38=$snapshot37.Replace('public.bluecode_schema_version(),','public.bluecode_schema_version(), (select md5(jsonb_agg(to_jsonb(a) order by a.id)::text) from public.ai_business_applications a),')
  $saved38=psql @pgArgs -d upgrade_test -Atc $snapshot38
  Assert-LocalCommand
- if ($saved38 -notmatch '^39\|' -or ($OwnershipOnly -and $saved38 -notmatch '^39\|[a-f0-9]{32}\|')) { throw 'Missing schema 38 fixtures' }
+ if ($saved38 -notmatch '^40\|' -or ($OwnershipOnly -and $saved38 -notmatch '^40\|[a-f0-9]{32}\|')) { throw 'Missing schema 38 fixtures' }
  $repeat38=psql @pgArgs -d upgrade_test -f supabase/upgrade_37_to_38.sql 2>&1
  if ($LASTEXITCODE -eq 0 -or ($repeat38 -join ' ') -notmatch 'Expected schema 37') { throw 'Expected schema 38 replay rejection' }
  $after38=psql @pgArgs -d upgrade_test -Atc $snapshot38
@@ -384,5 +402,5 @@ Assert-VerificationStep 'Git whitespace'
 git --no-pager diff --stat
 git status --short
 # Keep baseline legacy failures visible and propagate the actual exit status.
-pnpm test
+if ($NodeChecks) { node --test tests/*.test.js } else { pnpm test }
 exit $LASTEXITCODE

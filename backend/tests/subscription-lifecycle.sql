@@ -7,7 +7,7 @@ set local role service_role;
 do $$
 declare a uuid:=gen_random_uuid(); u uuid:=gen_random_uuid(); r subscriptions; s subscriptions; ref text:='fixture:'||a;
 begin
- assert bluecode_schema_version()=39;
+ assert bluecode_schema_version()=40;
  assert not has_function_privilege('anon','public.activate_paid_period(uuid,uuid,text,text)','execute');
  assert not has_function_privilege('authenticated','public.activate_paid_period(uuid,uuid,text,text)','execute');
  insert into startups(id,company_name) values(a,'Lifecycle fixture');

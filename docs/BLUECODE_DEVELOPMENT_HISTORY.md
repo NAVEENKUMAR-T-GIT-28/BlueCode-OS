@@ -1,6 +1,6 @@
 # BlueCode OS — Development history
 
-Updated: 2026-12-13 | Evidence baseline: 7729ff5 | Hosted schema: 35
+Updated: 2026-12-13 | Evidence baseline: 6ad0f8a | Hosted schema: 39 (owner-reported structure)
 
 This is the historical implementation and decision record. The active roadmap is [BLUECODE_IMPLEMENTATION_PLAN.md](BLUECODE_IMPLEMENTATION_PLAN.md). HLD and LLDs remain requirements. Historical instructions, pending gates, commands and statuses below are preserved as evidence, not current execution instructions. Later entries supersede earlier statuses. Dates are recorded session dates, not inferred commit timestamps.
 
@@ -885,3 +885,92 @@ See [provider gates](architecture/lld/BC-03-ai-intelligence.md#17-schema-39-prov
 From the repository root, `pwsh -NoProfile -File backend/scripts/verify-qualification.ps1 -OwnershipOnly` and `-DiscoveryOnly` exited 0 (232 and 100 PASS markers, overlapping). The first discovery attempt hit the intended private-table ACL. The assertion now uses the local owner while workflow RPCs retain service_role. A second attempt conflicted with an existing empty-application assertion. The final harness runs the historical cases on a separate local copy of the populated schema 38 database and preserves that assertion. All temporary clusters were stopped and removed.
 
 Fresh and populated runs verified replay rejection, effective local roles, mutation guards, rollback, original-period costs, renewal, tenant isolation, suppression, mailbox and reply fences. Independent AI budget races returned claimed/service-limit on both paths. Reused mixed AI/email concurrency evidence from C/D/E because reservation SQL was unchanged. No general deadlock guarantee. Commercial values stay provisional. Hosted authorization, effective roles, collation, retention, live provider/trace approval, controlled live calibration, test-team measurements and final cross-module acceptance remain open.
+
+## BC02 discovery verification handoff
+
+2026-12-13 · Main at `6ad0f8ab8e1b43844d5e6deb52e1db733747f78b`, checkpoint `checkpoint/bc03-complete-schema-39`. Owner reports hosted schema 39 structurally matches 44 tables, 541 columns and 75 foreign keys. No hosted access. Local BC02 acceptance blocked. Preserve the uncommitted DIS-01 malformed-contact guard and test, all other changes and the backup stash.
+
+**High severity, approval required.** In `backend/tests/discovery-db.mjs` the rollback-only 451 domain-change probe changes the prospect domain between Domain Search reservation and a synthetic removal receipt. Both upgrade_test and fresh_test printed requested `second.example` and suppressed `changed.invalid`. This diagnostic records the mismatch rather than asserting it, so the wrapper exit code does not certify suppression. The service-role fixture proves a permitted database write, not a Founder HTTP exploit. The existing unchanged-domain lock assertion passes. The effective `discovery_step` at `backend/supabase/01_schema.sql` line 2920 reads the mutable prospect instead of the dispatched domain. It may leave the removed domain visible across tenants and hide an unrelated domain.
+
+**Proposed minimum fix, not authorized.** In a separately approved 39→40 migration replace the affected RPC branch using the exact workspace, job and pending prospect's protected discovery item observation that was checked at reservation. Require a verified match to the original operation. If that binding cannot be established, hold for reconciliation without guessing. Keep the suppression lock, original-period receipt, one settlement, invocation rights, search path and RLS unchanged. No catalog change, historical rewrite or retroactive suppression removal. A JavaScript read before the RPC cannot make this atomic. Convert the diagnostic to a strict assertion on the original domain and absence of the replacement after approval. Verify ordinary and changed-domain 451, cancellation, stale receipts, duplicate settlement and isolation on both paths. Review prior ambiguous records separately.
+
+**Local changes.** DIS-02/03 preserve server authorization, exact snapshot, quantity and lease fencing. Added delayed 429 retry, rollback, empty results and receipt replay coverage. DIS-04/05 reject malformed filters and unusable provider text. DIS-06 reused accepted central fit and replacement-lease recovery. DIS-07 rejects malformed email before ranking. DIS-08 persists tab-scoped submission identity on ambiguous POST, updates progress feedback and corrects unsupported ICP input examples. DIS-09 keeps malformed credit values unknown and permits one identical receipt retry only on thrown transport errors. Five worker regressions failed before correction and passed afterward. See [local contracts](architecture/lld/BC-02-prospect-discovery.md#schema-39-discovery-implementation). DIS-10 remains open.
+
+**Commands and evidence.** Use the isolated backend environment below. The initial discovery contract and worker tests passed 11/11. After corrections `node --test tests/discovery-*.test.js tests/hunter-discovery.test.js` passed 18/18. `node --test tests/app-import.test.js tests/ai-runtime-fit.test.js tests/ai-runtime-accounting.test.js tests/ai-runtime-integration.test.js` passed 41/41. Changed backend JS/MJS syntax and `node scripts/validate-openapi.js` passed. From frontend, `node --test tests/discovery.test.mjs tests/subscription-view.test.mjs` passed 6/6 and `npm run build` exited 0 with a chunk warning. Existing standalone `node tests/corrections.mjs`, `node tests/followup-regression.mjs` and `node tests/profile-regression.mjs` each exited 1 on CampaignApproval key, Outreach layout readiness and Settings mailbox placement respectively. No corresponding page changes.
+
+From the repository root `pwsh -NoProfile -File backend/scripts/verify-qualification.ps1 -DiscoveryOnly` and `-OwnershipOnly` exited 0 with 102 and 232 overlapping PASS markers. Ownership includes synthetic qualification E2E on both installations. Both clusters stopped and directories were removed. The mixed AI/email cap race is prior BC03 evidence. A dedicated simultaneous Hunter/AI/email race, live browser acceptance and complete backend regression remain outstanding.
+
+**Offline continuation.** Plain `-IncludeE2E` exited 1 before setup because pnpm 12.23.0 could not resolve the repository pin 9.15.0 offline. Do not install or change versions. Added opt-in `-NodeChecks` to run the equivalent package scripts directly. Wrapper parsing passed, the combined mode has not been run. After approval and correction run the following in a new PowerShell process with no provider secrets. The wrapper sets its own loopback fixture variables, uses both database paths and finishes with the full regression.
+
+```powershell
+Set-Location 'C:\Users\navee\Downloads\Bluecode-OS'
+$env:DOTENV_CONFIG_PATH='NUL'
+$env:RUN_DB_INTEGRATION='false'
+$env:SUPABASE_URL='https://fixture.invalid'
+$env:SUPABASE_SERVICE_ROLE_KEY='test-only-key'
+$env:JWT_SECRET='test-only-fixture-secret-with-at-least-32-chars'
+$env:NODE_ENV='test'
+$env:AI_OBSERVABILITY='disabled'
+pwsh -NoProfile -File backend/scripts/verify-qualification.ps1 -IncludeE2E -NodeChecks
+git -c core.whitespace=cr-at-eol diff --check
+git status --short --branch
+```
+
+Live Hunter evidence coverage, exact taxonomy, Domain Search cost bounds, retention and historical reconciliation remain owner gates. Do not start BC04 acceptance until BC02 is accepted.
+
+## BC02 DIS10 local acceptance candidate
+
+2026-12-13 · Owner working tree at `6ad0f8a`. Schema 40 migration SHA-256 `4C30D66101D0EBBC34EB97964B0559941B31F808EB83480173388DEE8A42BFC0`. Hosted remains owner-reported 39.
+
+- DIS09A: owner DiscoveryOnly run passed both installation paths, original-domain 451, historical unknown-domain hold and suppression lock. Focused 18/18, syntax 143, OpenAPI and cleanup passed.
+- DIS09B: owner OwnershipOnly run passed six ordered Hunter/AI/email reservation races on each path, third contender denial, duplicate and ledger invariants. Tests cover reservation boundary, not universal deadlock freedom.
+- DIS08: owner frontend utility tests 6/6 and build passed (existing chunk warning). Initial browser harness timed out after B03; corrected transport simulation passed B01–B12 with synthetic APIs. No live provider acceptance.
+- DIS10: [schema reference](architecture/database/README.md) updated from SQL delta and prior catalog. Combined `-IncludeE2E -NodeChecks` regression and independent schema 40 catalog comparison pending. Existing standalone frontend failures remain open.
+
+No production authorization. Live evidence, taxonomy, cost bounds, retention, historical reconciliation and hosted privileges remain gates.
+
+
+## BC02 final local acceptance - schema 40
+
+- DIS-01 through DIS-10D completed within the local MVP acceptance scope.
+- Full backend regression: 221 tests, 220 passed, zero failures,
+  one intentional skip.
+- Focused AI regression: 99/99 passed (overlaps full regression).
+- Founder frontend utility regression: 6/6 passed.
+- Founder Chrome fixture acceptance: B01-B12 passed, including
+  duplicate submission, lost response, reload, cancellation,
+  persisted views and evaluation-scoped primary contact.
+- Cross-provider accounting: all 12 ordered Hunter, AI and email
+  reservation races passed across both disposable database paths.
+- Populated upgrade and canonical fresh installation passed on
+  PostgreSQL 18.6.
+- HTTP 451 suppression uses the original dispatched domain.
+  Historical operations without that identity remain held for
+  reconciliation.
+- Actual fresh schema 40 catalog: 44 public base tables,
+  542 base-table columns and 75 foreign key constraints.
+- hunter_requests.dispatched_domain is nullable text.
+- immutable_hunter_dispatched_domain trigger is enabled.
+- Both schema 40 editable diagrams contain dispatched_domain.
+- All 143 JavaScript syntax checks, OpenAPI validation,
+  migration integrity and Git whitespace checks passed.
+- Temporary PostgreSQL instances were stopped and removed.
+- Node v25.9.0 and npm 11.12.1 were preserved.
+
+Acceptance: GO for BC02 local MVP functional acceptance.
+Production activation and hosted migration remain separate gates.
+
+Outstanding debt:
+- Three pre-existing standalone frontend assertions remain failing:
+  corrections.mjs, followup-regression.mjs and profile-regression.mjs.
+- Main frontend bundle increased from 524.33 kB to 956.83 kB
+  between observed builds; cause requires investigation.
+- Live Hunter evidence, provider pricing, historical reconciliation,
+  retention and hosted effective permissions require production review.
+- Fresh catalog counts are verified; exhaustive structural equivalence
+  between upgrade and fresh paths is not claimed.
+- Browser acceptance uses synthetic API fixtures, not live providers.
+
+Hosted schema remains 39 as last confirmed. No production activation,
+real email submission or paid provider execution was performed
+as part of this local acceptance.

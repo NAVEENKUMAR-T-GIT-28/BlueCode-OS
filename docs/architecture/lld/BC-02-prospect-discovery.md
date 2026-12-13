@@ -100,3 +100,19 @@ A replacement worker calls `recover_discovery_fit` with its current job lease. I
 ## Schema 39 qualification controls
 
 The server snapshot binds the company description, approved criteria and Founder offering. The 30/20/20/10 deterministic components can yield 80 at zero relevance, above the unchanged threshold of 70. Relevance contributes up to 20. Missing company type stays unknown. Confirmed fit recovery uses the original execution under a valid lease. See [BC-03 provider contracts](BC-03-ai-intelligence.md#17-schema-39-provider-contracts).
+
+## Schema 39 discovery implementation
+
+The mounted Founder pages read page-specific data. Only Search Prospects submits a job. The tab retains a request UUID under a digest of workspace, Founder, ICP, approval revision and quantity until a matching acknowledgement arrives. Refresh reads persisted results and the latest job. Another submission requires a click. The server still owns the approval check, snapshot, remaining quantity and entitlement. The browser digest does not replace database revision checks.
+
+`bootstrap/modules.js` mounts `prospects/routes/discovery.js`. The separate worker uses `discovery-worker.js` and the BC03 fit runtime. The historical `routes/index.js` and `services/discovery.js` path is outside this flow. Its Hunter test does not prove active job behavior. The contacts/find endpoint rejects legacy dispatch.
+
+[Hunter Discover](https://hunter.io/api-documentation/v2/#discover) uses exact industry labels, a country code, a supported headcount range and an optional supported company type. No free-text widening or B2B inference. Pagination needs provider entitlement. A domain and organization alone do not establish type, headcount, industry, geography or description. Missing evidence can leave results unqualified. Live industry taxonomy and sufficient licensed evidence remain gates.
+
+A known operation can retry a thrown receipt-write failure once using the identical lease, operation and payload. It must never resend the provider request. An unresolved dispatch remains held for reconciliation. Discover is documented free. Domain Search needs an approved bound and a measured cost policy before activation. Malformed credit measurements remain unknown. Personal emails must be valid before role matching and ranking. Unresolved ties may require Founder selection. Generation and sending remain separate.
+
+The observation expiry check does not constitute a deletion policy. Obtain approval for retention, removal, anonymization and historical reconciliation. DIS-10 here covers verification and documentation only. Admin remains deferred.
+
+## Schema 40 suppression identity
+
+The reservation stores the dispatched domain in `hunter_requests.dispatched_domain`. The update guard rejects changes. HTTP 451 uses this identity rather than the mutable prospect domain. Historical null identity pauses or retains cancellation for reconciliation, without guessing a suppression target or assuming zero cost. No historical backfill. The owner verified changed-domain and unknown-domain cases on both disposable installation paths. See [DIS10 evidence](../../BLUECODE_DEVELOPMENT_HISTORY.md#bc02-dis10-local-acceptance-candidate).

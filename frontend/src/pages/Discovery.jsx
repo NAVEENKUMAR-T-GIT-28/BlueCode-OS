@@ -3,7 +3,8 @@ import {Link,useParams,useSearchParams} from 'react-router-dom';
 import {ArrowRight,Building2,Check,LoaderCircle,Mail,Search,SlidersHorizontal,Target,Users} from 'lucide-react';
 import {Button,EmptyState,PageHeader,Pill,StatCard} from '../components/UI';
 import {useFounderRead,write} from '../context/FounderContext';
-import {discoveryProfiles} from '../lib/discoveryProfiles.mjs';
+import {usePrototype} from '../context/PrototypeContext';
+import {discoveryProfiles,submitSearch} from '../lib/discoveryProfiles.mjs';
 import {api} from '../api';
 import './Discovery.css';
 
@@ -44,7 +45,10 @@ function JobProgress({initial,onChange}){
   <div className="discovery-job-meta"><span>ICP revision {date(job.revision)}</span><span>{job.requestedCount} requested</span><span>{job.effectiveCount} allowance available</span></div>
   <progress max={Math.max(1,job.effectiveCount)} value={job.discovered} aria-label="Companies found"/>
   <div className="discovery-job-counts"><span><strong>{job.discovered}</strong> found</span><span><strong>{job.evaluated}</strong> evaluated</span><span><strong>{job.qualified}</strong> qualified</span><span><strong>{job.searched}</strong> contact searches</span></div>
-  {job.reason&&<p className="discovery-job-reason">{job.reason.replaceAll('_',' ').toLowerCase()}</p>}
+  {job.reason&&<p className="discovery-job-reason">{job.reason==='UNMAPPED_CRITERIA'
+    ? 'Review the ICP. Use one country, a supported headcount range and an exact company type. Free-text exclusions cannot be mapped.'
+    :job.reason==='PROVIDER_REJECTED'&&running(job)?'Provider rate limit reached. Waiting to retry.'
+    :job.reason.replaceAll('_',' ').toLowerCase()}</p>}
   {error&&<p className="discovery-inline-error" role="alert">{error} <button type="button" onClick={()=>{setError('');setRetry(n=>n+1);}}>Retry progress</button></p>}
   {(running(job)||job.status==='paused')&&<div className="discovery-job-actions"><Button variant="secondary" onClick={cancel}>Cancel remaining work</Button></div>}
  </section>;
@@ -137,7 +141,8 @@ export default function Discovery({view}){
  const remaining=usage.data?.categories?.find(category=>category.category==='prospects')?.remaining;
  const [params,setParams]=useSearchParams(),icpId=params.get('icpId')||'';
  const [batchSize,setBatch]=useState(25),[page,setPage]=useState(1),[q,setQ]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState(''),[jobs,setJobs]=useState({});
- const inFlight=useRef(false),keys=useRef(new Map());
+ const {account}=usePrototype();
+ const inFlight=useRef(false);
  const query=new URLSearchParams({q,page,limit:25,...(icpId?{icpId}:{})});
  const path=history?`/prospects/${id}/intelligence?${query}`:`/${view}?${query}`;
  const list=useFounderRead(path),choices=discoveryProfiles(profiles.data?.items),approved=choices.filter(choice=>choice.searchable);
@@ -149,8 +154,11 @@ export default function Discovery({view}){
  async function startSearch(){
   if(inFlight.current||disabled)return;
   inFlight.current=true;setBusy(true);setError('');
-  const selection=`${icpId}:${batchSize}`;
-  try{if(!keys.current.has(selection))keys.current.set(selection,crypto.randomUUID());const next=await write('/prospects/discover','POST',{icpId,batchSize,idempotencyKey:keys.current.get(selection)});keys.current.delete(selection);setPage(1);refresh(next);}
+  try{
+   const profile=profiles.data.items.find(item=>item.id===icpId);
+   const next=await submitSearch(account,profile,batchSize,payload=>write('/prospects/discover','POST',payload));
+   setPage(1);refresh(next);
+  }
   catch(e){setError(e.message);list.retry();}
   finally{inFlight.current=false;setBusy(false);}
  }

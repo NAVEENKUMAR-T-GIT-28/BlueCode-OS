@@ -2,7 +2,7 @@ import { HttpError } from '../../../core/errors/HttpError.js';
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const domainPattern = /^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/i;
-const text = value => typeof value === 'string' && value.trim() ? value.trim() : null;
+const text = value => typeof value === 'string' && value.isWellFormed() && !value.includes('\0') && value.trim() ? value.trim() : null;
 
 // Pure contract: callers must obtain remaining allowance from authoritative accounting.
 export function parseDiscoveryRequest(input) {

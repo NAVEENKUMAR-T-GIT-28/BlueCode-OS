@@ -14,7 +14,7 @@ async function query(sql){
  return (await p).stdout.trim();
 }
 assert.equal(resolve(await query('show data_directory')),resolve(dir));
-assert.equal(await query("select bluecode_schema_version()=39 and inet_server_addr()='127.0.0.1'::inet;"),'t');
+assert.equal(await query("select bluecode_schema_version()=40 and inet_server_addr()='127.0.0.1'::inet;"),'t');
 assert.equal(await query("select has_function_privilege('service_role','public.discovery_step(uuid,uuid,uuid,uuid,text,jsonb)','EXECUTE') and not has_function_privilege('anon','public.discovery_step(uuid,uuid,uuid,uuid,text,jsonb)','EXECUTE') and not has_function_privilege('authenticated','public.discovery_step(uuid,uuid,uuid,uuid,text,jsonb)','EXECUTE');"),'t');
 assert.equal(await query("select has_table_privilege('service_role','public.gmail_oauth_states','SELECT,INSERT,DELETE') and not has_table_privilege('anon','public.gmail_oauth_states','SELECT') and not has_table_privilege('authenticated','public.gmail_oauth_states','SELECT');"),'t');
 const run=sql=>query('set role service_role; '+sql);
@@ -106,6 +106,30 @@ const worker={db,engine,pricing:{maxInr:2,actual:c=>c},send:async task=>{
      and exists(select from pg_locks where pid=pg_backend_pid() and locktype='advisory' and granted
       and (classid::bigint<<32 | objid::bigint)=hashtextextended(lower(${json(task.domain)}#>>'{}'),1));
    rollback;`),'t');
+ const probe=await run(`begin;
+   update prospects set domain='changed.invalid' where startup_id='${sid}' and domain='${task.domain}';
+   select discovery_step(${identity},id,lease_token,'receipt',${denied}) from discovery_jobs
+     where startup_id='${sid}' and pending_op='${task.op}';
+   select exists(select from hunter_suppressions where domain='${task.domain}')
+     and not exists(select from hunter_suppressions where domain='changed.invalid');
+   rollback;`);
+ assert.equal(probe,'t');
+ console.log('PASS 451 suppresses original domain after prospect mutation',database);
+ await assert.rejects(run(`update hunter_requests set dispatched_domain='changed.invalid'
+   where startup_id='${sid}' and discovery_op='${task.op}';`),/Immutable Hunter domain/);
+ // Simulate a pre-40 request with no trustworthy domain, without backfilling it.
+ assert.equal(await run(`begin;
+   delete from hunter_requests where startup_id='${sid}' and discovery_op='${task.op}';
+   insert into hunter_requests(startup_id,operation,discovery_op)
+     values('${sid}','domain-search','${task.op}');
+   select discovery_step(${identity},id,lease_token,'receipt',${denied}) from discovery_jobs
+     where startup_id='${sid}' and pending_op='${task.op}';
+   select exists(select from discovery_jobs where startup_id='${sid}' and pending_op='${task.op}'
+     and status='paused' and last_error='RECONCILE_PROVIDER')
+     and exists(select from usage_events where startup_id='${sid}' and operation_key='${task.op}' and outcome='uncertain')
+     and not exists(select from hunter_suppressions where domain in ('${task.domain}','changed.invalid'));
+   rollback;`),'t');
+ console.log('PASS historical 451 without domain held for reconciliation',database);
  console.log('PASS A04 discovery 451 holds suppression domain lock',database);
  assert.equal(await run(`select status from prospect_evaluations where startup_id='${sid}' order by created_at desc limit 1;`),'qualified');
  return Response.json({data:{domain:task.domain,emails:[{type:'personal',value:'test@example.invalid',first_name:'Test',position:'CEO',confidence:80,seniority:'executive'}]}},{headers:{'X-Credits-Used':'1','X-Credits-Unit':'search'}});
@@ -309,6 +333,29 @@ await step(lateClaim,'receipt',{...receipt,op:latePage.op});
 assert.equal((await progress(late.jobId)).discovered,0);
 assert.equal((await progress(late.jobId)).status,'paused');
 console.log('PASS',database,'protected observations and expired late receipt');
+// Explicit rejection is retryable only after the server delay and under a new lease.
+const retryJob=JSON.parse(await run(submit(25,randomUUID())));
+const firstAttempt=await claim();
+const deniedPage=JSON.parse(await step(firstAttempt,'next'));
+await step(firstAttempt,'receipt',{op:deniedPage.op,http:429,state:'failed',cost:0,delay:60});
+assert.equal(await claim(),null);
+assert.equal(await run(`select retry_at>now()+interval '45 seconds' from discovery_jobs where id='${retryJob.jobId}';`),'t');
+await run(`update discovery_jobs set retry_at=now()-interval '1 second' where id='${retryJob.jobId}';`);
+const nextAttempt=await claim();
+assert.notEqual(nextAttempt.lease_token,firstAttempt.lease_token);
+await assert.rejects(step(firstAttempt,'next'),/Lease lost/);
+const retried=JSON.parse(await step(nextAttempt,'next'));
+assert.notEqual(retried.op,deniedPage.op);
+const empty={op:retried.op,http:200,state:'confirmed',items:[],more:false,cost:0};
+await run(`begin;select discovery_step(${identity},'${nextAttempt.id}','${nextAttempt.lease_token}','receipt',${json(empty)});rollback;`);
+assert.equal(await run(`select outcome from usage_events where startup_id='${sid}' and operation_key='${retried.op}';`),'pending');
+await step(nextAttempt,'receipt',empty);
+await assert.rejects(step(nextAttempt,'receipt',empty),/Wrong receipt/);
+await step(nextAttempt,'next');
+assert.equal((await progress(retryJob.jobId)).status,'completed');
+assert.equal((await progress(retryJob.jobId)).discovered,0);
+assert.equal(await run(`select sum(units) from usage_events where startup_id='${sid}' and operation_key in ('${retried.op}','${deniedPage.op}');`),'0');
+console.log('PASS',database,'429 backoff, fresh lease, rollback, zero-result settlement and replay denial');
 const stale=JSON.parse(await run(submit(25,randomUUID())));
 await run(`update icps set geography='Other' where id='${iid}';`);
 await processDiscovery(worker);

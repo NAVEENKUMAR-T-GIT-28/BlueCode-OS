@@ -41,3 +41,28 @@ export async function verifyCommercial({query,run,race,database}){
  assert.doesNotMatch(await run(`select founder_allowance_usage(${who});`),/cost|pricing|rate|fx|exposure|api_cost_cap/i);
  console.log('PASS C',database,'cached failed usage, hold, late overrun, unknown cost, immutable rate and Founder redaction');
 }
+
+// Exercise the shared reservation boundary with real competing database sessions.
+// Hunter and email use reserve_allowance; AI uses its priced claim RPC.
+// Amounts are synthetic exposure fixtures, not approved provider prices.
+export async function verifyCrossProviderBudget({query,run,race,database}){
+ for(const [first,second] of [['hunter','ai'],['ai','hunter'],['email','ai'],['ai','email'],['hunter','email'],['email','hunter']]){
+  const sid=randomUUID(),actor=randomUUID(),period=randomUUID(),who=`'${sid}','${actor}'`;
+  await query(`insert into startups(id,company_name) values('${sid}','Shared cap fixture');
+   insert into users(id,startup_id,name,email,password_hash) values('${actor}','${sid}','Fixture','${actor}@example.invalid','unused');
+   insert into subscriptions(id,startup_id,plan_code,ends_at) values('${period}','${sid}','trial',now()+interval '1 day');`);
+  const call=kind=>kind==='ai'
+   ? `claim_priced_ai_execution(${who},'ai','outreach.generate','1','fixture',repeat('a',64),repeat('b',32),'synthetic',400,100)->>'status'`
+   : `reserve_allowance(${who},'${kind}','${kind==='hunter'?'dm':'initial'}',1,1100)`;
+  const select=kind=>`select ${call(kind)};`;
+  await race(`DIS09B ${first} before ${second}`,select(first),select(second),[first==='ai'?'claimed':'reserved','SERVICE_LIMIT_REACHED']);
+  const third=['hunter','ai','email'].find(k=>k!==first&&k!==second);
+  assert.equal(await run(select(third)),'SERVICE_LIMIT_REACHED');
+  assert.equal(await run(select(first)),'duplicate');
+  assert.equal(await run(`select count(*)=1 and coalesce(sum(reserved_cost),0)=${first==='ai'?1200:1100}
+   and bool_and(subscription_id='${period}' and outcome='pending' and operation_key='${first}')
+   from usage_events where startup_id='${sid}';`),'t');
+  assert.doesNotMatch(await run(`select founder_allowance_usage(${who});`),/cost|pricing|rate|fx|exposure|api_cost_cap/i);
+ }
+ console.log('PASS DIS09B',database,'six ordered cross-provider reservation races, third contender denied, duplicate and ledger invariants');
+}
