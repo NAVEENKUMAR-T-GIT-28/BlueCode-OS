@@ -73,7 +73,9 @@ test('lost evaluation save acknowledgement retains settled tokens and cannot rep
 
 test('registered fit binds tenant, actor and prompt version and settles only actual AI usage',async()=>{
   const h=setup();
-  assert.deepEqual(await h.execute(request),{workflowId:request.workflowId,promptVersion:'1',
+  const {traceId,...run}=await h.execute(request);
+  assert.match(traceId,/^[0-9a-f]{32}$/);
+  assert.deepEqual(run,{workflowId:request.workflowId,promptVersion:'1',
     provider:'ollama',model:'qwen3:4b',output,usage:{...receipt,costInr:0},observability:'delivered'});
   assert.deepEqual(h.starts,[{...scope,workflow:request.workflowId,version:'1',model:'qwen3:4b'}]);
   assert.deepEqual(h.ends,[{...scope,final_state:'confirmed',receipt}]);

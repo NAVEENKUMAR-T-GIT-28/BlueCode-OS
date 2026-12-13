@@ -20,7 +20,7 @@ async function query(sql) {
   return stdout.trim();
 }
 assert.equal(resolve(await query('show data_directory')),resolve(dataDir));
-assert.equal(await query("select inet_server_addr()='127.0.0.1'::inet and bluecode_schema_version()=24"),'t');
+assert.equal(await query("select inet_server_addr()='127.0.0.1'::inet and bluecode_schema_version()=35"),'t');
 const service="set role service_role; set statement_timeout='15s';";
 const run=sql=>query(service+sql);
 
@@ -126,7 +126,7 @@ async function assertNoReplay(outcome) {
     return {data:await run(active.reserve)};
   }}});
   const engine=createEngine({accounting,observability:{record:async()=> 'disabled'},
-    provider:{model:'fixture',generate:async()=>{dispatches++; throw Error('Unexpected redispatch');}}});
+    provider:{name:'ollama',model:'fixture',generate:async()=>{dispatches++; throw Error('Unexpected redispatch');}}});
   await assert.rejects(engine.execute({workflowId:'intelligence.icp_fit',input,user,operationKey:active.op}),
     {message:'AI_DUPLICATE_OPERATION'});
   assert.equal(dispatches,0);

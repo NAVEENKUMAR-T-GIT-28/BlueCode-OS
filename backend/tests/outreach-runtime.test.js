@@ -12,7 +12,7 @@ test('draft runtime reserves and records tokens, rejects unknown evidence, heade
  const content={subject:'Hello',body:'Text',personalizationReason:'Test',evidenceReferences:['company'],callToAction:'reply',warnings:[]};
  const calls=[];
  const db={rpc:async(name,args)=>{calls.push(args);return {data:name==='reserve_ai_execution'?'reserved':'settled'};}};
- const provider={model:'mock',generate:async()=>({provider:'mock',model:'mock',content,usage:{inputTokens:2,outputTokens:3}})};
+ const provider={name:'ollama',model:'fixture',generate:async()=>({provider:'ollama',model:'fixture',content,usage:{inputTokens:2,outputTokens:3}})};
  const engine=draftEngine(db,context,{provider,observability:{record:async()=>true}});
  const execute=(input=context)=>engine.execute({user:{id:'a',startupId:'s'},operationKey:randomUUID(),workflowId:'outreach.generate',input});
  await assert.rejects(execute({...context}),/AI_INVALID_INPUT/);

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createAccounting} from '../src/ai/runtime/accounting.js';
-const user={id:'actor',startupId:'tenant'}, request={operationKey:'op',workflowId:'intelligence.icp_fit',promptVersion:'1',model:'qwen3:4b'};
+const user={id:'actor',startupId:'tenant'}, request={operationKey:'op',workflowId:'intelligence.icp_fit',promptVersion:'1',provider:'ollama',model:'qwen3:4b'};
 test('reservation binds server identity and metadata',async()=>{const a=createAccounting({db:{rpc:async(n,p)=>{assert.equal(n,'reserve_ai_execution');assert.deepEqual(p,{sid:'tenant',actor:'actor',op:'op',workflow:'intelligence.icp_fit',version:'1',model:'qwen3:4b'});return {data:'reserved'};}}});await a.reserve(user,request);});
 test('duplicate and entitlement fail closed',async()=>{for(const [data,code] of [['duplicate','AI_DUPLICATE_OPERATION'],['SUBSCRIPTION_REQUIRED','SUBSCRIPTION_REQUIRED'],['SERVICE_LIMIT_REACHED','SERVICE_LIMIT_REACHED'],['unknown','AI_ACCOUNTING_UNAVAILABLE']])await assert.rejects(createAccounting({db:{rpc:async()=>({data})}}).reserve(user,request),{message:code});});
 test('settlement preserves unknown tokens and excludes private content',async()=>{await createAccounting({db:{rpc:async(n,p)=>{assert.equal(n,'settle_ai_execution');assert.deepEqual(p.receipt,{inputTokens:19,outputTokens:null,totalTokens:null,latencyMs:null});assert.equal(p.final_state,'failed');return {data:'settled'};}}}).settle(user,{operationKey:'op',state:'failed',usage:{inputTokens:19,secret:'private'}});});

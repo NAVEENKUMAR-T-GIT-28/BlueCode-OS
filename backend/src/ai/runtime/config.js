@@ -8,10 +8,12 @@ export function runtimeConfig(env = process.env) {
   };
   if (!['development','test'].includes(env.NODE_ENV ?? 'development')) fail();
   if ((env.AI_PROVIDER ?? 'ollama') !== 'ollama' || (env.OLLAMA_THINK ?? 'false') !== 'false') fail();
-  const base = new URL(env.OLLAMA_BASE_URL ?? 'http://127.0.0.1:11434');
+  let base;
+  try { base = new URL(env.OLLAMA_BASE_URL ?? 'http://127.0.0.1:11434'); }
+  catch { fail(); }
   if (base.protocol !== 'http:' || !['127.0.0.1','localhost','[::1]'].includes(base.hostname) || base.username || base.password || base.pathname !== '/' || base.search || base.hash) fail();
   const model = env.OLLAMA_MODEL ?? 'qwen3:4b';
-  if (!/^[a-zA-Z0-9_.:-]+$/.test(model)) fail();
+  if (!/^[a-zA-Z0-9_.:-]{1,100}$/.test(model)) fail();
   const context = integer('OLLAMA_NUM_CTX',4096,512,32768);
   const output = integer('OLLAMA_MAX_OUTPUT_TOKENS',512,1,8192);
   const temperature = Number(env.OLLAMA_TEMPERATURE ?? '0');

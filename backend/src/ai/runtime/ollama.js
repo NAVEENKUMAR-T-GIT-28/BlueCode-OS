@@ -1,8 +1,9 @@
 import { runtimeConfig } from './config.js';
-const count = n => Number.isSafeInteger(n) && n >= 0 ? n : null;
+import {normalizeUsage} from './provider.js';
+const name = 'ollama';
 export function createOllama({config = runtimeConfig(), fetcher = fetch} = {}) {
   let busy = false;
-  return Object.freeze({model:config.model,async generate({prompt, schema}) {
+  return Object.freeze({name,model:config.model,async generate({prompt, schema}) {
     if (busy) throw new Error('AI_BUSY');
     if (typeof prompt !== 'string' || !prompt.trim() || !schema || typeof schema !== 'object') throw new Error('AI_INVALID_INPUT');
     busy = true;
@@ -15,15 +16,18 @@ export function createOllama({config = runtimeConfig(), fetcher = fetch} = {}) {
         throw error;
       }
       if (!r || typeof r !== 'object') throw new Error('AI_PROVIDER_ERROR');
-      const inputTokens = count(r.prompt_eval_count), outputTokens = count(r.eval_count);
-      const usage = {inputTokens,outputTokens,totalTokens:inputTokens === null || outputTokens === null ? null : count(inputTokens+outputTokens),costInr:0,latencyMs:count(r.total_duration) === null ? null : r.total_duration/1e6};
+      const usage = normalizeUsage({
+        inputTokens:r.prompt_eval_count, outputTokens:r.eval_count,
+        latencyMs:Number.isSafeInteger(r.total_duration) ? r.total_duration/1e6 : null
+      }, name);
       // Even a failed HTTP request can report usage. Never accept its output.
       if (!response.ok) throw Object.assign(new Error('AI_PROVIDER_ERROR'),{usage});
       try {
+        if (r.model !== undefined && r.model !== config.model) throw new Error();
         if (r.done !== true || r.done_reason !== 'stop' || r.thinking?.trim()) throw new Error();
         const content = JSON.parse(r.response);
         if (!content || typeof content !== 'object' || Array.isArray(content)) throw new Error();
-        return {provider:'ollama',model:config.model,content,usage};
+        return {provider:name,model:config.model,content,usage};
       } catch { throw Object.assign(new Error('AI_INVALID_RESPONSE'),{usage}); }
     } finally { busy = false; }
   }});

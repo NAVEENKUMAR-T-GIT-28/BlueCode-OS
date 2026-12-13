@@ -86,7 +86,7 @@ const db={rpc:async(name,args)=>{
 }};
 const calls=[];
 const engine=createEngine({accounting:createAccounting({db}),observability:{record:async()=> 'delivered'},
- provider:{model:'fixture',generate:async()=>{
+ provider:{name:'ollama',model:'fixture',generate:async()=>{
  calls.push('AI');
  return {provider:'ollama',model:'fixture',usage:{inputTokens:12,outputTokens:3},
  content:{status:'evaluated',confidence:88,businessRelevanceScore:75,reasoning:'Relevant testing',

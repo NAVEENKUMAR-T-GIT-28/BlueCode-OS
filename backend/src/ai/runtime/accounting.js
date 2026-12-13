@@ -8,7 +8,9 @@ export function createAccounting({db}) {
   }
   const identity=(user,operationKey)=>({sid:user.startupId,actor:user.id,op:operationKey});
   return Object.freeze({
-    async reserve(user,{operationKey,workflowId,promptVersion,model}) {
+    async reserve(user,{operationKey,workflowId,promptVersion,model,provider}) {
+      // Schema 35 writes Ollama and zero direct cost inside the RPC.
+      if(provider !== 'ollama') throw new Error('AI_CONFIGURATION_ERROR');
       const state=await rpc('reserve_ai_execution',{...identity(user,operationKey),workflow:workflowId,version:promptVersion,model});
       if(state==='reserved')return;
       if(state==='duplicate')throw new Error('AI_DUPLICATE_OPERATION');

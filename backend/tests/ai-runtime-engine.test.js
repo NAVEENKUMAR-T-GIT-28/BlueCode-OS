@@ -6,7 +6,7 @@ import {createOllama} from '../src/ai/runtime/ollama.js';
 import {runtimeConfig} from '../src/ai/runtime/config.js';
 const request={workflowId:'system.readiness',input:{}};
 const result={provider:'ollama',model:'qwen3:4b',content:{status:'ready'},usage:{inputTokens:18,outputTokens:10,latencyMs:100}};
-const engine = generate => createEngine({provider:{generate}});
+const engine = generate => createEngine({provider:{name:'ollama',model:result.model,generate}});
 test('versioned allowlisted workflow through actual adapter',async()=>{
  const provider=createOllama({config:runtimeConfig({}),fetcher:async(url,opts)=>{const b=JSON.parse(opts.body);assert.equal(b.think,false);assert.deepEqual(b.format,getWorkflow(request.workflowId).schema);return {ok:true,json:async()=>({done:true,done_reason:'stop',response:'{"status":"ready"}',prompt_eval_count:18,eval_count:10})};}});
  const r=await createEngine({provider}).execute(request);assert.equal(r.promptVersion,'1');assert.equal(r.usage.totalTokens,28);assert.deepEqual(r.output,{status:'ready'});
