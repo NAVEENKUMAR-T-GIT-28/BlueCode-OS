@@ -164,3 +164,71 @@ test('outreach storage failures retain measured usage once without exposing or s
   assert.equal(events[0].code,'AI_INVALID_RESPONSE');
  }
 });
+
+const applicationId='00000000-0000-4000-8000-000000000001';
+const application={kind:'fit',target:{evaluationId:'00000000-0000-4000-8000-000000000002'}};
+function managed({bad,duplicate=false,lost=false}={}) {
+ const calls=[];
+ const db={rpc:async(name,args)=>{
+  calls.push([name,args]);
+  const metadata={applicationId,state:'bound',executionId:claim.executionId};
+  if(name==='prepare_ai_application')return {data:bad==='intent'?null:applicationId};
+  if(name==='claim_ai_execution'&&duplicate)return {data:{status:'duplicate',state:'confirmed',executionId:claim.executionId}};
+  if(name==='read_ai_application'){
+   if(args.execution_id===null)return {data:bad==='binding'?{...metadata,executionId:'124'}:metadata};
+   const execution={status:'completed',executionId:bad==='result'?'124':claim.executionId,result:{fit:true},
+     receipt:{inputTokens:2,outputTokens:3,totalTokens:5,latencyMs:null},traceId:calls[1][1].trace_id};
+   return {data:{...metadata,execution}};
+  }
+  if(name==='complete_ai_execution'&&lost)throw Error('private');
+  return {data:ownershipReply(name)};
+ }};
+ const engine=createEngine({accounting:createAccounting({db}),resolveWorkflow:()=>workflow,observability:{record:async()=> 'disabled'},
+  provider:{name:'ollama',model:'fixture',generate:async payload=>{
+   calls.push(['generate',payload]);
+   return {provider:'ollama',model:'fixture',content:{fit:true},usage:{inputTokens:2,outputTokens:3}};
+  }}});
+ return {calls,execute:()=>engine.execute({...req,application})};
+}
+test('B3 registers server identity and matching fingerprint and checks binding before dispatch',async()=>{
+ const {execute,calls}=managed();
+ assert.deepEqual((await execute()).output,{fit:true});
+ assert.deepEqual(calls.map(c=>c[0]),['prepare_ai_application','claim_ai_execution','read_ai_application','dispatch_ai_execution','generate','complete_ai_execution']);
+ assert.equal(calls[0][1].sid,req.user.startupId);
+ assert.equal(calls[0][1].actor,req.user.id);
+ assert.equal(calls[0][1].op,req.operationKey);
+ assert.equal(calls[0][1].request_hash,calls[1][1].request_hash);
+ assert.deepEqual(calls[0][1].target,application.target);
+ assert.equal(calls[2][1].application_id,applicationId);
+ assert.deepEqual(Object.keys(calls[4][1]).sort(),['prompt','schema','traceId']);
+});
+test('B3 missing intent or conflicting binding stops before provider dispatch',async()=>{
+ for(const bad of ['intent','binding']){
+  const {execute,calls}=managed({bad});
+  await assert.rejects(execute(),/AI_ACCOUNTING_UNAVAILABLE/);
+  assert.deepEqual(calls.map(c=>c[0]),bad==='intent'?['prepare_ai_application']:['prepare_ai_application','claim_ai_execution','read_ai_application']);
+ }
+});
+test('B3 duplicate and lost acknowledgements read only the bound result without redispatch or settlement',async()=>{
+ for(const duplicate of [true,false])for(const bad of [undefined,'result']){
+  const {execute,calls}=managed({duplicate,lost:!duplicate,bad});
+  if(bad)await assert.rejects(execute(),{message:duplicate?'AI_ACCOUNTING_UNAVAILABLE':'AI_SETTLEMENT_UNCERTAIN'});
+  else assert.equal((await execute()).observability,'recovered');
+  assert.deepEqual(calls.map(c=>c[0]),['prepare_ai_application','claim_ai_execution',
+   ...(duplicate?[]:['read_ai_application','dispatch_ai_execution','generate','complete_ai_execution']),'read_ai_application']);
+  assert.equal(calls.at(-1)[1].execution_id,claim.executionId);
+ }
+});
+test('B3 provider-free read preserves exact execution ID and holds uncertainty',async()=>{
+ const executionId='9007199254740993';
+ const calls=[];
+ const accounting=createAccounting({db:{rpc:async(name,args)=>{
+   calls.push(name);
+   assert.equal(args.execution_id,executionId);
+   return {data:{applicationId,state:'bound',executionId,execution:{status:'uncertain'}}};
+ }}});
+ const recovered=await accounting.readApplication(req.user,{operationKey:req.operationKey,executionId,applicationId});
+ assert.deepEqual(recovered.execution,{status:'uncertain'});
+ await assert.rejects(accounting.readApplication(req.user,{operationKey:req.operationKey,executionId:123,applicationId}),/AI_ACCOUNTING_UNAVAILABLE/);
+ assert.deepEqual(calls,['read_ai_application']);
+});

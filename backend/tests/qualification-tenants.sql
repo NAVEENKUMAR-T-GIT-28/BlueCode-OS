@@ -21,7 +21,7 @@ declare
  receipt jsonb:='{"inputTokens":1,"outputTokens":1,"totalTokens":2,"latencyMs":1}';
  finish jsonb:='{"status":"insufficient_data","fitScore":null}';
 begin
- assert current_user='service_role' and bluecode_schema_version()=37;
+ assert current_user='service_role' and bluecode_schema_version()=38;
  assert not exists(select from pg_class where oid in ('public.icps'::regclass,
    'public.prospects'::regclass,'public.prospect_icps'::regclass,'public.prospect_evaluations'::regclass,
    'public.usage_events'::regclass) and (not relrowsecurity
@@ -95,17 +95,19 @@ begin
  begin
    perform finish_fit_evaluation(a,ub,ev,finish);
    assert false, 'Foreign actor completed evaluation';
- exception when raise_exception then assert sqlerrm='Denied'; end;
+ exception when insufficient_privilege then assert sqlerrm='Denied'; end;
  assert finish_fit_evaluation(a,ua,ev,finish)='insufficient_data';
  assert finish_fit_evaluation(b,ub,(r->>'evaluationId')::uuid,finish)='insufficient_data';
 
  -- Separate complete ledger fixture to reach reservation and settlement guards.
  insert into prospects(startup_id,company) values(a,'Ledger control') returning id into pa;
  insert into prospect_icps(startup_id,prospect_id,icp_id) values(a,pa,ia.id);
- insert into prospect_evaluations(startup_id,prospect_id,icp_id,icp_revision,criteria_snapshot,scoring_version,
+ execute 'reset role';
+   insert into prospect_evaluations(startup_id,prospect_id,icp_id,icp_revision,criteria_snapshot,scoring_version,
     prompt_version,mode,status,request_key)
  select a,pa,ia.id,ia.approved_at,jsonb_set(criteria_snapshot,'{company,type}','"B2B"'),
     '1','1','icp_fit_only','fit_processing','ledger' from prospect_evaluations where id=ev returning id into ev;
+   execute 'set local role service_role';
  op:='fit:'||ev;
  begin
    perform claim_ai_execution(b,ub,op,'intelligence.icp_fit','1','fixture',repeat('a',64),repeat('b',32));
@@ -116,27 +118,34 @@ begin
    assert false, 'Foreign actor reserved usage';
  exception when insufficient_privilege then assert sqlerrm='Denied'; end;
  assert not exists(select from usage_events where startup_id in (a,b));
+ update startups set onboarding_completed_at=now() where id=a;
+ perform prepare_ai_application(a,ua,op,'fit','intelligence.icp_fit','1','fixture',repeat('a',64),jsonb_build_object('evaluationId',ev),'{}',true);
  granted:=claim_ai_execution(a,ua,op,'intelligence.icp_fit','1','fixture',repeat('a',64),repeat('b',32));
    assert granted->>'status'='claimed';
    fence:=(granted->>'token')::uuid;
    assert dispatch_ai_execution(a,ua,op,fence)='dispatching';
  begin
-   perform complete_ai_execution(a,ub,op,fence,receipt,'{"fixture":true}');
+   perform complete_ai_execution(a,ub,op,fence,receipt,'{"status":"evaluated","businessRelevanceScore":80,"confidence":85,"reasoning":"Model rationale","evidenceReferences":["company_description","founder_offering"],"missingInformation":[]}');
    assert false, 'Foreign actor settled usage';
  exception when insufficient_privilege then assert sqlerrm='Denied'; end;
  begin
-   perform complete_ai_execution(b,ub,op,fence,receipt,'{"fixture":true}');
+   perform complete_ai_execution(b,ub,op,fence,receipt,'{"status":"evaluated","businessRelevanceScore":80,"confidence":85,"reasoning":"Model rationale","evidenceReferences":["company_description","founder_offering"],"missingInformation":[]}');
    assert false, 'Foreign tenant settled usage';
  exception when insufficient_privilege then assert sqlerrm='Denied'; end;
  assert (select outcome='pending' from usage_events where startup_id=a and operation_key=op);
  assert claim_ai_execution(a,ua,op,'intelligence.icp_fit','1','fixture',repeat('a',64),repeat('b',32))->>'status'='duplicate';
  perform cancel_founder_trial(a,ua);
- assert complete_ai_execution(a,ua,op,fence,receipt,'{"fixture":true}')='settled';
- assert complete_ai_execution(a,ua,op,fence,receipt,'{"fixture":true}')='duplicate';
- assert finish_fit_evaluation(a,ua,ev,jsonb_build_object('status','fit_passed','fitScore',80,
-   'aiReceipt',jsonb_build_object('operationKey',op)))='SUBSCRIPTION_REQUIRED';
- assert (select status='fit_passed' and exact_fit_score=80 and qualification_blocked_reason='SUBSCRIPTION_REQUIRED'
-    from prospect_evaluations where id=ev);
+ assert complete_ai_execution(a,ua,op,fence,receipt,'{"status":"evaluated","businessRelevanceScore":80,"confidence":85,"reasoning":"Model rationale","evidenceReferences":["company_description","founder_offering"],"missingInformation":[]}')='settled';
+ assert complete_ai_execution(a,ua,op,fence,receipt,'{"status":"evaluated","businessRelevanceScore":80,"confidence":85,"reasoning":"Model rationale","evidenceReferences":["company_description","founder_offering"],"missingInformation":[]}')='duplicate';
+ begin
+   perform apply_fit_application(b,ub,ev,null,(granted->>'executionId')::bigint);
+   assert false,'Cross-tenant application';
+ exception when insufficient_privilege then null; end;
+ begin
+   perform apply_fit_application(a,ua,ev,null,(granted->>'executionId')::bigint);
+   assert false,'Expired entitlement';
+ exception when raise_exception then assert sqlerrm='SUBSCRIPTION_REQUIRED'; end;
+ assert (select status='fit_processing' and exact_fit_score is null and completed_at is null from prospect_evaluations where id=ev);
  assert (select count(*)=1 and bool_and(startup_id=a and outcome='confirmed' and user_id=ua
    and allowance_category='ai' and runtime_ai->'receipt'=receipt) from usage_events where startup_id in (a,b));
  raise notice 'PASS %: two Founders, composite ownership, entitlements, cancellation, actor-bound settlement',current_database();

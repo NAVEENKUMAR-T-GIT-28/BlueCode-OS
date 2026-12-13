@@ -8,6 +8,15 @@ import MailActivity from "../components/MailActivity";
 import { PageHeader, Pill } from "../components/UI";
 import { disconnectGmail, startGmailConnection } from "../lib/gmailConnection";
 
+// Only retain the idempotency key and a digest. Recovery always needs a click.
+async function draftRequest(identity) {
+  const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify(identity)));
+  const key='bluecode:draft:'+Array.from(new Uint8Array(bytes)).join('.');
+  const id=sessionStorage.getItem(key)||crypto.randomUUID();
+  sessionStorage.setItem(key,id);
+  return {id,complete:()=>sessionStorage.removeItem(key)};
+}
+
 const limit = 25;
 const mock = import.meta.env.VITE_USE_MOCK === "true";
 
@@ -64,6 +73,17 @@ function Conversation({ record, mailbox, refresh, onSubmission }) {
                 : "";
   const canSend = !mock && isApproved && !sendBlockReason;
   const url = "/outreach/" + record.id;
+  async function regenerate() {
+    const request=await draftRequest([record.id,revision.id]);
+    try {
+      const saved=await change('regenerate',{outreachId:record.id,requestId:request.id});
+      request.complete();
+      return saved;
+    } catch(err) {
+      if(err.code==='DRAFT_GENERATION_FAILED')request.complete();
+      throw err;
+    }
+  }
   async function handleSend() {
     if (busy || sendingRef.current || !canSend) return;
     if (!window.confirm(`Send this approved email to ${recipientEmail}?`)) return;
@@ -98,6 +118,7 @@ function Conversation({ record, mailbox, refresh, onSubmission }) {
     <div className="email-editor-actions">
       {revision&&editable&&<>
        <button className="button button-secondary" disabled={busy||!dirty} onClick={()=>run(()=>change('edit',{subject,body}))}>Save revision</button>
+       {!mock&&<button className="button button-secondary" disabled={busy||dirty} onClick={()=>run(regenerate)}>Regenerate draft</button>}
        <button className="button button-primary" disabled={busy||dirty} onClick={()=>run(()=>change('approve'))}>Approve revision {revision.revision}</button>
       </>}
       {revision&&['approved','queued'].includes(record.status)&&<button className="button button-secondary" disabled={busy} onClick={()=>run(()=>change('revoke'))}>Revoke approval</button>}
@@ -126,8 +147,15 @@ export default function Outreach() {
    generate(true);setError('');
    try{
     const selections=Object.values(selected);
-    const batch=await post('/outreach/generate',{selections,instructions,requestKey:crypto.randomUUID()});
+    const request=await draftRequest([selections,instructions]);
+    const batch=await post('/outreach/generate',{selections,instructions,requestKey:request.id});
     const saved=batch.items.filter(x=>x.id);
+    if(batch.status==='generating'||batch.items.some(item=>item.status==='blocked')){
+      setError(saved.length+' of '+selections.length+' saved. Retry the same selection to resume. Unconfirmed items remain on hold.');
+      setVersion(v=>v+1);
+      return;
+    }
+    request.complete();
     if(saved.length)setParams({id:saved[0].id});
     if(saved.length!==selections.length)setError(saved.length+' of '+selections.length+' drafts saved. Check history before retrying.');
     select({});setVersion(v=>v+1);
@@ -219,7 +247,7 @@ export default function Outreach() {
       {offset+limit < page.total && <button className="button button-secondary" onClick={() => paginate(offset+limit)}>Next</button>}
       {mailbox?.configured && !mailbox.connected && <button className="button button-primary" onClick={() => startGmailConnection().catch(e=>setError(e.message))}>Connect Gmail</button>}
     </section>
-    {id && record?.id === id && <Conversation key={record.id + record.status + version} record={record} mailbox={mailbox} refresh={() => setVersion(v => v+1)}
+    {id && record?.id === id && <Conversation key={record.id + record.status + version + (record.outreach_draft_revisions?.filter(r=>r.stage===0).map(r=>r.id).sort().join('')??'')} record={record} mailbox={mailbox} refresh={() => setVersion(v => v+1)}
       onSubmission={({synced, message}) => setNotice({id, text: synced ? "" : message.submission === "SUBMITTED"
         ? "Gmail accepted the email."
         : message.submission === "SEND_FAILED"

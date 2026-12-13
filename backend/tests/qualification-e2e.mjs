@@ -24,13 +24,16 @@ async function query(sql) {
   return (await child).stdout.trim();
 }
 assert.equal(resolve(await query('show data_directory')),resolve(dataDir));
-assert.equal(await query("select inet_server_addr()='127.0.0.1'::inet and bluecode_schema_version()=37;"),'t');
+assert.equal(await query("select inet_server_addr()='127.0.0.1'::inet and bluecode_schema_version()=38;"),'t');
 const run=sql=>query('set role service_role; '+sql);
 const json=async sql=>JSON.parse(await run(sql));
 // Encode even synthetic model output as data, never interpolate it as SQL.
 const literal=value=>value===null?'null':`convert_from(decode('${Buffer.from(String(value)).toString('base64')}','base64'),'UTF8')`;
 const signatures={
   begin_fit_evaluation:['sid','actor','pid','iid','job','req'],
+  prepare_ai_application:['sid','actor','op','application_kind','workflow_name','version','model_name','request_hash','target','generation_settings','development','worker_token'],
+  read_ai_application:['sid','actor','application_id','op','execution_id'],
+  apply_fit_application:['sid','actor','eid','worker_token','execution_id'],
   claim_ai_execution:['sid','actor','op','workflow','version','model','request_hash','trace_id'],
   dispatch_ai_execution:['sid','actor','op','claim_token'],
   settle_claimed_ai:['sid','actor','op','claim_token','final_state','receipt'],
@@ -42,9 +45,10 @@ async function rpc(name,args) {
   assert.ok(Object.hasOwn(signatures,name));
   assert.deepEqual(Object.keys(args).sort(),[...signatures[name]].sort());
   const sqlArgs=signatures[name].map(k=>{
-    if(['receipt','result','validated_result'].includes(k))return literal(JSON.stringify(args[k]))+'::jsonb';
+    if(['receipt','result','validated_result','target','generation_settings'].includes(k))return literal(JSON.stringify(args[k]))+'::jsonb';
+    if(k==='development')return literal(args[k])+'::boolean';
     if(k==='execution_id')return literal(args[k])+'::bigint';
-    return literal(args[k])+(['sid','actor','pid','iid','job','eid','claim_token'].includes(k)?'::uuid':'');
+    return literal(args[k])+(['sid','actor','pid','iid','job','eid','claim_token','worker_token','application_id'].includes(k)?'::uuid':'');
   });
   return json(`select to_jsonb(public.${name}(${sqlArgs.join(',')}));`);
 }
@@ -52,8 +56,8 @@ async function rpc(name,args) {
 const sid=randomUUID(),actor=randomUUID(),iid=randomUUID();
 const user={id:actor,startupId:sid};
 await run(`
-  insert into startups(id,company_name,setup_complete,product,problem_solved)
-    values('${sid}','Synthetic','true','Automated invoice reconciliation software','Manual invoice matching delays payments');
+  insert into startups(id,company_name,setup_complete,onboarding_completed_at,product,problem_solved)
+    values('${sid}','Synthetic','true',now(),'Automated invoice reconciliation software','Manual invoice matching delays payments');
   insert into users(id,startup_id,name,email,password_hash)
     values('${actor}','${sid}','Tester','${actor}@example.invalid','unused');
   insert into subscriptions(startup_id,plan_code,ends_at) values('${sid}','trial',now()+interval '1 day');
@@ -106,7 +110,7 @@ async function controlReservation(args) {
   assert.equal(args.actor,actor);
   assert.equal(args.iid,iid);
   assert.equal(args.job,null);
-  return json(`
+  return JSON.parse(await query(`
     insert into prospect_evaluations(startup_id,prospect_id,icp_id,icp_revision,criteria_snapshot,
       scoring_version,prompt_version,mode,status,request_key)
     select e.startup_id,'${args.pid}',e.icp_id,e.icp_revision,
@@ -115,7 +119,7 @@ async function controlReservation(args) {
     from prospect_evaluations e join icps i on i.id=e.icp_id and i.startup_id=e.startup_id
     where e.id='${first.evaluationId}' and i.is_approved and i.approved_at=i.updated_at and i.approved_at=e.icp_revision
     returning jsonb_build_object('evaluationId',id,'input',criteria_snapshot-'mappingBlockedReason',
-                                 'blockedReason',criteria_snapshot->'mappingBlockedReason');`);
+                                 'blockedReason',criteria_snapshot->'mappingBlockedReason');`));
 }
 const simulated={status:'evaluated',businessRelevanceScore:80,confidence:85,reasoning:'Potential relevance to invoice matching.',
   evidenceReferences:['company_description','founder_offering'],missingInformation:[]};
@@ -134,7 +138,7 @@ async function control(scenario) {
     }
     const data=await rpc(name,args);
     if ((scenario==='lost-settlement' && name==='complete_ai_execution') ||
-        (scenario==='lost-finish' && name==='finish_fit_evaluation')) throw Error('simulated lost acknowledgement');
+        (scenario==='lost-finish' && name==='apply_fit_application')) throw Error('simulated lost acknowledgement');
     return {data};
   }};
   const provider=createOllama({
@@ -203,6 +207,7 @@ async function control(scenario) {
   }};
   const pending=qualifyProspect({...request,db,engine:instrumented});
   if(scenario==='lost-finish')await assert.rejects(pending,/EVALUATION_RPC_UNCERTAIN/);
+  else if(scenario==='timeout')await assert.rejects(pending,/AI_TIMEOUT/);
   else {
     const answer=await pending;
     if(live){
@@ -214,12 +219,17 @@ async function control(scenario) {
     assert.equal(answer.status,['invalid-output','storage-invalid','timeout'].includes(scenario)?'failed':'qualified');
   }
   const failed=['invalid-output','storage-invalid','timeout'].includes(scenario);
-  const expected=['begin_fit_evaluation','claim_ai_execution','dispatch_ai_execution','generate',failed?'settle_claimed_ai':'complete_ai_execution'];
-  expected.push(...(scenario==='lost-settlement'?['retrieve_ai_execution_result']:['trace']),'finish_fit_evaluation');
+  const expected=['begin_fit_evaluation','prepare_ai_application','claim_ai_execution','read_ai_application','dispatch_ai_execution','generate',failed?'settle_claimed_ai':'complete_ai_execution'];
+  expected.push(...(scenario==='lost-settlement'?['read_ai_application']:['trace']));
+  if(scenario!=='timeout')expected.push(failed?'finish_fit_evaluation':'apply_fit_application');
   assert.deepEqual(calls,expected);
   assert.equal(observed,scenario==='lost-settlement'?'recovered':'delivered');
   const row=await evaluation(eid);
   const usage=await ledger(eid);
+  if(scenario==='lost-finish'){
+    assert.equal(await rpc('apply_fit_application',{sid,actor,eid,execution_id:String(usage.id),worker_token:null}),'qualified');
+    assert.deepEqual(await evaluation(eid),row);
+  }
   const receipt=usage.runtime_ai.receipt;
   if(scenario==='storage-invalid') {
     assert.ok(originalPeriod);
@@ -239,7 +249,7 @@ async function control(scenario) {
   const qualified=Number(await run(`select count(*) from usage_events where startup_id='${sid}'
      and operation_key='qualified:${request.prospectId}' and allowance_category='qualified' and units=1 and outcome='confirmed';`));
   if(['invalid-output','storage-invalid','timeout'].includes(scenario)){
-    assert.equal(row.status,'failed');
+    assert.equal(row.status,scenario==='timeout'?'fit_processing':'failed');
     assert.equal(row.exact_fit_score,null);
     assert.equal(qualified,0);
   } else {

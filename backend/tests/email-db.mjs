@@ -3,7 +3,7 @@ import {randomUUID} from 'node:crypto';
 
 export async function verifyEmail({query,run,database}){
  const [sid,actor,prospect,outreach,sub,...ids]=Array.from({length:8},()=>randomUUID());
- await run(`insert into startups(id,company_name) values('${sid}','Fixture');
+ await query(`insert into startups(id,company_name) values('${sid}','Fixture');
  insert into users(id,startup_id,name,email,password_hash) values('${actor}','${sid}','Founder','${actor}@example.invalid','unused');
  insert into subscriptions(id,startup_id,plan_code,status,ends_at) values('${sub}','${sid}','starter','active',now()+interval '1 day');
  insert into prospects(id,startup_id,company,domain) values('${prospect}','${sid}','Fixture','example.invalid');

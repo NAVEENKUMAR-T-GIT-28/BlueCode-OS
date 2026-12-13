@@ -31,14 +31,20 @@ export async function qualifyProspect({db,engine,user,prospectId,icpId,jobId=nul
  const eid=reservation?.evaluationId;
  if(typeof eid!=='string'||!eid||!reservation.input||!Object.hasOwn(reservation,'blockedReason'))throw new Error('EVALUATION_RPC_UNCERTAIN');
  const snapshot=structuredClone(reservation.input);
+ const workerToken=jobId?requestKey.slice(0,36):null;
+ const application={kind:'fit',target:{evaluationId:eid},workerToken};
  let result;
  if(reservation.blockedReason!==null||!validateFitInput(snapshot))result={status:'insufficient_data',fitScore:null,reason:'SNAPSHOT_MAPPING_INCOMPLETE'};
- else try{result=await evaluateFit({engine,user,operationKey:'fit:'+eid,input:snapshot});}
+ else try{result=await evaluateFit({engine,user,operationKey:'fit:'+eid,input:snapshot,application});}
  catch(error){
    // A non-owner or an ambiguous acknowledgement must not finish another worker's evaluation.
-   if(['AI_SETTLEMENT_UNCERTAIN','AI_DUPLICATE_OPERATION','AI_OPERATION_CONFLICT','AI_ACCOUNTING_UNAVAILABLE'].includes(error.message))throw error;
+   if(['AI_TIMEOUT','AI_PROVIDER_ERROR','AI_SETTLEMENT_UNCERTAIN','AI_DUPLICATE_OPERATION','AI_OPERATION_CONFLICT','AI_ACCOUNTING_UNAVAILABLE'].includes(error.message))throw error;
    result={status:'failed',fitScore:null,reason:'AI_EXECUTION_FAILED'};
  }
- const status=await call('finish_fit_evaluation',{...identity,eid,result});
+ // The database derives every AI-backed score from the bound execution.
+ if(result.aiReceipt && !/^[1-9][0-9]*$/.test(result.aiReceipt.executionId??''))throw new Error('EVALUATION_RPC_UNCERTAIN');
+ const status=result.aiReceipt
+   ? await call('apply_fit_application',{...identity,eid,worker_token:workerToken,execution_id:result.aiReceipt.executionId})
+   : await call('finish_fit_evaluation',{...identity,eid,result:{...result,workerToken}});
  return {evaluationId:eid,status,result:confirmedResult(status,result)};
 }

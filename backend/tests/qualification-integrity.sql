@@ -17,14 +17,14 @@ declare
  receipt jsonb := '{"inputTokens":10,"outputTokens":5,"totalTokens":15,"latencyMs":25}';
  criteria jsonb := '{"name":"Test","industries":["IT"],"roles":["Owner"],"company_size":"11-50",
  "geography":"India","pain_points":"Time","target_company_types":"B2B","objective":"Book qualified discovery conversations"}';
- granted jsonb; fence uuid; fn regprocedure; bad jsonb; boundary numeric;
+ granted jsonb; fence uuid; renewed uuid; previous_pid uuid; fn regprocedure; bad jsonb; boundary numeric;
 begin
- assert public.bluecode_schema_version()=37;
+ assert public.bluecode_schema_version()=38;
  assert to_regprocedure('public.begin_fit_evaluation(uuid,uuid,uuid,uuid,uuid,timestamptz,text,jsonb)') is null;
  foreach fn in array array['public.begin_fit_evaluation(uuid,uuid,uuid,uuid,uuid,text)'::regprocedure,
    'public.finish_fit_evaluation(uuid,uuid,uuid,jsonb)'::regprocedure,
    'public.reserve_ai_execution(uuid,uuid,text,text,text,text)'::regprocedure] loop
-   assert (select not prosecdef from pg_proc where oid=fn);
+   assert (select prosecdef=(fn<>'public.reserve_ai_execution(uuid,uuid,text,text,text,text)'::regprocedure) from pg_proc where oid=fn);
    assert has_function_privilege('service_role',fn,'execute')=(fn<>'public.reserve_ai_execution(uuid,uuid,text,text,text,text)'::regprocedure)
       and not has_function_privilege('anon',fn,'execute')
       and not has_function_privilege('authenticated',fn,'execute');
@@ -182,21 +182,26 @@ begin
  draft:=founder_manage_icp(sid,actor,iid,criteria||'{"exclusions":""}',draft.updated_at);
  draft:=founder_manage_icp(sid,actor,iid,null,draft.updated_at);
  -- A synthetic mapped exclusion is deterministic even with unknown company type.
- insert into prospect_evaluations(startup_id,prospect_id,icp_id,icp_revision,criteria_snapshot,
+ execute 'reset role';
+   insert into prospect_evaluations(startup_id,prospect_id,icp_id,icp_revision,criteria_snapshot,
      scoring_version,prompt_version,mode,status,request_key)
  values(sid,pid,iid,draft.approved_at,jsonb_set(snapshot,'{exclusions,industry}','["it"]'),
      '1','1','icp_fit_only','fit_processing','excluded') returning id into eid;
+   execute 'set local role service_role';
  assert finish_fit_evaluation(sid,actor,eid,
    '{"status":"fit_failed","fitScore":null,"reason":"confirmed_exclusion","excluded":["industry"],"aiReceipt":null}')='fit_failed';
  assert not exists(select from usage_events where startup_id=sid);
- snapshot:=jsonb_set(snapshot,'{company,type}','"B2B"');
+ update startups set onboarding_completed_at=now() where id=sid;
+ snapshot:=jsonb_set(snapshot,'{company}','{"industry":"IT","size":"11-50","geography":"India","type":"B2B","description":"Example"}');
  for n in 1..5 loop
    insert into prospects(startup_id,company) values(sid,'Ledger fixture '||n) returning id into other;
    insert into prospect_icps(startup_id,prospect_id,icp_id) values(sid,other,iid);
+   execute 'reset role';
    insert into prospect_evaluations(startup_id,prospect_id,icp_id,icp_revision,criteria_snapshot,scoring_version,
       prompt_version,mode,status,request_key,discovery_job_id)
    values(sid,other,iid,draft.approved_at,snapshot,'1','1','icp_fit_only','fit_processing','ledger-'||n,
       case when n=1 then job end) returning id into eid;
+   execute 'set local role service_role';
    op:='fit:'||eid;
    if n=1 then
      begin
@@ -216,13 +221,15 @@ begin
      exception when raise_exception then assert sqlerrm='Invalid evaluation context'; end;
      continue;
    end if;
+   perform prepare_ai_application(sid,actor,op,'fit','intelligence.icp_fit','1','fixture',repeat('a',64),jsonb_build_object('evaluationId',eid),'{}',true);
    granted:=claim_ai_execution(sid,actor,op,'intelligence.icp_fit','1','fixture',repeat('a',64),repeat('b',32));
    assert granted->>'status'='claimed';
    fence:=(granted->>'token')::uuid;
    assert dispatch_ai_execution(sid,actor,op,fence)='dispatching';
    assert claim_ai_execution(sid,actor,op,'intelligence.icp_fit','1','fixture',repeat('a',64),repeat('b',32))->>'status'='duplicate';
-   assert complete_ai_execution(sid,actor,op,fence,receipt,'{"fixture":true}')='settled';
-   assert complete_ai_execution(sid,actor,op,fence,receipt,'{"fixture":true}')='duplicate';
+   assert complete_ai_execution(sid,actor,op,fence,receipt,'{"status":"evaluated","businessRelevanceScore":80,"confidence":85,"reasoning":"Model rationale","evidenceReferences":["company_description","founder_offering"],"missingInformation":[]}')='settled';
+   assert complete_ai_execution(sid,actor,op,fence,receipt,'{"status":"evaluated","businessRelevanceScore":80,"confidence":85,"reasoning":"Model rationale","evidenceReferences":["company_description","founder_offering"],"missingInformation":[]}')='duplicate';
+   if n=2 then previous_pid:=other; end if;
    if n=3 then
      assert reserve_allowance(sid,actor,'held','qualified',199,0)='reserved';
    end if;
@@ -230,8 +237,13 @@ begin
    r:=jsonb_build_object('status','fit_passed','fitScore',96,'aiReceipt',jsonb_build_object('operationKey',op),
      'confidence',85,'components','{"industry":100,"relevance":80}'::jsonb,
      'evidenceReferences','["company_description"]'::jsonb,'reason','Model rationale');
-   assert finish_fit_evaluation(sid,actor,eid,r)=(case n when 2 then 'qualified' when 3 then 'ALLOWANCE_EXHAUSTED' else 'failed' end);
-   assert finish_fit_evaluation(sid,actor,eid,r)='duplicate';
+   begin
+     perform finish_fit_evaluation(sid,actor,eid,r);
+     assert false,'Receipt-only completion';
+   exception when insufficient_privilege then assert sqlerrm='Managed AI application required'; end;
+   for replay in 1..2 loop
+     assert apply_fit_application(sid,actor,eid,null,(granted->>'executionId')::bigint)=(case n when 2 then 'qualified' when 3 then 'ALLOWANCE_EXHAUSTED' else 'failed' end);
+   end loop;
    if n=3 then
      assert (select exact_fit_score=96 and status='fit_passed' and qualification_blocked_reason='ALLOWANCE_EXHAUSTED'
              from prospect_evaluations where id=eid);
@@ -256,21 +268,79 @@ begin
  foreach boundary in array array[0,69.99,70,100] loop
    insert into prospects(startup_id,company) values(sid,'Boundary '||boundary) returning id into other;
    insert into prospect_icps(startup_id,prospect_id,icp_id) values(sid,other,iid);
+   execute 'reset role';
    insert into prospect_evaluations(startup_id,prospect_id,icp_id,icp_revision,criteria_snapshot,
        scoring_version,prompt_version,mode,status,request_key)
-   values(sid,other,iid,draft.approved_at,snapshot,'1','1','icp_fit_only','fit_processing','limit-'||boundary)
+   values(sid,other,iid,draft.approved_at,case when boundary=0 then jsonb_set(snapshot,'{company}','{"industry":"X","geography":"X","size":"X","type":"X","description":"Example"}')
+      when boundary=100 then snapshot else jsonb_set(snapshot,'{company,geography}','"X"') end,'1','1','icp_fit_only','fit_processing','limit-'||boundary)
    returning id into eid;
+   execute 'set local role service_role';
    op:='fit:'||eid;
+   perform prepare_ai_application(sid,actor,op,'fit','intelligence.icp_fit','1','fixture',repeat('a',64),jsonb_build_object('evaluationId',eid),'{}',true);
    granted:=claim_ai_execution(sid,actor,op,'intelligence.icp_fit','1','fixture',repeat('a',64),repeat('b',32));
    assert granted->>'status'='claimed';
    fence:=(granted->>'token')::uuid;
    assert dispatch_ai_execution(sid,actor,op,fence)='dispatching';
-   assert complete_ai_execution(sid,actor,op,fence,receipt,'{"fixture":true}')='settled';
-   r:=jsonb_build_object('status',case when boundary>=70 then 'fit_passed' else 'fit_failed' end,
-      'fitScore',boundary,'aiReceipt',jsonb_build_object('operationKey',op));
-   assert finish_fit_evaluation(sid,actor,eid,r)=(case when boundary>=70 then 'qualified' else 'fit_failed' end);
+   assert complete_ai_execution(sid,actor,op,fence,receipt,jsonb_set('{"status":"evaluated","businessRelevanceScore":80,"confidence":85,"reasoning":"Model rationale","evidenceReferences":["company_description","founder_offering"],"missingInformation":[]}'::jsonb,
+      '{businessRelevanceScore}',to_jsonb(case when boundary in (0,100) then boundary else (boundary-60)*5 end)))='settled';
+   assert apply_fit_application(sid,actor,eid,null,(granted->>'executionId')::bigint)=(case when boundary>=70 then 'qualified' else 'fit_failed' end);
    assert (select exact_fit_score=boundary from prospect_evaluations where id=eid);
  end loop;
+ -- Verify the original period is retained and a renewed subscription never
+ -- adopts the pending effect, even when there is fresh capacity.
+ insert into prospects(startup_id,company) values(sid,'Expired before apply') returning id into other;
+ insert into prospect_icps(startup_id,prospect_id,icp_id) values(sid,other,iid);
+ execute 'reset role';
+ insert into prospect_evaluations(startup_id,prospect_id,icp_id,icp_revision,criteria_snapshot,
+    scoring_version,prompt_version,mode,status,request_key)
+ values(sid,other,iid,draft.approved_at,snapshot,'1','1','icp_fit_only','fit_processing','cycle') returning id into eid;
+ execute 'set local role service_role';
+ op:='fit:'||eid;
+ perform prepare_ai_application(sid,actor,op,'fit','intelligence.icp_fit','1','fixture',repeat('a',64),jsonb_build_object('evaluationId',eid),'{}',true);
+ granted:=claim_ai_execution(sid,actor,op,'intelligence.icp_fit','1','fixture',repeat('a',64),repeat('b',32));
+ fence:=(granted->>'token')::uuid;
+ assert dispatch_ai_execution(sid,actor,op,fence)='dispatching';
+ update subscriptions set status='expired',started_at=now()-interval '2 days',ends_at=now()-interval '1 day' where startup_id=sid;
+ insert into subscriptions(startup_id,plan_code,status,ends_at) values(sid,'starter','active',now()+interval '1 month') returning id into renewed;
+ assert complete_ai_execution(sid,actor,op,fence,receipt,'{"status":"evaluated","businessRelevanceScore":80,"confidence":85,"reasoning":"Model rationale","evidenceReferences":["company_description","founder_offering"],"missingInformation":[]}')='settled';
+ begin
+   perform apply_fit_application(sid,actor,eid,null,(granted->>'executionId')::bigint);
+   assert false,'Expired fit transferred to new period';
+ exception when raise_exception then assert sqlerrm='SUBSCRIPTION_REQUIRED'; end;
+ assert (select status='fit_processing' and completed_at is null from prospect_evaluations where id=eid);
+ assert exists(select from usage_events u join subscriptions s on u.subscription_id=s.id
+    where u.startup_id=sid and u.operation_key=op and u.outcome='confirmed' and s.status='expired');
+ assert not exists(select from usage_events where startup_id=sid and operation_key='qualified:'||other);
+ begin
+   perform apply_fit_application(sid,actor,eid,null,(granted->>'executionId')::bigint,gen_random_uuid());
+   assert false,'Wrong recovery period';
+ exception when raise_exception then assert sqlerrm='SUBSCRIPTION_REQUIRED'; end;
+ assert apply_fit_application(sid,actor,eid,null,(granted->>'executionId')::bigint,renewed)='qualified';
+ assert apply_fit_application(sid,actor,eid,null,(granted->>'executionId')::bigint,renewed)='qualified';
+ assert exists(select from usage_events where startup_id=sid and operation_key='qualified:'||other
+     and subscription_id=renewed and outcome='confirmed' and units=1);
+ assert exists(select from usage_events where startup_id=sid and operation_key=op and subscription_id<>renewed
+     and outcome='confirmed' and runtime_ai->'receipt'=receipt);
+
+ -- A prior qualification on another revision in the old period still blocks
+ -- spending for this prospect, even with an explicit current-period request.
+ execute 'reset role';
+ insert into prospect_evaluations(startup_id,prospect_id,icp_id,icp_revision,criteria_snapshot,
+    scoring_version,prompt_version,mode,status,request_key)
+ values(sid,previous_pid,iid,draft.approved_at,snapshot,'1','1','icp_fit_only','fit_processing','prior-cycle') returning id into eid;
+ execute 'set local role service_role';
+ op:='fit:'||eid;
+ perform prepare_ai_application(sid,actor,op,'fit','intelligence.icp_fit','1','fixture',repeat('a',64),jsonb_build_object('evaluationId',eid),'{}',true);
+ granted:=claim_ai_execution(sid,actor,op,'intelligence.icp_fit','1','fixture',repeat('a',64),repeat('b',32));
+ fence:=(granted->>'token')::uuid;
+ assert dispatch_ai_execution(sid,actor,op,fence)='dispatching';
+ assert complete_ai_execution(sid,actor,op,fence,receipt,'{"status":"evaluated","businessRelevanceScore":80,"confidence":85,"reasoning":"Model rationale","evidenceReferences":["company_description","founder_offering"],"missingInformation":[]}')='settled';
+ assert apply_fit_application(sid,actor,eid,null,(granted->>'executionId')::bigint,renewed)='REQUALIFICATION_POLICY_UNRESOLVED';
+ update subscriptions set status='expired' where id=renewed;
+ assert apply_fit_application(sid,actor,eid,null,(granted->>'executionId')::bigint)='REQUALIFICATION_POLICY_UNRESOLVED';
+ assert (select count(*)=1 and bool_and(subscription_id<>renewed) from usage_events
+   where startup_id=sid and operation_key='qualified:'||previous_pid);
+ raise notice 'PASS %: original receipt, explicit renewal, cross-cycle hold, historical replay',current_database();
  raise notice 'PASS %: schema, grants, catalog, revisions, jobs, snapshots, duplicates, accounting', current_database();
 end $$;
 rollback;

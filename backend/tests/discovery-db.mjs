@@ -14,7 +14,7 @@ async function query(sql){
  return (await p).stdout.trim();
 }
 assert.equal(resolve(await query('show data_directory')),resolve(dir));
-assert.equal(await query("select bluecode_schema_version()=37 and inet_server_addr()='127.0.0.1'::inet;"),'t');
+assert.equal(await query("select bluecode_schema_version()=38 and inet_server_addr()='127.0.0.1'::inet;"),'t');
 assert.equal(await query("select has_function_privilege('service_role','public.discovery_step(uuid,uuid,uuid,uuid,text,jsonb)','EXECUTE') and not has_function_privilege('anon','public.discovery_step(uuid,uuid,uuid,uuid,text,jsonb)','EXECUTE') and not has_function_privilege('authenticated','public.discovery_step(uuid,uuid,uuid,uuid,text,jsonb)','EXECUTE');"),'t');
 assert.equal(await query("select has_table_privilege('service_role','public.gmail_oauth_states','SELECT,INSERT,DELETE') and not has_table_privilege('anon','public.gmail_oauth_states','SELECT') and not has_table_privilege('authenticated','public.gmail_oauth_states','SELECT');"),'t');
 const run=sql=>query('set role service_role; '+sql);
@@ -77,10 +77,10 @@ console.log('PASS',database,'lease fencing, blocked duplicate, recovery and dedu
 const {processDiscovery}=await import('../src/modules/prospects/services/discovery-worker.js');
 const {createEngine}=await import('../src/ai/runtime/engine.js');
 const {createAccounting}=await import('../src/ai/runtime/accounting.js');
-const objects=['payload','result','receipt','validated_result'];
-const ids=['actor','sid','jid','token','job','iid','pid','eid','claim_token'];
+const objects=['payload','result','receipt','validated_result','target','generation_settings','selection','plans'];
+const ids=['actor','sid','jid','token','job','iid','pid','eid','claim_token','worker_token','application_id','request_id'];
 const db={rpc:async(name,args)=>{
- const params=Object.entries(args).map(([k,v])=>k+'=>'+(objects.includes(k)?json(v):"'"+v+"'"+(ids.includes(k)?'::uuid':k==='execution_id'?'::bigint':'')));
+ const params=Object.entries(args).map(([k,v])=>k+'=>'+(v===null?'null':objects.includes(k)?json(v):"'"+v+"'"+(ids.includes(k)?'::uuid':k==='execution_id'?'::bigint':'')));
  const result=await run('select to_jsonb(public.'+name+'('+params.join(',')+'));');
  return {data:result?JSON.parse(result):null};
 }};
@@ -111,12 +111,6 @@ assert.equal(await run(`select count(*) from decision_makers where startup_id='$
 assert.equal(await run(`select sum(units) from usage_events where startup_id='${sid}' and allowance_category in ('qualified','dm');`),'2');
 console.log('PASS',database,'real runtime with synthetic evidence, missing type, fit then DM, single settlement');
 
-async function managedReceipt(scope,op,workflow,model,receipt){
- const grant=JSON.parse(await run(`select claim_ai_execution(${scope},'${op}','${workflow}','1','${model}',repeat('a',64),repeat('b',32));`));
- assert.equal(grant.status,'claimed');
- assert.equal(await run(`select dispatch_ai_execution(${scope},'${op}','${grant.token}');`),'dispatching');
- assert.equal(await run(`select complete_ai_execution(${scope},'${op}','${grant.token}',${json(receipt)},'{"fixture":true}');`),'settled');
-}
 const read=async(view,extra={})=>JSON.parse(await run(`select read_discovery(${identity},${json({view,icpId:iid,page:1,limit:25,development:true,...extra})});`));
 const leads=await read('leads');
 assert.equal(leads.total,1);
@@ -124,14 +118,50 @@ assert.equal(leads.items[0].contacts[0].primary,true);
 assert.equal(leads.items[0].exact_fit_score,95);
 {
  const lead=leads.items[0],person=lead.contacts[0],batch=randomUUID();
- const operationKey='outreach:'+batch+':'+lead.id;
+ const {generateBatch,regenerateInitial}=await import('../src/modules/outreach/services/batches.js');
+ const founder={id:actor,startupId:sid};
+ const request={requestKey:batch,selections:[{evaluationId:lead.evaluation_id,contactId:person.id}]};
  const revision=(action,payload)=>run(`select outreach_revision(${identity},'${action}',${json({...payload,development:true})});`).then(JSON.parse);
- await run(`insert into outreach_batches(id,startup_id,user_id,request_key,requested_count,status) values('${batch}',${identity},'${batch}',1,'generating');
- insert into mailbox_connections(startup_id,provider,connected,email,gmail_refresh_cipher) values('${sid}','google',true,'sender@example.invalid','fixture');
-`);
- await managedReceipt(identity,operationKey,'outreach.generate','local',{inputTokens:1,outputTokens:1,totalTokens:2,latencyMs:1});
- const created=await revision('create',{batch,evaluation:lead.evaluation_id,contact:person.id,recipient:person.email,provider:'ollama',model:'local',subject:'Fixture',body:'Hello',settings:{}});
+ await run(`insert into mailbox_connections(startup_id,provider,connected,email,gmail_refresh_cipher)
+   values('${sid}','google',true,'sender@example.invalid','fixture');`);
+ let generations=0, lost=0;
+ const adapters={observability:{record:async()=> 'delivered'},provider:{name:'ollama',model:'fixture',
+   generate:async({prompt})=>{
+     assert.ok(!prompt.includes(person.email));
+     generations++;
+     return {provider:'ollama',model:'fixture',usage:{inputTokens:12,outputTokens:3},
+       content:{subject:'Fixture '+generations,body:'Hello',personalizationReason:'Company',warnings:[],
+         evidenceReferences:['company'],callToAction:'discovery_conversation'}};
+   }}};
+ const interruptedDb={rpc:async(name,args)=>{
+   const result=await db.rpc(name,args);
+   if(['complete_ai_execution','apply_outreach_application'].includes(name)){lost++;throw Error('Lost acknowledgement');}
+   return result;
+ }};
+ const first=await generateBatch(interruptedDb,founder,request,adapters);
+ assert.equal(first.status,'completed');
+ assert.equal(lost,2);
+ assert.equal(generations,1);
+ const noProvider={get provider(){throw Error('Unexpected provider access');}};
+ assert.deepEqual(await generateBatch(db,founder,request,noProvider),first);
+ const source=first.items[0];
+ const regeneration={requestId:randomUUID(),outreachId:source.id,revisionId:source.revisionId};
+ const beforeApply={rpc:async(name,args)=>{
+   if(name==='apply_outreach_application')throw Error('Interrupted before save');
+   return db.rpc(name,args);
+ }};
+ await assert.rejects(regenerateInitial(beforeApply,founder,regeneration,adapters),/unconfirmed/);
+ const created=await regenerateInitial(db,founder,regeneration,noProvider);
+ assert.equal(created.id,source.id);
+ assert.notEqual(created.revisionId,source.revisionId);
+ assert.equal(generations,2);
+ assert.equal(await run(`select subject='Fixture 2' and status='draft' and approved_at is null from outreach where id='${created.id}';`),'t');
+ assert.equal(await run(`select count(*) from mail_messages where outreach_id='${created.id}';`),'0');
+ await assert.rejects(revision('approve',source),/Stale revision/);
  const edited=await revision('edit',{revisionId:created.revisionId,body:'Updated'});
+ assert.deepEqual(await regenerateInitial(db,founder,regeneration,noProvider),created);
+ assert.equal(await run(`select body='Updated' and (select count(*) from outreach_draft_revisions where outreach_id='${created.id}')=3 from outreach where id='${created.id}';`),'t');
+ console.log('PASS',database,'P04 real runtime, lost settlement and save, regeneration recovery and manual edit preserved');
  await assert.rejects(revision('approve',created),/Stale revision/);
  await assert.rejects(revision('enqueue',{...edited,confirm:true,estimate:0}),/Approval required/);
  await revision('approve',edited);
@@ -370,8 +400,7 @@ assert.ok(capItems<=capJob.effectiveCount,`discovery item cap exceeded: ${capIte
 assert.equal(await run(`select units from usage_events where startup_id='${capSid}' and operation_key='${capPage.op}';`),'0');
 console.log('PASS',database,'effective discovery ceiling for oversized existing-company receipts');
 
-// A settled AI call whose worker dies before finish is held for reconciliation;
-// a new lease cannot redispatch inference or spend the qualified allowance.
+// Simulate a crash immediately after the engine commits the original result.
 await run(`update discovery_jobs set lease_until=now()-interval '1 second' where id='${capJob.jobId}';`);
 let recovery=await claim();
 assert.equal(recovery.id,capJob.jobId);
@@ -379,14 +408,33 @@ const fit=JSON.parse(await run(`select discovery_step('${capSid}','${capActor}',
 assert.equal(fit.kind,'fit');
 const reservation=JSON.parse(await run(`select begin_fit_evaluation('${capSid}','${capActor}','${fit.pid}','${capIcp}','${capJob.jobId}','${recovery.lease_token}:${fit.pid}');`));
 const aiOp=`fit:${reservation.evaluationId}`;
-await managedReceipt(`'${capSid}','${capActor}'`,aiOp,'intelligence.icp_fit','fixture',{inputTokens:12,outputTokens:3,totalTokens:15,latencyMs:1});
+const completed=await engine.execute({user:{id:capActor,startupId:capSid},workflowId:'intelligence.icp_fit',
+ operationKey:aiOp,input:reservation.input,application:{kind:'fit',target:{evaluationId:reservation.evaluationId},workerToken:recovery.lease_token}});
+assert.ok(completed.executionId);
 await run(`update discovery_jobs set lease_until=now()-interval '1 second' where id='${capJob.jobId}';`);
-recovery=await claim();
-assert.equal(recovery.id,capJob.jobId);
-assert.equal(await run(`select discovery_step('${capSid}','${capActor}','${recovery.id}','${recovery.lease_token}','next','{}');`),'');
-assert.equal(await run(`select status||':'||last_error from discovery_jobs where id='${capJob.jobId}';`),'paused:RECONCILE_AI');
-assert.equal(await run(`select status from prospect_evaluations where id='${reservation.evaluationId}';`),'fit_processing');
+const sequence=[];
+const replacement={rpc:async(name,args)=>{
+ sequence.push(name);
+ // Stop at the next independent item. No provider is available to this worker.
+ if(name==='discovery_step'){
+   assert.equal(args.action,'next');
+   const next=await db.rpc(name,args);
+   assert.equal(next.data.kind,'fit');
+   assert.notEqual(next.data.pid,fit.pid);
+   return {data:null};
+ }
+ const response=await db.rpc(name,args);
+ if(name==='claim_discovery'){
+   assert.equal(response.data.id,capJob.jobId);
+   assert.notEqual(response.data.lease_token,recovery.lease_token);
+ }
+ if(name==='recover_discovery_fit')assert.equal(response.data,'qualified');
+ return response;
+}};
+assert.equal(await processDiscovery({db:replacement,engine:{execute:assert.fail},send:assert.fail}),true);
+assert.deepEqual(sequence,['claim_discovery','recover_discovery_fit','discovery_step']);
+assert.equal(await run(`select status='qualified' and exact_fit_score=95 from prospect_evaluations where id='${reservation.evaluationId}';`),'t');
 assert.equal(await run(`select count(*) from usage_events where startup_id='${capSid}' and operation_key='${aiOp}' and outcome='confirmed';`),'1');
-assert.equal(await run(`select count(*) from usage_events where startup_id='${capSid}' and operation_key='qualified:'||(select prospect_id::text from prospect_evaluations where id='${reservation.evaluationId}');`),'0');
+assert.equal(await run(`select count(*) from usage_events where startup_id='${capSid}' and operation_key='qualified:${fit.pid}' and units=1 and outcome='confirmed';`),'1');
 assert.equal(await run(`select count(*) from usage_events where startup_id='${capSid}' and operation_key='${aiOp}';`),'1');
-console.log('PASS',database,'interrupted settled AI is fenced for reconciliation without redispatch or qualification charge');
+console.log('PASS',database,'replacement worker recovers exact settled fit, single charge, no provider');

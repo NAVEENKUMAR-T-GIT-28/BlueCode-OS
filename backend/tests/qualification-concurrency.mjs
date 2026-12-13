@@ -21,7 +21,7 @@ async function query(sql) {
   return stdout.trim();
 }
 assert.equal(resolve(await query('show data_directory')),resolve(dataDir));
-assert.equal(await query("select inet_server_addr()='127.0.0.1'::inet and bluecode_schema_version()=37"),'t');
+assert.equal(await query("select inet_server_addr()='127.0.0.1'::inet and bluecode_schema_version()=38"),'t');
 const service="set role service_role; set statement_timeout='15s';";
 const run=sql=>query(service+sql);
 
@@ -58,6 +58,10 @@ async function race(label,first,second,expected,claimRace=false) {
   return winner;
 }
 
+if(!recoveryOnly){
+  const {verifyDrafts}=await import('./ai-outreach-applications.mjs');
+  await verifyDrafts({database,query,run,race});
+}
 const {verifyOwnership}=await import('./ai-ownership.mjs');
 await verifyOwnership({database,query,run,race});
 
@@ -97,13 +101,14 @@ const recoveredReceipt={inputTokens:10,outputTokens:5,totalTokens:15,latencyMs:2
 assert.ok(fitWorkflow.validateOutput(recoveredOutput));
 async function ledgerFixture() {
   const company=uuid(),eid=randomUUID(),op=`fit:${eid}`;
-  await run(`
+  await query(`
+    update startups set onboarding_completed_at=now() where id=${sid};
     insert into prospects(id,startup_id,company) values(${company},${sid},'Ledger fixture');
     insert into prospect_icps(startup_id,prospect_id,icp_id) values(${sid},${company},${iid});
     insert into prospect_evaluations(id,startup_id,prospect_id,icp_id,icp_revision,criteria_snapshot,
       scoring_version,prompt_version,mode,status,request_key)
     select '${eid}',startup_id,${company},icp_id,icp_revision,
-      jsonb_set(criteria_snapshot,'{company}','{"industry":"IT","size":"11-50","type":"B2B","geography":"India","description":"Fixture"}'),
+      jsonb_set(criteria_snapshot,'{company}','{"industry":"IT","size":"Other","type":"B2B","geography":"India","description":"Fixture"}'),
       '1','1','icp_fit_only','fit_processing','${eid}'
     from prospect_evaluations where startup_id=${sid} and request_key='race-a';
   `);
@@ -111,14 +116,13 @@ async function ledgerFixture() {
     from prospect_evaluations where startup_id=${sid} and id='${eid}' and status='fit_processing';`));
   const hash=createHash('sha256').update(JSON.stringify([fitWorkflow.prompt(input),fitWorkflow.schema])).digest('hex');
   const claim=`claim_ai_execution(${identity},'${op}','intelligence.icp_fit','1','fixture','${hash}',repeat('b',32))`;
+  await run(`select prepare_ai_application(${identity},'${op}','fit','intelligence.icp_fit','1','fixture','${hash}','{"evaluationId":"${eid}"}','{}',true);`);
   const winner=await race('AI reservation',`select ${claim};`,`select ${claim}->>'status';`,['claimed','duplicate'],true);
   assert.equal(await run(`select dispatch_ai_execution(${identity},'${op}','${winner.token}');`),'dispatching');
   return {
     eid,company,op,input,token:winner.token,
     settle:`select complete_ai_execution(${identity},'${op}','${winner.token}','{"inputTokens":10,"outputTokens":5,"totalTokens":15,"latencyMs":25}','${JSON.stringify(recoveredOutput)}');`,
-    finish:`select finish_fit_evaluation(${identity},'${eid}',
-      '{"status":"fit_passed","fitScore":70,"confidence":80,"reason":"Synthetic","components":{"relevance":50},
-        "evidenceReferences":["company_description"],"aiReceipt":{"operationKey":"${op}"}}');`
+    finish:`select apply_fit_application(${identity},'${eid}',null,${winner.executionId});`
   };
 }
 const active=await ledgerFixture();
@@ -172,12 +176,12 @@ async function assertNoReplay(outcome) {
     'Duplicate evaluation')),'rejected');
 }
 await assertNoReplay('pending');
-await assert.rejects(run(active.finish),e=>e.stderr.includes('Invalid AI receipt'));
+await assert.rejects(run(active.finish),e=>e.stderr.includes('Invalid fit execution'));
 // An ambiguous outcome must remain held until explicit receipt reconciliation.
 assert.equal(await run(`select settle_claimed_ai(${identity},'${active.op}','${active.token}','uncertain',
   '{"inputTokens":null,"outputTokens":null,"totalTokens":null,"latencyMs":null}');`),'settled');
 await assertNoReplay('uncertain');
-await assert.rejects(run(active.finish),e=>e.stderr.includes('Invalid AI receipt'));
+await assert.rejects(run(active.finish),e=>e.stderr.includes('Invalid fit execution'));
 console.log('PASS',database,'pending and uncertain recovery: zero dispatches, premature qualification rejected');
 
 // A recovered receipt, never a second inference, supplies the terminal outcome.
@@ -186,13 +190,13 @@ await assertNoReplay('confirmed');
 console.log('PASS',database,'confirmed recovery: original output, receipt and trace without redispatch');
 await assert.rejects(run(active.settle.replace('"latencyMs":25','"latencyMs":26')),
   e=>e.stderr.includes('Receipt already settled'));
-await race('qualification settlement',active.finish,active.finish,['qualified','duplicate']);
+await race('qualification settlement',active.finish,active.finish,['qualified','qualified']);
 const durableState=()=>run(`select jsonb_build_array(
   (select jsonb_agg(u order by id) from usage_events u where startup_id=${sid}),
   (select to_jsonb(e) from prospect_evaluations e where startup_id=${sid} and id='${active.eid}'));`);
 const settled=await durableState();
 assert.equal(await run(active.settle),'duplicate');
-assert.equal(await run(active.finish),'duplicate');
+assert.equal(await run(active.finish),'qualified');
 assert.equal(await durableState(),settled);
 const [events,evaluation]=JSON.parse(settled);
 assert.equal(events.length,2);

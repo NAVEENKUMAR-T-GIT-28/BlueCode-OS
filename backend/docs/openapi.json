@@ -178,6 +178,7 @@
                     "enum": [
                       "generate",
                       "edit",
+                      "regenerate",
                       "approve",
                       "send",
                       "pause",
@@ -353,7 +354,7 @@
     },
     "/api/outreach/revisions": {
       "post": {
-        "summary": "Edit, approve, revoke or explicitly send a revision",
+        "summary": "Edit, regenerate, approve, revoke or explicitly send a revision",
         "parameters": [
           {
             "name": "X-CSRF-Token",
@@ -379,6 +380,16 @@
               "schema": {
                 "type": "object",
                 "properties": {
+                  "outreachId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "Required for regenerate, paired with the current unapproved initial revision."
+                  },
+                  "requestId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "Required for regenerate. Reuse on retry. No approval or send authorization."
+                  },
                   "revisionId": {
                     "type": "string",
                     "format": "uuid"
@@ -387,6 +398,7 @@
                     "type": "string",
                     "enum": [
                       "edit",
+                      "regenerate",
                       "approve",
                       "revoke",
                       "enqueue"
@@ -412,7 +424,7 @@
         },
         "responses": {
           "200": {
-            "description": "Edit, approve, revoke or explicitly send a revision"
+            "description": "Edit, regenerate, approve, revoke or explicitly send a revision"
           },
           "default": {
             "description": "Request rejected"

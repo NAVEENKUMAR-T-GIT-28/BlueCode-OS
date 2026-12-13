@@ -47,13 +47,14 @@ function completePass(status,calls=[]) {
  const db={rpc:async(name,args)=>{
    calls.push(name);
    if(name==='begin_fit_evaluation')return {data:{evaluationId:'eid',input:snapshot,blockedReason:null}};
-   assert.equal(args.result.status,'fit_passed');
-   assert.equal(args.result.aiReceipt.operationKey,'fit:eid');
+   assert.equal(name,'apply_fit_application');
+   assert.deepEqual(args,{sid:'tenant',actor:'actor',eid:'eid',execution_id:'9007199254740993',worker_token:null});
    return {data:status};
  }};
- const engine={execute:async()=>{
+ const engine={execute:async({application})=>{
+   assert.deepEqual(application,{kind:'fit',target:{evaluationId:'eid'},workerToken:null});
    calls.push('inference');
-   return {output:{status:'evaluated',businessRelevanceScore:80,confidence:85,
+   return {executionId:'9007199254740993',output:{status:'evaluated',businessRelevanceScore:80,confidence:85,
      reasoning:'Possible relevance',evidenceReferences:['company_description','founder_offering'],missingInformation:[]}};
  }};
  return qualifyProspect({...base,db,engine});
@@ -70,7 +71,7 @@ test('duplicate, unknown and incompatible completions never return the proposed 
    const calls=[];
    const message=status==='duplicate'?'EVALUATION_DUPLICATE':'EVALUATION_RPC_UNCERTAIN';
    await assert.rejects(completePass(status,calls),error=>error.message===message && !Object.hasOwn(error,'result'));
-   assert.deepEqual(calls,['begin_fit_evaluation','inference','finish_fit_evaluation']);
+   assert.deepEqual(calls,['begin_fit_evaluation','inference','apply_fit_application']);
  }
 });
 

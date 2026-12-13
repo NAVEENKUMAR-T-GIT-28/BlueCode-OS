@@ -53,12 +53,19 @@ function prepare(workflow, input) {
   } catch { /* A malformed context must not escape into an error response. */ }
   throw new Error('AI_INVALID_INPUT');
 }
+// Used to bind an entire selection before its first engine invocation.
+export function workflowRequestHash(workflow,input) {
+  return prepare(workflow,input).requestHash;
+}
 export function createEngine({provider = createOllama(), observability = createObservability(), accounting, resolveWorkflow = getWorkflow} = {}) {
-  return Object.freeze({async execute({workflowId,input,user,operationKey} = {}) {
+  return Object.freeze({async execute({workflowId,input,user,operationKey,application} = {}) {
     const workflow = resolveWorkflow(workflowId);
     const billable = workflowId !== 'system.readiness';
     if (typeof provider?.generate !== 'function') throw new Error('AI_CONFIGURATION_ERROR');
     if (billable && (!accounting || !user?.id || !user?.startupId || typeof operationKey !== 'string' || !operationKey.trim() || operationKey.length > 200 || !provider.model)) throw new Error('AI_ACCOUNTING_REQUIRED');
+    if (application!==undefined && (!billable || provider.name!=='ollama' ||
+        typeof accounting.prepareApplication!=='function' || typeof accounting.readApplication!=='function'))
+      throw new Error('AI_CONFIGURATION_ERROR');
     const {prompt,requestHash} = prepare(workflow,input);
     if (busy) throw new Error('AI_BUSY');
     const traceId = randomBytes(16).toString('hex');
@@ -67,23 +74,35 @@ export function createEngine({provider = createOllama(), observability = createO
     const startedAt = new Date().toISOString();
     let outcome, failure, claim, dispatched = false;
     const identity={operationKey,workflowId,promptVersion:workflow.version,model,requestHash};
+    let applicationId;
     async function recover(executionId, state) {
-      const recovered=await accounting.retrieve(user,{...identity,executionId});
+      const recovered=applicationId
+        ? (await accounting.readApplication(user,{operationKey,applicationId,executionId})).execution
+        : await accounting.retrieve(user,{...identity,executionId});
+      if (!recovered) throw new Error('AI_ACCOUNTING_UNAVAILABLE');
       if (recovered.status !== 'completed') return null;
       if (recovered.executionId!==executionId || !['claimed','dispatching','uncertain','confirmed'].includes(state) ||
           !workflow.validateOutput(recovered.result) || !storageCompatible(recovered.result)) throw new Error('AI_ACCOUNTING_UNAVAILABLE');
       return {workflowId,promptVersion:workflow.version,provider:name,model,
-        output:structuredClone(recovered.result),usage:normalizeUsage(recovered.receipt,name),
+        ...(applicationId?{executionId}:{}),output:structuredClone(recovered.result),usage:normalizeUsage(recovered.receipt,name),
         traceId:recovered.traceId,observability:'recovered'};
     }
     try {
       if (billable) {
+        if (application!==undefined) {
+          applicationId=await accounting.prepareApplication(user,identity,application);
+          if (!applicationId) throw new Error('AI_ACCOUNTING_UNAVAILABLE');
+        }
         try { claim = await accounting.reserve(user,{...identity,provider:name,traceId}); }
         catch (error) {
           if (error?.message !== 'AI_DUPLICATE_OPERATION' || !error.executionId) throw error;
           const recovered=await recover(error.executionId,error.executionState);
           if (recovered) return recovered;
           throw error;
+        }
+        if (applicationId) {
+          const binding=await accounting.readApplication(user,{operationKey,applicationId});
+          if (binding.state!=='bound' || binding.executionId!==claim.executionId) throw new Error('AI_ACCOUNTING_UNAVAILABLE');
         }
         // Do not infer on a missing, rejected or lost dispatch acknowledgement.
         await accounting.dispatch(user,{operationKey,token:claim.token});
@@ -93,7 +112,7 @@ export function createEngine({provider = createOllama(), observability = createO
       if ((name && result?.provider !== name) || (model && result?.model !== model) ||
           !workflow.validateOutput(result?.content) || !storageCompatible(result.content)) throw Object.assign(new Error('AI_INVALID_RESPONSE'),{usage:result?.usage});
       outcome = {workflowId,promptVersion:workflow.version,provider:result.provider,model:result.model,
-        output:structuredClone(result.content),usage:normalizeUsage(result.usage,name),traceId};
+        ...(applicationId?{executionId:claim.executionId}:{}),output:structuredClone(result.content),usage:normalizeUsage(result.usage,name),traceId};
       if (billable) await accounting.complete(user,{operationKey,token:claim.token,usage:outcome.usage,output:outcome.output});
       return outcome;
     } catch (error) {

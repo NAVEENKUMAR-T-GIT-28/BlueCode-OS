@@ -15,6 +15,15 @@ function denied(status) {
   if (status === 'incompatible') throw new Error('AI_OPERATION_CONFLICT');
   throw new Error('AI_ACCOUNTING_UNAVAILABLE');
 }
+function checkedExecution(result,executionId) {
+  if(result?.status==='completed' && result.executionId===executionId && Object.keys(result).length===5 &&
+     result.result && typeof result.result==='object' && !Array.isArray(result.result) && Object.keys(result.result).length) {
+    if (!validReceipt(result.receipt) || typeof result.traceId !== 'string' || !/^[a-f0-9]{32}$/.test(result.traceId)) throw new Error('AI_ACCOUNTING_UNAVAILABLE');
+    return {status:'completed',executionId,result:result.result,receipt:result.receipt,traceId:result.traceId};
+  }
+  if(['not_found','historical','pending','uncertain','failed'].includes(result?.status) && Object.keys(result).length===1) return {status:result.status};
+  throw new Error('AI_ACCOUNTING_UNAVAILABLE');
+}
 export function createAccounting({db}) {
   async function rpc(name,args) {
     let result;
@@ -24,6 +33,36 @@ export function createAccounting({db}) {
   }
   const identity=(user,operationKey)=>({sid:user.startupId,actor:user.id,op:operationKey});
   return Object.freeze({
+    // Internal B3 interface. Identity comes from the engine and authenticated
+    // user, never from fields on the consumer's target or settings object.
+    async prepareApplication(user,{operationKey,workflowId,promptVersion,model,requestHash},intent) {
+      if(!intent?.kind || !intent.target) throw new Error('AI_INVALID_INPUT');
+      const id=await rpc('prepare_ai_application',{...identity(user,operationKey),application_kind:intent.kind,
+        workflow_name:workflowId,version:promptVersion,model_name:model,request_hash:requestHash,
+        target:intent.target,generation_settings:intent.settings??{},worker_token:intent.workerToken??null,
+        development:['test','development'].includes(process.env.NODE_ENV??'development')});
+      if(typeof id!=='string'||!uuid.test(id)) throw new Error('AI_ACCOUNTING_UNAVAILABLE');
+      return id;
+    },
+    // Metadata lookup can recover an interrupted claim ID. Supplying the exact
+    // ID retrieves only the original B2 response, without invoking the engine.
+    async readApplication(user,{operationKey,applicationId,executionId=null}) {
+      if(typeof applicationId!=='string'||!uuid.test(applicationId)||(executionId!==null&&!validId(executionId)))
+        throw new Error('AI_ACCOUNTING_UNAVAILABLE');
+      const data=await rpc('read_ai_application',{...identity(user,operationKey),application_id:applicationId,execution_id:executionId});
+      if(data?.applicationId!==applicationId || (executionId!==null && data.executionId!==executionId))
+        throw new Error('AI_ACCOUNTING_UNAVAILABLE');
+      const meta={applicationId,state:data.state,executionId:data.executionId};
+      if(data.state==='intent' && data.executionId===null && Object.keys(data).length===3) return meta;
+      if(data.state==='bound' && validId(data.executionId)) {
+        if(executionId===null && Object.keys(data).length===3) return meta;
+        if(executionId!==null && Object.keys(data).length===4)
+          return {...meta,execution:checkedExecution(data.execution,executionId)};
+      }
+      if(data.state==='applied' && validId(data.executionId) && typeof data.effectId==='string' &&
+         uuid.test(data.effectId) && Object.keys(data).length===4) return {...meta,effectId:data.effectId};
+      throw new Error('AI_ACCOUNTING_UNAVAILABLE');
+    },
     async reserve(user,{operationKey,workflowId,promptVersion,model,provider,requestHash,traceId}) {
       if(provider !== 'ollama') throw new Error('AI_CONFIGURATION_ERROR');
       const result=await rpc('claim_ai_execution',{...identity(user,operationKey),workflow:workflowId,
@@ -46,13 +85,7 @@ export function createAccounting({db}) {
       if(!validId(executionId)) throw new Error('AI_ACCOUNTING_UNAVAILABLE');
       const result=await rpc('retrieve_ai_execution_result',{...identity(user,operationKey),execution_id:executionId,
         workflow:workflowId,version:promptVersion,model,request_hash:requestHash});
-      if(result?.status==='completed' && result.executionId===executionId && Object.keys(result).length===5 &&
-         result.result && typeof result.result==='object' && !Array.isArray(result.result) && Object.keys(result.result).length) {
-        if (!validReceipt(result.receipt) || typeof result.traceId !== 'string' || !/^[a-f0-9]{32}$/.test(result.traceId)) throw new Error('AI_ACCOUNTING_UNAVAILABLE');
-        return {status:'completed',executionId,result:result.result,receipt:result.receipt,traceId:result.traceId};
-      }
-      if(['not_found','historical','pending','uncertain','failed'].includes(result?.status) && Object.keys(result).length===1) return {status:result.status};
-      throw new Error('AI_ACCOUNTING_UNAVAILABLE');
+      return checkedExecution(result,executionId);
     },
     async dispatch(user,{operationKey,token}) {
       const result=await rpc('dispatch_ai_execution',{...identity(user,operationKey),claim_token:token});

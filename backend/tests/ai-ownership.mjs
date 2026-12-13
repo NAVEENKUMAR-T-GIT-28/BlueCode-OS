@@ -88,7 +88,8 @@ export async function verifyOwnership({database,query,run,race}) {
   console.log('PASS',database,'B2 P04 concurrent recovery returns one immutable result without accounting mutation');
 
 
-  await discoveryRaces({run,race,sid,actor,id});
+  await discoveryRaces({run,query,race,sid,actor,id});
+  await bindingLockRaces({run,race,id});
 
   const competing="select "+claim('race')+"->>'status';";
   await race('one AI execution claim',competing,competing,['claimed','duplicate']);
@@ -203,13 +204,13 @@ export async function verifyOwnership({database,query,run,race}) {
 
 // Force expiry only in the replacement transaction. claim_discovery rotates the
 // real lease. The dispatch transaction must serialize on that same job row.
-async function discoveryRaces({run,race,sid,actor,id}) {
+async function discoveryRaces({run,query,race,sid,actor,id}) {
   const iid=id();
-  await run(`update startups set setup_complete=true,product='Test',problem_solved='Time' where id=${sid};
+  await run(`update startups set setup_complete=true,onboarding_completed_at=now(),product='Test',problem_solved='Time' where id=${sid};
     insert into icps(id,startup_id,industries,roles,company_size,geography,pain_points,target_company_types)
     values(${iid},${sid},array['IT'],array['Owner'],'11-50','India','Time','B2B');
     select founder_manage_icp(${sid},${actor},${iid},null,updated_at) from icps where id=${iid};`);
-  for (const replaceFirst of [true,false]) {
+  for (const managed of [false,true]) for (const replaceFirst of [true,false]) {
     const job=id(),lease=id(),pid=id(),domain=randomUUID()+'.example';
     const op='fit:'+await run(`
       insert into discovery_jobs(id,startup_id,founder_id,icp_id,revision,status,criteria_snapshot,request_key,
@@ -221,16 +222,122 @@ async function discoveryRaces({run,race,sid,actor,id}) {
       insert into discovery_items(startup_id,job_id,prospect_id,company_type,observation)
         values(${sid},${job},${pid},'B2B','{"domain":"${domain}","industry":"IT","location":"India","size":"11-50","description":"Example"}');
       select begin_fit_evaluation(${sid},${actor},${pid},${iid},${job},${lease}||':'||${pid})->>'evaluationId';`);
-    const grant=JSON.parse(await run(`select claim_ai_execution(${sid},${actor},'${op}','intelligence.icp_fit','1','fixture',repeat('a',64),repeat('b',32));`));
+    const claim=`claim_ai_execution(${sid},${actor},'${op}','intelligence.icp_fit','1','fixture',repeat('a',64),repeat('b',32))`;
+    let grant;
+    if(managed) {
+      const prepare=`prepare_ai_application(${sid},${actor},'${op}','fit','intelligence.icp_fit','1','fixture',
+        repeat('a',64),'{"evaluationId":"${op.slice(4)}"}','{}',true,${lease})`;
+      await assert.rejects(run(`select ${prepare.replace(lease,id())};`),/Lease lost/);
+      const register=`select ${prepare} is not null;`;
+      await race('B3 concurrent intent',register,register,['t','t']);
+      const app=await run(`select ${prepare};`);
+      grant=await race('B3 concurrent execution binding',`select ${claim};`,`select ${claim}->>'status';`,['claimed','duplicate'],true);
+      const read=`select read_ai_application(${sid},${actor},'${app}','${op}');`;
+      const binding={applicationId:app,state:'bound',executionId:grant.executionId};
+      assert.deepEqual(JSON.parse(await run(read)),binding);
+      assert.equal(await query(`select count(*) from ai_business_applications where startup_id=${sid} and operation_key='${op}'
+          and execution_id=${grant.executionId};`),'1');
+      // Crash between claim and dispatch: reclaim the same execution, never rebind it.
+      await query(`update usage_events set ai_claimed_at=clock_timestamp()-interval '61 seconds' where id=${grant.executionId};`);
+      const prior=grant;
+      grant=JSON.parse(await run(`select ${claim};`));
+      assert.equal(grant.status,'claimed');
+      assert.notEqual(grant.token,prior.token);
+      assert.deepEqual(JSON.parse(await run(read)),binding);
+      assert.equal(await run(`select dispatch_ai_execution(${sid},${actor},'${op}','${prior.token}');`),'denied');
+    } else {
+      await assert.rejects(run(`select ${claim};`),/Fit intent required/);
+      await run(`select prepare_ai_application(${sid},${actor},'${op}','fit','intelligence.icp_fit','1','fixture',
+        repeat('a',64),'{"evaluationId":"${op.slice(4)}"}','{}',true,${lease});`);
+      grant=JSON.parse(await run(`select ${claim};`));
+    }
     assert.equal(grant.status,'claimed');
     const send=`select dispatch_ai_execution(${sid},${actor},'${op}','${grant.token}');`;
     const replace=`update discovery_jobs set lease_until=clock_timestamp()-interval '1 second' where id=${job};
       select claim_discovery()->>'id'=${job};`;
-    if(replaceFirst) await race('job replacement before dispatch',replace,send,['t','denied']);
-    else await race('dispatch before job replacement',send,replace,['dispatching','t']);
+    if(replaceFirst) await race((managed?'B3 ':'')+'job replacement before dispatch',replace,send,['t','denied']);
+    else await race((managed?'B3 ':'')+'dispatch before job replacement',send,replace,['dispatching','t']);
     assert.equal(await run(`select lease_token<>${lease} from discovery_jobs where id=${job};`),'t');
     assert.equal(await run(send),'denied');
     assert.equal(await run(`select ai_dispatched_at is not null from usage_events where startup_id=${sid} and operation_key='${op}';`),replaceFirst?'f':'t');
+    if(!replaceFirst){
+      const eid=op.slice(4);
+      const scope=`${sid},${actor}`;
+      const receipt='{"inputTokens":10,"outputTokens":5,"totalTokens":15,"latencyMs":25}';
+      const current=await run(`select lease_token from discovery_jobs where id=${job};`);
+      const recover=`select recover_discovery_fit(${scope},${job},'${current}');`;
+      assert.equal(await run(recover),'');
+      assert.equal(await run(`select complete_ai_execution(${scope},'${op}','${grant.token}','${receipt}','{"status":"evaluated","businessRelevanceScore":80,"confidence":85,"reasoning":"Model rationale","evidenceReferences":["company_description","founder_offering"],"missingInformation":[]}');`),'settled');
+      const apply=`select apply_fit_application(${scope},'${eid}','${current}',${grant.executionId});`;
+      await assert.rejects(run(apply.replace(`'${current}'`,lease)),/Lease lost/);
+      await assert.rejects(run(apply.replace(`,${grant.executionId});`,',-1);')),/Invalid fit execution/);
+      await assert.rejects(run(`select finish_fit_evaluation(${scope},'${eid}','{"status":"fit_passed","fitScore":100,"aiReceipt":{"operationKey":"${op}"}}');`),/Managed AI application required/);
+      await assert.rejects(run(`update prospect_evaluations set status='qualified' where id='${eid}';`),/permission denied/);
+      await assert.rejects(run(`select reserve_allowance(${scope},'qualified:'||${pid},'qualified',1,0);`),/Qualification application required/);
+      // Change only the source or eligibility in a transaction that aborts.
+      await assert.rejects(query(`begin; update discovery_items set company_type='Changed' where job_id=${job} and prospect_id=${pid};
+        set local role service_role; ${apply} commit;`),/Stale business source/);
+      await assert.rejects(query(`begin; update discovery_items set observed_at=now()-interval '31 days' where job_id=${job} and prospect_id=${pid};
+        set local role service_role; ${apply} commit;`),/Invalid observation/);
+      await assert.rejects(query(`begin; update icps set industries=array['Changed'] where id=${iid};
+        set local role service_role; ${apply} commit;`),/Stale ICP/);
+      const history=()=>query(`select to_jsonb(u) from usage_events u where id=${grant.executionId};`);
+      const original=await history();
+      await assert.rejects(query(`begin;
+        create function pg_temp.reject_marker() returns trigger language plpgsql as $$ begin raise exception 'Injected marker fault'; end $$;
+        create trigger reject_marker before update on ai_business_applications for each row execute function pg_temp.reject_marker();
+        set local role service_role; ${recover} commit;`),error=>/ERROR:\s+Injected marker fault/.test(error.stderr));
+      assert.equal(await query(`select a.state='bound' and e.status='fit_processing' and not exists(
+        select from usage_events where startup_id=${sid} and operation_key='qualified:'||${pid})
+        from prospect_evaluations e join ai_business_applications a on a.evaluation_id=e.id where e.id='${eid}';`),'t');
+      await race('B3 concurrent fit recovery',recover,recover,['qualified','qualified']);
+      assert.equal(await run(apply),'qualified');
+      assert.equal(await run(recover),'');
+      assert.equal(await history(),original);
+      await assert.rejects(run(`delete from usage_events where startup_id=${sid} and operation_key='qualified:'||${pid};`),/Qualification application required/);
+      assert.equal(await query(`select a.state='applied' and e.status='qualified' and e.exact_fit_score=96 and e.confidence=85
+        and e.reason='Model rationale' and e.evidence='["company_description","founder_offering"]'::jsonb
+        and (select count(*) from usage_events where startup_id=${sid} and operation_key='qualified:'||${pid}
+         and outcome='confirmed' and units=1)=1
+        from prospect_evaluations e join ai_business_applications a on a.evaluation_id=e.id where e.id='${eid}';`),'t');
+      console.log('PASS B3 stale worker, forged result, rollback, exact recovered score and single charge');
+    }
     await run(`update discovery_jobs set status='paused' where id=${job};`);
   }
+}
+
+// Only the existing SQL lock paths run here. There is no Gmail client or worker.
+async function bindingLockRaces({run,race,id}) {
+  const sid=id(), actor=id(), pid=id(), oid=id(), seq=id(), mid=id(), rid=id();
+  const scope=sid+','+actor;
+  await run(`
+    insert into startups(id,company_name,setup_complete,onboarding_completed_at) values(${sid},'B3',true,now());
+    insert into users(id,startup_id,name,email,password_hash) values(${actor},${sid},'Fixture',${actor}||'@example.invalid','unused');
+    insert into subscriptions(startup_id,plan_code,ends_at) values(${sid},'trial',now()+interval '1 day');
+    insert into prospects(id,startup_id,company,domain) values(${pid},${sid},'B3','b3.invalid');
+    insert into decision_makers(startup_id,prospect_id,name,email,position) values(${sid},${pid},'Fixture','owner@b3.invalid','Owner');
+    insert into outreach(id,startup_id,prospect_id,status,draft_provider) values(${oid},${sid},${pid},'sent','ollama');
+    insert into mail_messages(id,startup_id,request_key,outreach_id,sender,recipient,subject,body,thread_id,gmail_id,tracking_token,submission)
+      values(${mid},${sid},'outreach:'||${oid},${oid},'sender@example.invalid','owner@b3.invalid','Subject','Sent','thread','gmail',gen_random_uuid(),'SUBMITTED');
+    insert into outreach_draft_revisions(id,startup_id,outreach_id,stage,revision,subject,recipient,body,content_hash,approved_by,approved_at)
+      values(${rid},${sid},${oid},1,1,'Subject','owner@b3.invalid','Fixture','fixture',${actor},now());
+    insert into followup_sequences(id,startup_id,outreach_id,original_id,original_sent_at,status,first_body,final_body,revision_id,approved)
+      values(${seq},${sid},${oid},${mid},now(),'due','Fixture','',${rid},true);
+  `);
+  const key=randomUUID(),op='followup-draft:'+seq.slice(1,-1)+':'+key;
+  const prep=`prepare_ai_application(${scope},'${op}','followup','outreach.generate','1','fixture',repeat('a',64),
+    jsonb_build_object('requestId','${key}','sequenceId',${seq},'stage',1,'revisionId',${rid}),'{"callToAction":"reply"}')`;
+  await race('B3 intent before delivery reservation',`select ${prep} is not null;`,
+    `select followup_action(${scope},${seq},'send',jsonb_build_object('stage',1,'revisionId',${rid},'estimate',0,'confirm',true));`,['t','send']);
+  const claim=`claim_ai_execution(${scope},'${op}','outreach.generate','1','fixture',repeat('a',64),repeat('b',32))`;
+  const blocked=`do $$ begin perform ${claim}; raise exception 'Ineligible claim';
+    exception when invalid_parameter_value then if sqlerrm<>'Invalid business context' then raise; end if; end $$; select 'blocked';`;
+  await race('B3 reply trigger before binding',
+    `insert into mail_observations(message_id,event_key,kind) values(${mid},'b3','REPLIED') returning kind;`,
+    blocked,['REPLIED','blocked']);
+  assert.equal(await run(`select status='replied' and send_revision is null from followup_sequences where id=${seq};`),'t');
+  assert.equal(await run(`select outcome='failed' and units=0 from usage_events where startup_id=${sid} and operation_key='mail:'||${rid};`),'t');
+  await race('B3 trial cancellation before binding',`select (cancel_founder_subscription(${scope})).status;`,
+    `select ${claim}->>'status';`,['cancelled','SUBSCRIPTION_REQUIRED']);
+  assert.equal(await run(`select count(*) from usage_events where startup_id=${sid} and allowance_category='ai';`),'0');
 }

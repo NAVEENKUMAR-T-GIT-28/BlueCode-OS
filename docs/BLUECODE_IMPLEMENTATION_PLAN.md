@@ -1,6 +1,6 @@
 # BlueCode OS — Master implementation plan
 
-Updated: 2026-12-13 | Development branch: main | Hosted schema: 35 | Local canonical schema: 37
+Updated: 2026-12-13 | Development branch: main | Hosted schema: 35 | Local canonical schema: 38 (B3-P04, pending owner review)
 
 ## 1. Authority and working rules
 
@@ -52,7 +52,12 @@ BC-07 A–D: lifecycle, accounting, Founder subscription UI, disposable database
 - [x] BC03-B1 local ownership contract on the usage reservation. [B1 evidence and limitations](BLUECODE_DEVELOPMENT_HISTORY.md#bc03-b1-durable-execution-ownership) include both disposable schema 36 installation paths and 104 focused passes. Hosted migration pending.
 - [x] BC03-B1 integrity correction on unreleased schema 36. See [B1-01 through B1-04 evidence](BLUECODE_DEVELOPMENT_HISTORY.md#bc03-b1-integrity-correction). Checkpoint `011a573` is the pre-correction baseline. Use the corrected checksum for review.
 - [ ] Mandatory deployment gates remain open. B1-05 verify actual hosted owners, inherited grants and effective privileges. B1-06 approve historical retention, anonymization and deletion handling before deployment. B1-07 belongs to provider-contract hardening before configurable production activation.
-- [x] BC03-B2 local acceptance: atomic result/receipt persistence, authorized recovery and P05 corrections. See [B2 evidence](BLUECODE_DEVELOPMENT_HISTORY.md#bc03-b2--atomic-result-persistence-and-recovery-2026-12-13). Final checkpoint pending owner commit.
+- [x] BC03-B2 local acceptance: atomic result/receipt persistence, authorized recovery and P05 corrections. See [B2 evidence](BLUECODE_DEVELOPMENT_HISTORY.md#bc03-b2--atomic-result-persistence-and-recovery-2026-12-13). Checkpoint `d59f84c` tagged `checkpoint/bc03-b2-hardened-schema-37`.
+- [x] B3-P01 audit accepted. Schema 38 and the entitlement policy below were authorized for local implementation.
+- [ ] B3-P02 owner acceptance of the [local binding foundation](BLUECODE_DEVELOPMENT_HISTORY.md#bc03-b3-p02-local-binding-foundation). Registered intents bind in the B1 claim transaction. Qualification, initial drafts and initial regeneration now use this foundation. Deployment and diagrams remain pending.
+- [ ] B3-P03 owner review of [qualification recovery](BLUECODE_DEVELOPMENT_HISTORY.md#bc03-b3-p03-qualification-recovery). The replacement worker uses its own discovery lease. SQL applies the stored result, qualification usage and marker together. Automatic recovery stays in the original period. Explicit recovery requires the exact current period and fresh eligibility checks.
+- [ ] B3-P04 owner review of [initial draft recovery](BLUECODE_DEVELOPMENT_HISTORY.md#bc03-b3-p04-initial-draft-recovery). All batch items register before dispatch. Explicit regeneration requires the current unapproved revision. Retry the same request key to resume. Generation cannot authorize delivery.
+- [ ] P05–P06 must route every supported generation path through registered intent and close legacy receipt-only and direct mutation paths for managed business effects. Require stored B2 result correspondence, atomic marker and effect, stale-owner and revision fencing, and read-only replay. Resolve B2-04 in P05.
 - [ ] BC03-B3 reconcile interrupted workflows, including lost acknowledgements, without blind redispatch. BC03-B4 consolidated execution acceptance.
 - [ ] BC03-C normalize verified provider usage, pricing and period settlement. BC03-D reproduce calibration controls without changing policy. BC03-E validate production adapters with fixtures. BC03-F resolve consumer workflow/version differences and mock isolation. BC03-G consolidate acceptance before checkpointing.
 - [ ] Close remaining AI-01–09 evidence: consumer eligibility, retention, evidence mapping, relevance calibration, durable result recovery and safe interrupted execution. Existing fit-only development threshold 70; no invented attributes or silent fallback. Earlier live controls both scored 80 with zero relevance; calibration remains open.
@@ -92,4 +97,6 @@ One Founder each; internal costs/tokens Admin-only. Catalog immutable without ap
 
 After each sprint update this plan's current status, remaining checkboxes and next task. Append dated implementation evidence to development history: scope, changed files, migration/hash, exact tests/results including failures/skips, decisions, blockers, commit/tag (actual hash in subsequent entry). Keep historical evidence intact. Update HLD/LLDs only for approved requirements changes; update Eraser sources and exports when schema changes, noting any pending regeneration. Review diff before commit; separately authorize hosted migration and stable promotion. Never run historical commands merely because they appear in the archive.
 
-**Next action** is owner checkpoint for accepted B2, then B3 audit and exactly-once business application (qualification, initial outreach and follow-up, including B2-04). Preserve ownership fencing, stale revision protection and explicit Founder approval/send. No paid calls or production release authorized.
+**Approved B3 recovery policy** — Allow authorized historical reads of committed effects without new generation eligibility. Suspended workspaces cannot recover or mutate. Require active entitlement and current eligibility for unapplied results. Renewal allows explicit, fully revalidated recovery only. Keep AI receipts and costs on the original period. Any new qualification unit uses the current eligible period under existing deduplication and cross-cycle restrictions. Hold uncertain executions for reconciliation.
+
+**Next action** is owner review of B3-P04. P05 follow-up draft recovery and B2-04 remain locked pending approval. P07 covers consolidated regression and P08 covers final documentation and schema diagrams. No hosted deployment, production release or Git checkpoint authorized.

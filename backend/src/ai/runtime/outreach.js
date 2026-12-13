@@ -1,5 +1,6 @@
 import {z} from 'zod';
-import {createEngine} from './engine.js';
+import {createOllama} from './ollama.js';
+import {createEngine,workflowRequestHash} from './engine.js';
 import {createAccounting} from './accounting.js';
 
 const header=z.string().min(1).max(200).regex(/^[^\r\n]+$/).refine(s=>s.trim()&&!/^\s*(re|fw|fwd):/i.test(s));
@@ -45,8 +46,13 @@ export function draftEngine(db,context,adapters={}){
   }
  };
  // Limit the generation workflow to this server-built context. Generic invocation stays disabled.
- return createEngine({...adapters,accounting:createAccounting({db}),resolveWorkflow:id=>{
+ const provider=adapters.provider??createOllama();
+ const engine=createEngine({...adapters,provider,accounting:createAccounting({db}),resolveWorkflow:id=>{
   if(id!=='outreach.generate')throw Error('AI_WORKFLOW_DISABLED');
   return workflow;
+ }});
+ return Object.freeze({...engine,describe(){
+   if(provider.name!=='ollama'||!provider.model)throw Error('AI_CONFIGURATION_ERROR');
+   return {model:provider.model,requestHash:workflowRequestHash(workflow,context)};
  }});
 }

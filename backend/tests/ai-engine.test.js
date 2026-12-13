@@ -28,7 +28,17 @@ const answer=(content=output,status=200)=>Response.json({done:true,done_reason:'
 
 function setup({reserve,dispatch,settle,fetcher=async()=>answer()}={}) {
   const starts=[],ends=[],dispatches=[],keys=new Set();
+  const applicationId=randomUUID();
   const accounting=createAccounting({db:{async rpc(name,args){
+    if(name==='prepare_ai_application'){
+      assert.equal(args.application_kind,'fit');
+      assert.deepEqual(args.target,{evaluationId});
+      return {data:applicationId};
+    }
+    if(name==='read_ai_application'){
+      assert.equal(args.application_id,applicationId);
+      return {data:{applicationId,state:'bound',executionId:claim.executionId}};
+    }
     if(name==='claim_ai_execution'){
       assert.match(args.request_hash,/^[0-9a-f]{64}$/);
       assert.match(args.trace_id,/^[0-9a-f]{32}$/);
@@ -84,8 +94,9 @@ test('lost evaluation save acknowledgement retains settled tokens and cannot rep
   }};
   await assert.rejects(qualifyProspect({...args,db}),/EVALUATION_RPC_UNCERTAIN/);
   await assert.rejects(qualifyProspect({...args,db}),/EVALUATION_RPC_REJECTED/);
-  assert.deepEqual(calls,['begin_fit_evaluation','finish_fit_evaluation','begin_fit_evaluation']);
-  assert.equal(completion.result.aiReceipt.usage.totalTokens,20);
+  assert.deepEqual(calls,['begin_fit_evaluation','apply_fit_application','begin_fit_evaluation']);
+  assert.deepEqual(completion,{sid:user.startupId,actor:user.id,eid:evaluationId,execution_id:claim.executionId,worker_token:null});
+  assert.equal(h.ends[0].receipt.totalTokens,20);
   assert.deepEqual(h.ends,[{...scope,claim_token:claim.token,receipt,validated_result:output}]);
   assert.equal(h.dispatches.length,1);
 });

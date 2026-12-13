@@ -113,6 +113,10 @@ export async function processDiscovery({db,engine,send,pricing,paginate=false}){
  try{
    let criteria;
    try{criteria=filters(icp);}catch{await step('pause',{reason:'UNMAPPED_CRITERIA'});return true;}
+   // A replacement lease can apply a confirmed fit without the old AI token.
+   if(j.status==='qualifying')await rpc('recover_discovery_fit',{
+     sid:user.startupId,actor:user.id,jid:j.id,token:j.lease_token
+   });
    while(!lost){
      const task=await step('next',{dmBound:pricing?.maxInr??null});
      if(!task)break;

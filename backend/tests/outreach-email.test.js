@@ -25,7 +25,8 @@ test('receipt matching requires the exact sent envelope and thread',async()=>{
 test('Outreach owns Gmail submission, manual tracking, and previously mailed links', async t => {
   const user = { id: randomUUID(), startup_id: randomUUID(), role: 'owner' };
   const observations = new Map();
-  let draft,revisionId,state;
+  let draft,revisionId,state,registered=false,stored,applied=false;
+  const app=randomUUID(),batchId=randomUUID();
   const session={id:randomUUID(),startup_id:user.startup_id,user_id:user.id,expires_at:new Date(Date.now()+3600000).toISOString()};
   const evaluationId=randomUUID(),contactId=randomUUID();
   const contact={id:contactId,email:'test@example.org',position:'CEO'};
@@ -71,10 +72,28 @@ test('Outreach owns Gmail submission, manual tracking, and previously mailed lin
     if(rows[table])return respond(rows[table][0]);
     if(table==='read_discovery')return Response.json({items:[{id:prospectId,company:'Mail Test Labs',evaluation_id:evaluationId,icp_id:randomUUID(),icp_revision:new Date().toISOString(),domain:'example.org',status:'qualified',current_revision:true,contacts:[contact]}]});
     if(table==='outreach_restrictions')return Response.json([]);
-    if(table==='outreach_batches')return respond({id:randomUUID()});
+    if(table==='outreach_generation'){
+      assert.equal(body.actor,user.id);
+      assert.equal(body.sid,user.startup_id);
+      const input={recipient:contact.email,context:{company:'Mail Test Labs',product:'Product',position:'CEO',
+        settings:body.generation_settings,evidence:{company:'Mail Test Labs'}}};
+      if(body.plans){assert.deepEqual(body.plans[0].input,input);registered=true;}
+      return Response.json({batchId,registered,items:applied?[{id:draft.id,revisionId,status:'draft'}]:
+        [{status:'generate',input,applicationId:app,operationKey:'outreach:'+batchId+':'+prospectId,
+          target:{evaluationId,contactId,batchId,itemIndex:1}}]});
+    }
+    if(table==='prepare_ai_application'){assert.ok(registered);return Response.json(app);}
+    if(table==='read_ai_application')return Response.json({applicationId:app,state:'bound',executionId:'123'});
+    if(table==='apply_outreach_application'){
+      assert.deepEqual(body,{sid:user.startup_id,actor:user.id,application_id:app,execution_id:'123'});
+      draft={id:randomUUID(),status:'draft',subject:stored.subject,body:stored.body,recipient:contact.email};
+      revisionId=randomUUID();applied=true;
+      return Response.json({id:draft.id,revisionId,status:draft.status});
+    }
     if(table==='claim_ai_execution')return Response.json({status:'claimed',executionId:'123',token:randomUUID()});
     if(table==='dispatch_ai_execution')return Response.json('dispatching');
-    if(['settle_claimed_ai','complete_ai_execution'].includes(table))return Response.json('settled');
+    if(table==='complete_ai_execution'){stored=body.validated_result;return Response.json('settled');}
+    if(table==='settle_claimed_ai')return Response.json('settled');
     if(table==='gmail_mailbox_transition'){
       if(body.action==='begin')state=body.payload.state_hash;
       if(body.action==='consume')return Response.json(state===body.payload.state_hash);
@@ -83,10 +102,8 @@ test('Outreach owns Gmail submission, manual tracking, and previously mailed lin
     if(table==='outreach_draft_revisions')return respond({...draft,id:revisionId,approved_by:user.id});
     if(table==='outreach_revision'){
       const p=body.payload;
-      if(body.action==='create'){
-        draft={id:randomUUID(),status:'draft',subject:p.subject,body:p.body,recipient:p.recipient};
-        revisionId=randomUUID();
-      }else if(revisionId!==p.revisionId)return Response.json(null);
+      assert.notEqual(body.action,'create');
+      if(revisionId!==p.revisionId)return Response.json(null);
       else if(body.action==='edit'&&draft.status==='draft'){draft.subject=p.subject;draft.body=p.body;revisionId=randomUUID();}
       else if(body.action==='approve'&&draft.status==='draft')draft.status='approved';
       else if(body.action==='enqueue'&&draft.status==='approved'&&!suppressed&&!optedOut)draft.status='queued';
@@ -153,6 +170,8 @@ test('Outreach owns Gmail submission, manual tracking, and previously mailed lin
       headers:{ 'Content-Type':'application/json', Origin:'http://localhost:5173',...(method!=='GET'?{'X-CSRF-Token':'bluecode-browser'}:{}),...headers,...(auth&&{Cookie:['bc_access='+signToken(user,session),headers.Cookie].filter(Boolean).join('; ')}) },
       body: body && JSON.stringify(body) });
   assert.equal((await request('outreach/generate','POST',{requestKey:randomUUID(),selections:[{evaluationId,contactId}]})).status,201);
+  assert.equal((await request('outreach/revisions','POST',{action:'regenerate',revisionId,outreachId:draft.id,requestId:randomUUID(),confirm:true})).status,400);
+  assert.equal(submissions,0);
   const draftUrl = 'outreach/' + draft.id;
   assert.equal((await request(draftUrl)).status,200);
   assert.equal((await request('outreach?limit=0')).status,400);

@@ -4,7 +4,7 @@ import { db } from "../../../infrastructure/database/supabase.js";
 import { requireAuth,requireRole } from "../../../core/middleware/auth.js";
 import { wrap, parse, ok, HttpError, findOwned, uuidParams, uuid } from "../../../shared/helpers.js";
 
-import {generateBatch} from '../services/batches.js';
+import {generateBatch,regenerateInitial} from '../services/batches.js';
 import {revision,deliverQueued,conversation} from '../services/submission.js';
 import {syncThread} from '../services/delivery.js';
 import {reconcile} from '../services/reconcile.js';
@@ -49,12 +49,14 @@ r.get("/:id", wrap(async (req, res) => {
 
 r.post('/generate',wrap(async(req,res)=>res.status(201).json(await generateBatch(db,req.user,req.body))));
 const change=z.discriminatedUnion('action',[
+ z.object({action:z.literal('regenerate'),outreachId:uuid,revisionId:uuid,requestId:uuid}).strict(),
  z.object({revisionId:uuid,action:z.literal('edit'),subject:z.string().trim().min(1).max(200).regex(/^[^\r\n]+$/),body:z.string().trim().min(1).max(20000)}).strict(),
  ...['approve','revoke'].map(action=>z.object({revisionId:uuid,action:z.literal(action)}).strict()),
  z.object({revisionId:uuid,action:z.literal('enqueue'),confirm:z.literal(true)}).strict()
 ]);
 r.post('/revisions',wrap(async(req,res)=>{
  const {action,...payload}=parse(change,req.body);
+ if(action==='regenerate')return res.json(await regenerateInitial(db,req.user,payload));
  if(action==='enqueue'){
   const existing=ok(await db.from('mail_messages').select('id,submission,accepted_at')
    .eq('startup_id',req.user.startupId).eq('draft_revision_id',payload.revisionId).maybeSingle());
