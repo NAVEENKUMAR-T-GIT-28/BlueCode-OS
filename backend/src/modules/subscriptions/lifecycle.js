@@ -7,7 +7,9 @@ export async function activateConfirmedPeriod(database,{startupId,ownerId,planCo
 }
 export function subscriptionView(row,now=Date.now()) {
  if(!row)return null;
- const {payment_reference,...view}=row;
+ // claim_founder_trial returns a full database row. Project only public fields.
+ const fields=['id','startup_id','plan_code','status','started_at','ends_at','created_at','cancelled_at','cancel_at_period_end'];
+ const view=Object.fromEntries(fields.filter(k=>Object.hasOwn(row,k)).map(k=>[k,row[k]]));
  if(['active','trialing'].includes(view.status)&&Date.parse(view.ends_at)<=now)view.status='expired';
  return view;
 }

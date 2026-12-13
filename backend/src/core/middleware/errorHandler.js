@@ -1,3 +1,4 @@
+import { HttpError } from '../errors/HttpError.js';
 import { ZodError } from 'zod';
 
 export function errorHandler(err, req, res, _next) {
@@ -9,7 +10,7 @@ export function errorHandler(err, req, res, _next) {
   if (status === 404 && code === 'HTTP_404') code = 'RESOURCE_NOT_FOUND';
   if (status === 409 && code === 'HTTP_409') code = 'RESOURCE_CONFLICT';
   let message = status >= 500 && err.name !== 'HttpError' ? 'An unexpected server error occurred' : (err.message || 'Request failed');
-  let details = err.details;
+  let details = err instanceof HttpError ? err.details : undefined;
 
   if (err instanceof ZodError) {
     status = 400; code = 'VALIDATION_ERROR'; message = 'Request validation failed';

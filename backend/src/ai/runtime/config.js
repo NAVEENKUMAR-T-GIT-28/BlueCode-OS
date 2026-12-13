@@ -21,3 +21,15 @@ export function runtimeConfig(env = process.env) {
   if (output >= context || !Number.isFinite(temperature) || temperature < 0 || temperature > 2 || !/^\d+[smh]$/.test(keepAlive)) fail();
   return Object.freeze({base:base.origin,model,context,output,temperature,keepAlive,think:false,concurrency:integer('AI_MAX_CONCURRENCY',1,1,1),timeout:integer('AI_TIMEOUT_MS',60000,1000,300000)});
 }
+
+// Only explicit in-process test transports may exercise the paid contract.
+export function chatConfig(env){
+  const {OPENAI_MODEL:model,AI_PRICE_VERSION:priceVersion}=env;
+  const input=Number(env.OPENAI_CONTEXT_BOUND), output=Number(env.OPENAI_MAX_COMPLETION_TOKENS);
+  const temperature=Number(env.OPENAI_TEMPERATURE), timeout=Number(env.AI_TIMEOUT_MS??60000);
+  if(env.NODE_ENV!=='test'||env.AI_PROVIDER!=='openai'||!model||!/^[A-Za-z0-9_.:-]{1,100}$/.test(model)||
+    !priceVersion?.trim()||![input,output,timeout].every(n=>Number.isSafeInteger(n)&&n>0)||
+    !Number.isSafeInteger(input+output)||output>=input||!env.OPENAI_TEMPERATURE?.trim()||!Number.isFinite(temperature)||temperature<0||temperature>2)
+    throw Error('AI_CONFIGURATION_ERROR');
+  return Object.freeze({model,priceVersion,input,output,temperature,timeout,fixtureOnly:true});
+}

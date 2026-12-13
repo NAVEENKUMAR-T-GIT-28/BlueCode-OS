@@ -168,3 +168,7 @@ The Founder queue retains a request UUID in tab-local session storage scoped to 
 The source includes the original submitted conversation, prior stage where applicable, current recipient, sequence epoch and mailbox identity. A pause fences earlier requests even before a first revision. Resume preserves editable content and copies approved history into an unapproved revision without restoring send authority. Credential rotation preserves identity. Disconnect or explicit replacement, including the same address, invalidates pending generation. Applied effects remain readable under the existing authorization rules.
 
 Reply, bounce, opt-out, suppression and mailbox eligibility are rechecked. Direct body, revision, approval and send-pointer changes are restricted. Manual actions use `followup_action`. Worker scheduling and observed stops remain available. Delivery advancement requires evidence of the exact submitted revision. See [BC-03](BC-03-ai-intelligence.md#16-schema-38-business-applications).
+
+## Schema 39 follow-up accounting
+
+The original request and lifecycle fences still control recovery. A synthetic paid execution with one cached input token survived a lost settlement acknowledgement and reload with a single applied revision. Recovery creates no new AI charge or send permission. Suppression, reply, mailbox and current entitlement checks remain in force. See [BC-03 provider contracts](BC-03-ai-intelligence.md#17-schema-39-provider-contracts).

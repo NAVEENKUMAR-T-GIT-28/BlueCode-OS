@@ -96,3 +96,7 @@ The [local BC-03 contract](BC-03-ai-intelligence.md#16-schema-38-business-applic
 A replacement worker calls `recover_discovery_fit` with its current job lease. It may apply a confirmed result in its original active period without inference or the old execution token. Stopped jobs, stale leases, changed evidence, suppressed domains and mismatched ICP revisions fail closed. Uncertain or missing results stay on hold. An authorized historical replay returns the recorded outcome.
 
 `apply_fit_application` derives the score from the protected result, updates the evaluation used by item progress and contact eligibility, consumes any permitted qualification unit and marks the application in one transaction. The legacy finish RPC handles deterministic and failed outcomes only. A stale jobless diagnostic publishes no score or supporting model evidence. See [renewal restrictions](BC-07-subscription-billing-management.md#schema-38-ai-accounting).
+
+## Schema 39 qualification controls
+
+The server snapshot binds the company description, approved criteria and Founder offering. The 30/20/20/10 deterministic components can yield 80 at zero relevance, above the unchanged threshold of 70. Relevance contributes up to 20. Missing company type stays unknown. Confirmed fit recovery uses the original execution under a valid lease. See [BC-03 provider contracts](BC-03-ai-intelligence.md#17-schema-39-provider-contracts).

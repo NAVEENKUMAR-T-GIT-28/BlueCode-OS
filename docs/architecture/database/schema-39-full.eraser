@@ -1,5 +1,5 @@
-// BlueCode OS | PostgreSQL schema 38 | local reliability | last hosted verification 35
-// 43 tables. Composite keys expand into column links grouped by FK constraint.
+// BlueCode OS | PostgreSQL schema 39 | local C/D/E | last hosted verification 35
+// 44 tables. Composite keys expand into column links grouped by FK constraint.
 // Required fields, defaults, checks and indexes are not fully represented.
 
 // Identity and workspace
@@ -164,6 +164,22 @@ subscriptions [icon: credit-card, color: green] {
   cancelled_at timestamptz
   cancel_at_period_end boolean
   payment_reference text
+}
+
+ai_rate_cards [icon: credit-card, color: green] {
+  version text pk
+  model text
+  currency text
+  input_rate numeric
+  cached_rate numeric
+  output_rate numeric
+  fx numeric
+  fx_source text
+  valid_from timestamptz
+  valid_until timestamptz
+  input_bound bigint
+  output_bound bigint
+  settlement text
 }
 
 usage_events [icon: credit-card, color: green] {
@@ -803,25 +819,25 @@ mailbox_connections.startup_id > startups.id
 // outreach_batch_id_startup_id_fkey: outreach (batch_id, startup_id) -> outreach_batches (id, startup_id)
 outreach.batch_id > outreach_batches.id
 outreach.startup_id > outreach_batches.startup_id
+// outreach_batches_user_id_startup_id_fkey: outreach_batches (user_id, startup_id) -> users (id, startup_id)
+outreach_batches.user_id > users.id
+outreach_batches.startup_id > users.startup_id
 // outreach_decision_maker_id_startup_id_fkey: outreach (decision_maker_id, prospect_id, startup_id) -> decision_makers (id, prospect_id, startup_id)
 outreach.decision_maker_id > decision_makers.id
 outreach.prospect_id > decision_makers.prospect_id
 outreach.startup_id > decision_makers.startup_id
-// outreach_evaluation_id_startup_id_fkey: outreach (evaluation_id, startup_id) -> prospect_evaluations (id, startup_id)
-outreach.evaluation_id > prospect_evaluations.id
-outreach.startup_id > prospect_evaluations.startup_id
-// outreach_prospect_id_startup_id_fkey: outreach (prospect_id, startup_id) -> prospects (id, startup_id)
-outreach.prospect_id > prospects.id
-outreach.startup_id > prospects.startup_id
-// outreach_batches_user_id_startup_id_fkey: outreach_batches (user_id, startup_id) -> users (id, startup_id)
-outreach_batches.user_id > users.id
-outreach_batches.startup_id > users.startup_id
 // outreach_draft_revisions_approved_by_startup_id_fkey: outreach_draft_revisions (approved_by, startup_id) -> users (id, startup_id)
 outreach_draft_revisions.approved_by > users.id
 outreach_draft_revisions.startup_id > users.startup_id
 // outreach_draft_revisions_outreach_id_startup_id_fkey: outreach_draft_revisions (outreach_id, startup_id) -> outreach (id, startup_id)
 outreach_draft_revisions.outreach_id > outreach.id
 outreach_draft_revisions.startup_id > outreach.startup_id
+// outreach_evaluation_id_startup_id_fkey: outreach (evaluation_id, startup_id) -> prospect_evaluations (id, startup_id)
+outreach.evaluation_id > prospect_evaluations.id
+outreach.startup_id > prospect_evaluations.startup_id
+// outreach_prospect_id_startup_id_fkey: outreach (prospect_id, startup_id) -> prospects (id, startup_id)
+outreach.prospect_id > prospects.id
+outreach.startup_id > prospects.startup_id
 // outreach_replies_outreach_id_startup_id_fkey: outreach_replies (outreach_id, startup_id) -> outreach (id, startup_id)
 outreach_replies.outreach_id > outreach.id
 outreach_replies.startup_id > outreach.startup_id

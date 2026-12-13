@@ -10,7 +10,7 @@ export async function verifyOwnership({database,query,run,race}) {
   assert.equal(await query(`select bool_and(valid_followup_result(x->1) is not distinct from (x->>0)::boolean)
     from jsonb_array_elements('${vectors}') x;`),'t');
   console.log('PASS A06 shared vectors',followupVectors.length);
-  for(const fence of ['tenantRace','globalRace','pauseEmpty','pauseDraft','pauseApproved','rotate','reconnect','replaceSame','lostSettlement'])
+  for(const fence of ['tenantRace','globalRace','pauseEmpty','pauseDraft','pauseApproved','rotate','reconnect','replaceSame','lostSettlement','pricedRecovery'])
     await bindingLockRaces({run,race,id,query,applicationRace:true,fence});
   const scope=sid+','+actor;
   const receipt=`'{"inputTokens":1,"outputTokens":2,"totalTokens":3,"latencyMs":4}'`;
@@ -349,7 +349,7 @@ async function bindingLockRaces({run,race,id,query,applicationRace=false,manualE
   const key=randomUUID(),op='followup-draft:'+seq.slice(1,-1)+':'+key;
   const prep=`prepare_ai_application(${scope},'${op}','followup','outreach.generate','1','fixture',repeat('a',64),
     jsonb_build_object('requestId','${key}','sequenceId',${seq},'stage',1,'revisionId',${fence==='pauseEmpty'?'null':rid}),'{"callToAction":"reply"}')`;
-  if(fence==='lostSettlement'){
+  if(fence==='lostSettlement'||fence==='pricedRecovery'){
     const {runFollowupGeneration}=await import('../src/modules/followups/generation.js');
     const {draftEngine}=await import('../src/ai/runtime/outreach.js');
     const {generateFollowup}=await import('../../frontend/src/lib/followupRequest.js');
@@ -359,7 +359,15 @@ async function bindingLockRaces({run,race,id,query,applicationRace=false,manualE
     const cache=new Map(),storage={getItem:k=>cache.get(k),setItem:(k,v)=>cache.set(k,v),removeItem:k=>cache.delete(k)};
     await run(`update startups set product='Fixture' where id=${sid};`);
     let calls=0,lost=0,reads=0,effect,requestId;
-    const provider={name:'ollama',model:'fixture',generate:async()=>{
+    const paid=fence==='pricedRecovery';
+    const {configuredProvider}=await import('../src/ai/runtime/engine.js');
+    const provider=paid?configuredProvider({env:{NODE_ENV:'test',AI_PROVIDER:'openai',OPENAI_MODEL:'fixture',
+      OPENAI_CONTEXT_BOUND:'400',OPENAI_MAX_COMPLETION_TOKENS:'100',OPENAI_TEMPERATURE:'0',
+      AI_PRICE_VERSION:'synthetic',OPENAI_API_KEY:'fixture'},fetcher:async()=>{
+        calls++;
+        return Response.json({model:'fixture',choices:[{finish_reason:'stop',message:{content:JSON.stringify(followupVectors[0][1])}}],
+          usage:{prompt_tokens:2,completion_tokens:5,total_tokens:7,prompt_tokens_details:{cached_tokens:1}}});
+      }}):{name:'ollama',model:'fixture',generate:async()=>{
       calls++;
       return {provider:'ollama',model:'fixture',content:followupVectors[0][1],usage:{inputTokens:2,outputTokens:5}};
     }};
@@ -390,6 +398,10 @@ async function bindingLockRaces({run,race,id,query,applicationRace=false,manualE
     assert.equal(await query(proof+`'applied' and a.effect_revision_id='${effect.revisionId}')`+join),'t');
     assert.equal(await query(`select count(*)=2 and count(*) filter(where revision=2 and body='Text')=1 from outreach_draft_revisions where outreach_id=${oid};`),'t');
     assert.equal(calls,1);
+    if(paid){
+      assert.equal(await query(`select cost_inr=22.50 and runtime_ai#>>'{pricing,version}'='synthetic' from usage_events where startup_id=${sid};`),'t');
+      console.log('PASS C paid fixture atomic recovery, cached input and original pricing');
+    }
     console.log('PASS A01 A05 lost settlement, reload, one measured execution and one applied revision');
     return;
   }

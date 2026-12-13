@@ -488,3 +488,7 @@ Package numbering is a planning breakdown, not a rigid migration order: OUT-09 s
 An explicit Founder request registers the batch and every ordered evaluation/contact selection together before dispatch. The same key with reordered targets or changed settings is rejected. Retry the original request to read committed items, apply confirmed results without a provider and continue eligible unstarted items. Dispatched or uncertain items remain on hold.
 
 Regeneration requires the exact latest unapproved source revision. The application transaction rechecks Founder, entitlement, current lead, approved ICP, contact evidence and domain restrictions. It writes the stored draft, revision, business state and effect marker together. A later manual edit, approval or revocation cannot be overwritten by a stale result. Workspace imports cannot assert AI provenance. Manual review uses `outreach_revision`. Approval and explicit delivery authorization remain separate from generation. See [BC-03](BC-03-ai-intelligence.md#16-schema-38-business-applications).
+
+## Schema 39 draft accounting
+
+Initial generation and regeneration use the same priced claim and fingerprint. Confirmed Ollama or OpenAI fixture output can be applied by bound execution ID without constructing another provider. Recovery preserves ordered selections, manual edits and approval boundaries. Drafting grants no delivery authority. See [BC-03 provider contracts](BC-03-ai-intelligence.md#17-schema-39-provider-contracts).

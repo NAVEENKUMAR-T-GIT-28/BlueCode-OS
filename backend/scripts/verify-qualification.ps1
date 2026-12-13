@@ -74,7 +74,8 @@ $accounting=(Get-Content -Raw supabase/upgrade_34_to_35.sql).Replace("`r","").Tr
 $ownership=(Get-Content -Raw supabase/upgrade_35_to_36.sql).Replace("`r","").TrimEnd()
 $results=(Get-Content -Raw supabase/upgrade_36_to_37.sql).Replace("`r","").TrimEnd()
 $applications=(Get-Content -Raw supabase/upgrade_37_to_38.sql).Replace("`r","").TrimEnd()
-if (!$canonical.Contains($upgrade) -or !$canonical.Contains($next) -or !$canonical.Contains($latest) -or !$canonical.Contains($oauth) -or !$canonical.Contains($mailbox) -or !$canonical.Contains($emailUsage) -or !$canonical.Contains($revisions) -or !$canonical.Contains($conversation) -or !$canonical.Contains($followups) -or !$canonical.Contains($analytics) -or !$canonical.Contains($recovery) -or !$canonical.Contains($lifecycle) -or !$canonical.Contains($accounting) -or !$canonical.Contains($ownership) -or !$canonical.Contains($results) -or !$canonical.EndsWith($applications,[StringComparison]::Ordinal)) {throw 'Schema and upgrade differ'}
+$commercial=(Get-Content -Raw supabase/upgrade_38_to_39.sql).Replace("`r","").TrimEnd()
+if (!$canonical.Contains($upgrade) -or !$canonical.Contains($next) -or !$canonical.Contains($latest) -or !$canonical.Contains($oauth) -or !$canonical.Contains($mailbox) -or !$canonical.Contains($emailUsage) -or !$canonical.Contains($revisions) -or !$canonical.Contains($conversation) -or !$canonical.Contains($followups) -or !$canonical.Contains($analytics) -or !$canonical.Contains($recovery) -or !$canonical.Contains($lifecycle) -or !$canonical.Contains($accounting) -or !$canonical.Contains($ownership) -or !$canonical.Contains($results) -or !$canonical.Contains($applications) -or !$canonical.EndsWith($commercial,[StringComparison]::Ordinal)) {throw 'Schema and upgrade differ'}
 
 $name='bc03-3a3-'+[guid]::NewGuid().ToString('N')
 $root=Join-Path $env:TEMP $name
@@ -248,6 +249,12 @@ select public.bluecode_schema_version(),
  Assert-LocalCommand
  if (!$prior -or $prior -ne $retained) {throw 'Migration changed evaluation history'}
  'PASS schema 21 in-flight rows unchanged across upgrades'
+ psql @pgArgs -d upgrade_test -q -f supabase/upgrade_38_to_39.sql
+ Assert-LocalCommand
+ $v39=psql @pgArgs -d upgrade_test -Atc $snapshot37
+ Assert-LocalCommand
+ if ($v39 -cne ($saved37 -replace '^37','39')) {throw 'Historical accounting changed in schema 39'}
+ 'PASS schema 39 historical accounting and private results unchanged'
  psql @pgArgs -d fresh_test -q -f supabase/01_schema.sql -f supabase/02_seed.sql
  Assert-LocalCommand
  foreach($database in @('upgrade_test','fresh_test')) {
@@ -303,13 +310,19 @@ select public.bluecode_schema_version(),
  $snapshot38=$snapshot37.Replace('public.bluecode_schema_version(),','public.bluecode_schema_version(), (select md5(jsonb_agg(to_jsonb(a) order by a.id)::text) from public.ai_business_applications a),')
  $saved38=psql @pgArgs -d upgrade_test -Atc $snapshot38
  Assert-LocalCommand
- if ($saved38 -notmatch '^38\|' -or ($OwnershipOnly -and $saved38 -notmatch '^38\|[a-f0-9]{32}\|')) { throw 'Missing schema 38 fixtures' }
+ if ($saved38 -notmatch '^39\|' -or ($OwnershipOnly -and $saved38 -notmatch '^39\|[a-f0-9]{32}\|')) { throw 'Missing schema 38 fixtures' }
  $repeat38=psql @pgArgs -d upgrade_test -f supabase/upgrade_37_to_38.sql 2>&1
  if ($LASTEXITCODE -eq 0 -or ($repeat38 -join ' ') -notmatch 'Expected schema 37') { throw 'Expected schema 38 replay rejection' }
  $after38=psql @pgArgs -d upgrade_test -Atc $snapshot38
  Assert-LocalCommand
  if ($after38 -cne $saved38) { throw 'Schema 38 replay changed data' }
  'PASS schema 38 replay rejected (Expected schema 37), version, bindings, accounting and results unchanged'
+ $repeat39=psql @pgArgs -d upgrade_test -f supabase/upgrade_38_to_39.sql 2>&1
+ if ($LASTEXITCODE -eq 0 -or ($repeat39 -join ' ') -notmatch 'Expected schema 38') {throw 'Expected schema 39 replay rejection'}
+ $after39=psql @pgArgs -d upgrade_test -Atc $snapshot38
+ Assert-LocalCommand
+ if ($after39 -cne $saved38) {throw 'Schema 39 replay changed data'}
+ 'PASS schema 39 replay rejected and history unchanged'
  if ($RecoveryOnly -or $OwnershipOnly) { return }
  $repeat=psql @pgArgs -d upgrade_test -f supabase/upgrade_22_to_23.sql 2>&1
  if ($LASTEXITCODE -eq 0 -or "$repeat" -notmatch 'Expected schema 22') { throw 'Incorrect migration precondition' }

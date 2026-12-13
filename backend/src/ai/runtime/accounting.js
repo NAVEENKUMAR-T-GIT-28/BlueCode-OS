@@ -1,5 +1,9 @@
 const receiptFields=['inputTokens','outputTokens','totalTokens','latencyMs'];
 function validReceipt(r) {
+  if(r && Object.hasOwn(r,'cachedInputTokens')){
+    const {cachedInputTokens:c,...base}=r;
+    return (c===null||(Number.isSafeInteger(c)&&c>=0&&base.inputTokens!==null&&c<=base.inputTokens))&&validReceipt(base);
+  }
   if (!r || typeof r !== 'object' || Array.isArray(r) || Object.keys(r).length !== receiptFields.length) return false;
   if (!receiptFields.every(k=>Object.hasOwn(r,k) && (r[k]===null || (Number.isFinite(r[k]) && r[k]>=0 && r[k]<=Number.MAX_SAFE_INTEGER && (k==='latencyMs' || Number.isSafeInteger(r[k])))))) return false;
   return r.totalTokens === (r.inputTokens===null || r.outputTokens===null ? null : r.inputTokens+r.outputTokens);
@@ -63,9 +67,11 @@ export function createAccounting({db}) {
          uuid.test(data.effectId) && Object.keys(data).length===4) return {...meta,effectId:data.effectId};
       throw new Error('AI_ACCOUNTING_UNAVAILABLE');
     },
-    async reserve(user,{operationKey,workflowId,promptVersion,model,provider,requestHash,traceId}) {
-      if(provider !== 'ollama') throw new Error('AI_CONFIGURATION_ERROR');
-      const result=await rpc('claim_ai_execution',{...identity(user,operationKey),workflow:workflowId,
+    async reserve(user,{operationKey,workflowId,promptVersion,model,provider,requestHash,traceId,generation}) {
+      const paid=provider==='openai';
+      if(paid?!generation?.priceVersion:provider!=='ollama') throw new Error('AI_CONFIGURATION_ERROR');
+      const result=await rpc(paid?'claim_priced_ai_execution':'claim_ai_execution',{...identity(user,operationKey),workflow:workflowId,
+        ...(paid?{price_version:generation.priceVersion,input_limit:generation.input,output_limit:generation.output}:{}),
         version:promptVersion,model,request_hash:requestHash,trace_id:traceId});
       if(result?.status==='duplicate') {
         const error=new Error('AI_DUPLICATE_OPERATION');
@@ -95,11 +101,19 @@ export function createAccounting({db}) {
     async complete(user,{operationKey,token,usage,output}) {
       if(typeof token!=='string' || !uuid.test(token) || !output || typeof output!=='object' || Array.isArray(output) || !Object.keys(output).length) throw new Error('AI_ACCOUNTING_UNAVAILABLE');
       const receipt=Object.fromEntries(['inputTokens','outputTokens','totalTokens','latencyMs'].map(k=>[k,usage?.[k]??null]));
+      if(usage && Object.hasOwn(usage,'cachedInputTokens')) {
+        receipt.cachedInputTokens=usage.cachedInputTokens;
+        if(usage.kind==='estimated'||!validReceipt(receipt))throw Error('AI_ACCOUNTING_UNAVAILABLE');
+      }
       const result=await rpc('complete_ai_execution',{...identity(user,operationKey),claim_token:token,receipt,validated_result:output});
       if(!['settled','duplicate'].includes(result)) throw new Error('AI_ACCOUNTING_UNAVAILABLE');
     },
     async settle(user,{operationKey,token,state,usage}) {
       const receipt=Object.fromEntries(['inputTokens','outputTokens','totalTokens','latencyMs'].map(k=>[k,usage?.[k]??null]));
+      if(usage && Object.hasOwn(usage,'cachedInputTokens')) {
+        receipt.cachedInputTokens=usage.cachedInputTokens;
+        if(usage.kind==='estimated'||!validReceipt(receipt))throw Error('AI_ACCOUNTING_UNAVAILABLE');
+      }
       const result=await rpc('settle_claimed_ai',{...identity(user,operationKey),claim_token:token,final_state:state,receipt});
       if(!['settled','duplicate'].includes(result))throw new Error('AI_ACCOUNTING_UNAVAILABLE');
     }

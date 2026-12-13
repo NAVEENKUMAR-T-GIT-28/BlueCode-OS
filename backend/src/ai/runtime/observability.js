@@ -1,7 +1,9 @@
 import {randomBytes} from 'node:crypto';
+import {createLangSmith} from './langsmith.js';
 export function createObservability({env=process.env,fetcher=fetch,logger=console}={}) {
   const mode=env.AI_OBSERVABILITY ?? 'disabled';
-  if(mode==='disabled') return Object.freeze({record:async()=> 'disabled'});
+  if(mode==='langsmith')return createLangSmith(env,fetcher);
+ if(mode==='disabled') return Object.freeze({record:async()=> 'disabled'});
   const fail=()=>{throw new Error('AI_OBSERVABILITY_CONFIGURATION_ERROR');};
   if(mode!=='langfuse'||!['development','test'].includes(env.NODE_ENV??'development')) fail();
   let host; try {host=new URL(env.LANGFUSE_HOST??'http://localhost:3000');} catch {fail();}

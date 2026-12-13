@@ -2,8 +2,11 @@ import { runtimeConfig } from './config.js';
 import {normalizeUsage} from './provider.js';
 const name = 'ollama';
 export function createOllama({config = runtimeConfig(), fetcher = fetch} = {}) {
+  config=Object.freeze({...config});
+  const generation=Object.freeze({api:'ollama.generate.v1',context:config.context,output:config.output,
+    temperature:config.temperature,think:config.think});
   let busy = false;
-  return Object.freeze({name,model:config.model,async generate({prompt, schema}) {
+  return Object.freeze({name,model:config.model,generation,async generate({prompt, schema}) {
     if (busy) throw new Error('AI_BUSY');
     if (typeof prompt !== 'string' || !prompt.trim() || !schema || typeof schema !== 'object') throw new Error('AI_INVALID_INPUT');
     busy = true;

@@ -3,7 +3,7 @@ begin;
 do $$
 declare sid uuid; actor uuid; c jsonb; tok uuid; eid bigint; r jsonb:='{"inputTokens":1,"outputTokens":2,"totalTokens":3,"latencyMs":4}'; payload jsonb:='{"draft":"fixture"}'; period uuid; other uuid; foreign_actor uuid; same_actor uuid; before_row jsonb; state_row jsonb; state_id bigint; state_token uuid; mismatch text[];
 begin
- assert public.bluecode_schema_version()=38;
+ assert public.bluecode_schema_version()=39;
  assert not has_table_privilege('service_role','public.ai_execution_results','INSERT');
  assert not has_table_privilege('service_role','public.ai_execution_results','SELECT');
  assert not has_function_privilege('authenticated','public.complete_ai_execution(uuid,uuid,text,uuid,jsonb,jsonb)','EXECUTE');

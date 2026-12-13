@@ -15,3 +15,9 @@ test('internal activation forwards confirmation and rejects invalid plan',async(
  await assert.rejects(activateConfirmedPeriod(database,{...input,planCode:'trial'}),TypeError);
  await assert.rejects(activateConfirmedPeriod(database,{...input,paymentReference:''}),TypeError);
 });
+
+test('trial RPC composite cannot serialize internal subscription or accounting fields',()=>{
+ const visible={id:'period',plan_code:'trial',status:'trialing',cancel_at_period_end:false};
+ assert.deepEqual(subscriptionView({...visible,ai_token_limit:99,payment_reference:'private',
+   api_cost_cap_inr:1,reserved_cost:2,runtime_ai:{pricing:{fx:9}}}),visible);
+});

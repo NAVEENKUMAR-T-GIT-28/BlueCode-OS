@@ -41,32 +41,46 @@ function storageCompatible(output) {
     return !!output && typeof output==='object' && !Array.isArray(output) && Object.keys(output).length>0 && fits(output);
   } catch { return false; }
 }
-function prepare(workflow, input) {
+import {chatConfig,runtimeConfig} from './config.js';
+import {createOpenAI} from './openai.js';
+
+export function configuredProvider({env=process.env,fetcher,mock}={}){
+  if(env.AI_PROVIDER==='mock'&&env.NODE_ENV==='test'&&mock?.name==='mock'&&typeof mock.generate==='function')return mock;
+  if(env.AI_PROVIDER==='openai')return createOpenAI({config:chatConfig(env),fetcher,key:env.OPENAI_API_KEY});
+  return createOllama({config:runtimeConfig(env),fetcher});
+}
+
+function prepare(workflow, input, provider) {
   try {
     if (workflow.validateInput(input)) {
       const prompt = workflow.prompt(input);
       if (typeof prompt === 'string' && prompt.trim() && workflow.schema && typeof workflow.schema === 'object') {
-        const requestHash = createHash('sha256').update(JSON.stringify([prompt,workflow.schema])).digest('hex');
-        return {prompt,requestHash};
+        const schema = structuredClone(workflow.schema);
+        const requestHash = createHash('sha256').update(JSON.stringify([
+          'bc03-v2',provider?.name,provider?.model,workflow.version,schema,input,prompt,provider?.generation??{}
+        ])).digest('hex');
+        return {prompt,schema,requestHash};
       }
     }
   } catch { /* A malformed context must not escape into an error response. */ }
   throw new Error('AI_INVALID_INPUT');
 }
 // Used to bind an entire selection before its first engine invocation.
-export function workflowRequestHash(workflow,input) {
-  return prepare(workflow,input).requestHash;
+export function workflowRequestHash(workflow,input,provider) {
+  return prepare(workflow,input,provider).requestHash;
 }
-export function createEngine({provider = createOllama(), observability = createObservability(), accounting, resolveWorkflow = getWorkflow} = {}) {
+export function createEngine({provider = configuredProvider(), observability = createObservability(), accounting, resolveWorkflow = getWorkflow} = {}) {
   return Object.freeze({async execute({workflowId,input,user,operationKey,application} = {}) {
     const workflow = resolveWorkflow(workflowId);
     const billable = workflowId !== 'system.readiness';
     if (typeof provider?.generate !== 'function') throw new Error('AI_CONFIGURATION_ERROR');
     if (billable && (!accounting || !user?.id || !user?.startupId || typeof operationKey !== 'string' || !operationKey.trim() || operationKey.length > 200 || !provider.model)) throw new Error('AI_ACCOUNTING_REQUIRED');
-    if (application!==undefined && (!billable || provider.name!=='ollama' ||
+    if (provider.name==='openai' && (!billable || !provider.generation?.priceVersion || !application))
+      throw new Error('AI_CONFIGURATION_ERROR');
+    if (application!==undefined && (!billable || !['ollama','openai'].includes(provider.name) ||
         typeof accounting.prepareApplication!=='function' || typeof accounting.readApplication!=='function'))
       throw new Error('AI_CONFIGURATION_ERROR');
-    const {prompt,requestHash} = prepare(workflow,input);
+    const {prompt,schema,requestHash} = prepare(workflow,input,provider);
     if (busy) throw new Error('AI_BUSY');
     const traceId = randomBytes(16).toString('hex');
     const {name, model} = provider;
@@ -93,7 +107,7 @@ export function createEngine({provider = createOllama(), observability = createO
           applicationId=await accounting.prepareApplication(user,identity,application);
           if (!applicationId) throw new Error('AI_ACCOUNTING_UNAVAILABLE');
         }
-        try { claim = await accounting.reserve(user,{...identity,provider:name,traceId}); }
+        try { claim = await accounting.reserve(user,{...identity,provider:name,traceId,...(name==='openai'?{generation:provider.generation}:{})}); }
         catch (error) {
           if (error?.message !== 'AI_DUPLICATE_OPERATION' || !error.executionId) throw error;
           const recovered=await recover(error.executionId,error.executionState);
@@ -108,7 +122,7 @@ export function createEngine({provider = createOllama(), observability = createO
         await accounting.dispatch(user,{operationKey,token:claim.token});
       }
       dispatched = true;
-      const result = await provider.generate({prompt,schema:workflow.schema,traceId});
+      const result = await provider.generate({prompt,schema,traceId});
       if ((name && result?.provider !== name) || (model && result?.model !== model) ||
           !workflow.validateOutput(result?.content) || !storageCompatible(result.content)) throw Object.assign(new Error('AI_INVALID_RESPONSE'),{usage:result?.usage});
       outcome = {workflowId,promptVersion:workflow.version,provider:result.provider,model:result.model,

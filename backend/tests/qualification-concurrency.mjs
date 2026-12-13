@@ -2,11 +2,11 @@
 import {execFile} from 'node:child_process';
 import {promisify} from 'node:util';
 import {fitWorkflow} from '../src/ai/runtime/icp-fit.js';
-import {createHash,randomUUID} from 'node:crypto';
+import {randomUUID} from 'node:crypto';
 import {resolve} from 'node:path';
 import assert from 'node:assert/strict';
 import {createAccounting} from '../src/ai/runtime/accounting.js';
-import {createEngine} from '../src/ai/runtime/engine.js';
+import {createEngine,workflowRequestHash} from '../src/ai/runtime/engine.js';
 
 const [port,database,dataDir]=process.argv.slice(2);
 const recoveryOnly=process.argv[5]==='--recovery-only';
@@ -21,7 +21,7 @@ async function query(sql) {
   return stdout.trim();
 }
 assert.equal(resolve(await query('show data_directory')),resolve(dataDir));
-assert.equal(await query("select inet_server_addr()='127.0.0.1'::inet and bluecode_schema_version()=38"),'t');
+assert.equal(await query("select inet_server_addr()='127.0.0.1'::inet and bluecode_schema_version()=39"),'t');
 const service="set role service_role; set statement_timeout='15s';";
 const run=sql=>query(service+sql);
 
@@ -58,6 +58,12 @@ async function race(label,first,second,expected,claimRace=false) {
   return winner;
 }
 
+{
+  const {verifyCalibration}=await import('./ai-calibration.mjs');
+  await verifyCalibration(query);
+  const {verifyCommercial}=await import('./ai-commercial.mjs');
+  await verifyCommercial({database,query,run,race});
+}
 if(!recoveryOnly){
   const {verifyDrafts}=await import('./ai-outreach-applications.mjs');
   await verifyDrafts({database,query,run,race});
@@ -114,7 +120,7 @@ async function ledgerFixture() {
   `);
   const input=JSON.parse(await run(`select criteria_snapshot-'mappingBlockedReason'
     from prospect_evaluations where startup_id=${sid} and id='${eid}' and status='fit_processing';`));
-  const hash=createHash('sha256').update(JSON.stringify([fitWorkflow.prompt(input),fitWorkflow.schema])).digest('hex');
+  const hash=workflowRequestHash(fitWorkflow,input,{name:'ollama',model:'fixture'});
   const claim=`claim_ai_execution(${identity},'${op}','intelligence.icp_fit','1','fixture','${hash}',repeat('b',32))`;
   await run(`select prepare_ai_application(${identity},'${op}','fit','intelligence.icp_fit','1','fixture','${hash}','{"evaluationId":"${eid}"}','{}',true);`);
   const winner=await race('AI reservation',`select ${claim};`,`select ${claim}->>'status';`,['claimed','duplicate'],true);

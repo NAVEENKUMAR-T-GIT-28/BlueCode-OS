@@ -1,6 +1,6 @@
 # BlueCode OS — Development history
 
-Updated: 2026-12-13 | Evidence baseline: cc1db25 | Hosted schema: 32
+Updated: 2026-12-13 | Evidence baseline: 0433887 | Hosted schema: 35
 
 This is the historical implementation and decision record. The active roadmap is [BLUECODE_IMPLEMENTATION_PLAN.md](BLUECODE_IMPLEMENTATION_PLAN.md). HLD and LLDs remain requirements. Historical instructions, pending gates, commands and statuses below are preserved as evidence, not current execution instructions. Later entries supersede earlier statuses. Dates are recorded session dates, not inferred commit timestamps.
 
@@ -859,3 +859,13 @@ The follow-up route now loads a server-owned request, registers intent before di
 **Schema 38.** Final [37→38 migration](../backend/supabase/upgrade_37_to_38.sql) SHA-256 `E8D02017E500233FDBF2C60C542CE7D98966AEDFF3140F427B5DDB9C5565522D`. The canonical suffix matches byte for byte. [Database reference](architecture/database/README.md) records the matching fresh and populated catalog inventories. Earlier schema 38 hashes identify intermediate local drafts only.
 
 **Boundary.** Local reliability verification is complete. Hosted ownership and effective privileges, collation compatibility, private data lifecycle and backups, parameter fingerprinting, provider cost and trace controls, calibration and live acceptance remain open. No hosted migration, production release or later stage is authorized.
+
+## BC03 CDE local acceptance
+
+2026-12-13 · Main at `0433887b3de93a506bfbb823fd035c94ea505258`, tag `checkpoint/bc03-b3-hardened-schema-38`. C/D/E remains uncommitted. [Schema 39 migration](../backend/supabase/upgrade_38_to_39.sql) SHA-256 `B9A769937B46EF82A24213B9DC5F8422C1EA94520951098D9C8E4F4CF3006607`. [Catalog and diagrams](architecture/database/README.md).
+
+Prior consolidated run passed 209 of 210 tests with one intentional skip, 143 JS and 10 MJS syntax checks and OpenAPI validation. Ownership, discovery and email checks passed on both local paths after correcting the second-trial fixture and the old prompt-only fixture hash. Concurrent reservations admitted one of two ₹1,200 claims against ₹2,000. Synthetic failed usage settled ₹19, a delayed overrun ₹2,080 and recovered follow-up ₹22.50. No subscription values changed.
+
+Independent review reproduced three boundary failures. The trial response now allowlists subscription fields, raw database error details are excluded and dispatch uses the hashed schema snapshot. Affected tests passed 112/112 after correction. Fresh and upgraded PostgreSQL catalogs matched. A synthetic ₹0.000003 receipt retained its exact amount, settled ₹0.01 under the ceiling fixture and blocked a competing full-cap email reservation. Independent PostgreSQL sessions raced a ₹1,200 AI claim against a ₹1,000 initial email reservation on a ₹2,000 cap. The email waited 3,900 ms on upgrade (32452/17492) and 3,854 ms on fresh (34856/27316), then returned SERVICE_LIMIT_REACHED in both cases. Clusters were removed. Prior full regression predates these corrections.
+
+See [provider gates](architecture/lld/BC-03-ai-intelligence.md#17-schema-39-provider-contracts). Production pricing, model intelligence, live acceptance, hosted privileges, retention and deployment remain open. No F/G implementation.
