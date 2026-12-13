@@ -64,7 +64,8 @@ $revisions=(Get-Content -Raw supabase/upgrade_28_to_29.sql).Replace("`r","").Tri
 $conversation=(Get-Content -Raw supabase/upgrade_29_to_30.sql).Replace("`r","").TrimEnd()
 $followups=(Get-Content -Raw supabase/upgrade_30_to_31.sql).Replace("`r","").TrimEnd()
 $analytics=(Get-Content -Raw supabase/upgrade_31_to_32.sql).Replace("`r","").TrimEnd()
-if (!$canonical.Contains($upgrade) -or !$canonical.Contains($next) -or !$canonical.Contains($latest) -or !$canonical.Contains($oauth) -or !$canonical.Contains($mailbox) -or !$canonical.Contains($emailUsage) -or !$canonical.Contains($revisions) -or !$canonical.Contains($conversation) -or !$canonical.Contains($followups) -or !$canonical.EndsWith($analytics,[StringComparison]::Ordinal)) {throw 'Schema and upgrade differ'}
+$recovery=(Get-Content -Raw supabase/upgrade_32_to_33.sql).Replace("`r","").TrimEnd()
+if (!$canonical.Contains($upgrade) -or !$canonical.Contains($next) -or !$canonical.Contains($latest) -or !$canonical.Contains($oauth) -or !$canonical.Contains($mailbox) -or !$canonical.Contains($emailUsage) -or !$canonical.Contains($revisions) -or !$canonical.Contains($conversation) -or !$canonical.Contains($followups) -or !$canonical.Contains($analytics) -or !$canonical.EndsWith($recovery,[StringComparison]::Ordinal)) {throw 'Schema and upgrade differ'}
 
 $name='bc03-3a3-'+[guid]::NewGuid().ToString('N')
 $root=Join-Path $env:TEMP $name
@@ -160,6 +161,8 @@ select public.begin_fit_evaluation(:'sid',:'actor',:'other',:'kept',:'job','prio
  Assert-LocalCommand
  psql @pgArgs -d upgrade_test -q -f supabase/upgrade_31_to_32.sql
  Assert-LocalCommand
+ psql @pgArgs -d upgrade_test -q -f supabase/upgrade_32_to_33.sql
+ Assert-LocalCommand
  $retained=psql @pgArgs -d upgrade_test -Atc $history
  Assert-LocalCommand
  if (!$prior -or $prior -ne $retained) {throw 'Migration changed evaluation history'}
@@ -218,6 +221,8 @@ select public.begin_fit_evaluation(:'sid',:'actor',:'other',:'kept',:'job','prio
  if ($LASTEXITCODE -eq 0 -or "$oauthAgain" -notmatch 'Expected schema 25') {throw 'OAuth state upgrade precondition'}
  $mailboxAgain=psql @pgArgs -d upgrade_test -f supabase/upgrade_26_to_27.sql 2>&1
  if ($LASTEXITCODE -eq 0 -or "$mailboxAgain" -notmatch 'Expected schema 26') {throw 'Mailbox upgrade precondition'}
+ $recoveryAgain=psql @pgArgs -d upgrade_test -f supabase/upgrade_32_to_33.sql 2>&1
+ if ($LASTEXITCODE -eq 0 -or "$recoveryAgain" -notmatch 'Expected schema 32') {throw 'Repeat upgrade 33'}
  'PASS repeated upgrade refused'
  if ($DiscoveryOnly) {return}
 

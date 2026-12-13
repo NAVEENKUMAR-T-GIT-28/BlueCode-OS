@@ -11,7 +11,7 @@ Work in `C:\Users\navee\Downloads\Bluecode-OS` on main. Inspect Git status and a
 ## 2. Current checkpoint and acceptance boundary
 
 - Last verified functional commit: `cc1db25` / `checkpoint/email-local-schema-32`, promoted to GitHub stable-version. Later database documentation commit/synchronization hash is not supplied; inspect Git before edits.
-- Hosted and canonical schema 32. Owner applied migrations 25→32, verified versions, OAuth/RPC access, catalog and readiness. Backup waived for that rollout only.
+- Hosted schema 32; local canonical schema 33 pending deployment. Owner applied migrations 25→32, verified versions, OAuth/RPC access, catalog and readiness. Backup waived for that rollout only.
 - Local final regression: 141 total, 140 passed, 0 failed, 1 intentional DB integration skip; syntax 125, OpenAPI and frontend build passed. Disposable PostgreSQL fresh and populated paths verified within email scope.
 - Founder navigation/empty states and live Gmail OAuth persistence verified. Live email submission, refresh/revocation, worker, populated reports and full release acceptance remain open.
 - Protected stash: `backup-before-sprint-3a2-20261212-181809`. Admin and PayU on hold.
@@ -23,7 +23,7 @@ Work in `C:\Users\navee\Downloads\Bluecode-OS` on main. Inspect Git status and a
 | 00 | Baseline | Recorded | checkpoint/baseline-00 |
 | 01 | Database foundation | Schema 32 installed; workflow-specific gates remain | checkpoint/db-final |
 | 02 | Backend core | Active; final contract/security integration open | checkpoint/backend-core |
-| 03 | BC-01 identity/onboarding | Registration/session/onboarding implemented; recovery next | checkpoint/bc-01 |
+| 03 | BC-01 identity/onboarding | Registration/session/onboarding implemented; recovery implemented; hardening and live acceptance open | checkpoint/bc-01 |
 | 04 | BC-07 subscriptions | Trial, multi-ICP and accounting implemented; lifecycle closure open | checkpoint/bc-07 |
 | 05 | BC-03 AI | Development runtime and qualification integrated; production and recovery open | checkpoint/bc-03 |
 | 06 | BC-02 discovery | Local fixture integration implemented; live Hunter open | checkpoint/bc-02 |
@@ -36,6 +36,8 @@ Work in `C:\Users\navee\Downloads\Bluecode-OS` on main. Inspect Git status and a
 Closure tags are targets, not claims that tags exist. Execute remaining work in the original phase order; already implemented later-phase work is retained.
 
 ## 4. Immediate sprint — BC-01 REG-03
+
+Core implementation and initial local acceptance passed: 149/150 regression tests (one intentional skip), both disposable database paths, frontend build. Remaining: hardening verification, deterministic lock-wait tests, timing calibration, cleanup scheduling, hosted migration and live acceptance. Zod advisory remains a separate release blocker.
 
 - [ ] Inspect existing auth_challenges, auth routes, session revocation, frontend auth and SMTP configuration against BC-01.09. Reuse suitable code.
 - [ ] Implement registered-email request → six-digit cryptographic OTP via platform Nodemailer SMTP → verification → single-use recovery authorization → password reset → login. Independent of Gmail and entitlement.
@@ -89,4 +91,4 @@ One Founder each; internal costs/tokens Admin-only. Catalog immutable without ap
 
 After each sprint update this plan's current status, remaining checkboxes and next task. Append dated implementation evidence to development history: scope, changed files, migration/hash, exact tests/results including failures/skips, decisions, blockers, commit/tag (actual hash in subsequent entry). Keep historical evidence intact. Update HLD/LLDs only for approved requirements changes; update Eraser sources and exports when schema changes, noting any pending regeneration. Review diff before commit; separately authorize hosted migration and stable promotion. Never run historical commands merely because they appear in the archive.
 
-**Next action:** implement BC-01 REG-03 on synchronized main, then review evidence before advancing. No production release or Admin work authorized by this plan.
+**Next action:** verify REG-03 hardening, checkpoint locally, obtain approval for hosted schema 33 and controlled SMTP/browser acceptance. No production release or Admin work authorized by this plan.

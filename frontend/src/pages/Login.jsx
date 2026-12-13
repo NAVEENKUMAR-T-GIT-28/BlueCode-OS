@@ -3,7 +3,7 @@ import { ArrowRight, Compass, ShieldCheck, Target, Eye, CheckCircle2 } from "luc
 import { useEffect, useMemo, useState } from "react";
 import { usePrototype } from "../context/PrototypeContext";
 import founderLogo from "../assets/founder-logo.png";
-import { post } from "../api";
+import { post, clearSession } from "../api";
 
 import { LEGAL_DOCUMENTS } from "../legalDocuments";
 
@@ -14,6 +14,18 @@ export default function Login() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
+  const [stage, setStage] = useState("request");
+  const [otp, setOtp] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [resendAt, setResendAt] = useState(0);
+  const [now, setNow] = useState(Date.now());
+  const remaining = Math.max(0, Math.ceil((resendAt - now) / 1000));
+  useEffect(() => {
+    if (mode !== "forgot") return;
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, [mode]);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [legalDocument, setLegalDocument] = useState(null);
@@ -34,7 +46,32 @@ export default function Login() {
     event.preventDefault(); setError(""); setNotice("");
     const normalizedEmail = email.trim().toLowerCase();
     if (!normalizedEmail) { setError("Enter your work email address."); return; }
-    if (mode === "forgot") { setError("Password reset requires a verified email recovery service. Contact the administrator."); return; }
+    if (busy) return;
+    if (mode === "forgot") {
+      if (import.meta.env.VITE_USE_MOCK === "true") { setError("Password recovery is unavailable in demo mode."); return; }
+      setBusy(true);
+      try {
+        if (stage === "request") {
+          await post('/auth/forgot-password', { email: normalizedEmail });
+          setEmail(normalizedEmail); setStage("verify"); setOtp("");
+          setNow(Date.now()); setResendAt(Date.now() + 60000);
+          setNotice("If the account is eligible, a recovery code will be sent.");
+        } else if (stage === "verify") {
+          if (!/^\d{6}$/.test(otp)) { setError("Enter the six-digit code."); return; }
+          await post('/auth/verify-otp', { email: normalizedEmail, otp });
+          setOtp(""); setStage("reset");
+        } else {
+          if (newPassword.length < 8 || new TextEncoder().encode(newPassword).length > 72 || newPassword !== confirmPassword) {
+            setError("Use at least 8 characters, at most 72 UTF-8 bytes, and matching passwords."); return;
+          }
+          await post('/auth/reset-password', { email: normalizedEmail, newPassword, confirmPassword });
+          clearSession(); switchMode("signin"); setNotice("Password updated. Sign in with your new password.");
+        }
+      } catch (err) {
+        setError(err.code === "RECOVERY_INVALID" ? "Invalid or expired recovery code or authorization. Try again or request a new code." : err.status === 429 ? "Too many requests. Try again later." : "Recovery temporarily unavailable. Try again later.");
+      } finally { setBusy(false); }
+      return;
+    }
     if (password.length < 8) { setError("Password must contain at least 8 characters."); return; }
     try {
       if (mode === "create") {
@@ -51,7 +88,7 @@ export default function Login() {
     } catch (err) { setError(err.message || 'Sign in failed'); }
   };
 
-  const switchMode = (nextMode) => { setMode(nextMode); setError(""); setNotice(""); setLegalDocument(null); };
+  const switchMode = (nextMode) => { setStage("request"); setOtp(""); setPassword(""); setNewPassword(""); setConfirmPassword(""); setMode(nextMode); setError(""); setNotice(""); setLegalDocument(null); };
   const openDocument = (id) => {
     setOpenedAt((current) => ({ ...current, [id]: current[id] || new Date().toISOString() }));
     setLegalDocument(id);
@@ -93,14 +130,15 @@ export default function Login() {
             {mode === "signin" && <div className="eyebrow">WELCOME BACK</div>}
             <h2>{mode === "create" ? "Create your account" : mode === "forgot" ? "Reset your password" : "Sign in to AI Sales Copilot"}</h2>
             {mode === "signin" && <p className="auth-description">Sign in to manage your sales workflow.</p>}
-            {mode === "forgot" && <p className="auth-description">Password recovery is pending verified email delivery. Contact the administrator.</p>}
+            {mode === "forgot" && <p className="auth-description">{stage === "request" ? "Enter your registered work email." : stage === "verify" ? "Enter the six-digit code sent to your email." : "Choose a new password."}</p>}
 
             <form onSubmit={submit}>
               {mode === "create" && <><label className="field-label" htmlFor="account-name">Full name</label><input id="account-name" className="input" type="text" value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" placeholder="Enter your name" required /></>}
               <label className="field-label" htmlFor="account-email">Work email</label>
-              <input id="account-email" className="input" type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" placeholder="you@company.com" required />
+              <input id="account-email" className="input" type="email" value={email} onChange={(e) => setEmail(e.target.value)} readOnly={mode === "forgot" && stage !== "request"} disabled={busy} autoComplete="email" placeholder="you@company.com" required />
               {mode !== "forgot" && <><label className="field-label" htmlFor="account-password">Password</label><input id="account-password" className="input" type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete={mode === "create" ? "new-password" : "current-password"} placeholder="Enter your password" minLength={8} required /></>}
-              {mode === "forgot" && <><label className="field-label" htmlFor="new-password">New password</label><input id="new-password" className="input" type="password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} autoComplete="new-password" placeholder="Enter a new password" minLength={8} required /></>}
+              {mode === "forgot" && stage === "verify" && <><label className="field-label" htmlFor="recovery-otp">Verification code</label><input id="recovery-otp" className="input" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} value={otp} disabled={busy} onChange={e => setOtp(e.target.value.replace(/[^0-9]/g, ""))} required /></>}
+              {mode === "forgot" && stage === "reset" && <><label className="field-label" htmlFor="new-password">New password</label><input id="new-password" className="input" type="password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} autoComplete="new-password" placeholder="Enter a new password" minLength={8} disabled={busy} required /><label className="field-label" htmlFor="confirm-password">Confirm password</label><input id="confirm-password" className="input" type="password" autoComplete="new-password" value={confirmPassword} onChange={e => setConfirmPassword(e.target.value)} minLength={8} disabled={busy} required /></>}
 
               {mode === "create" && <div className="agreement-list">
                 <div className="agreement-heading">Required agreements <span>{LEGAL_DOCUMENTS.filter((doc) => consents[doc.id]?.acceptedAt).length} of 4 accepted</span></div>
@@ -118,14 +156,15 @@ export default function Login() {
 
               {error && <p className="auth-error" role="alert">{error}</p>}
               {notice && <p className="auth-success" role="status">{notice}</p>}
-              <button className="button button-primary button-full" type="submit">{mode === "create" ? "Create account" : mode === "forgot" ? "Update password" : "Sign in"}<ArrowRight size={18} /></button>
+              <button className="button button-primary button-full" type="submit" disabled={busy || (mode === "forgot" && stage === "request" && remaining > 0)}>{busy ? "Please wait…" : mode === "create" ? "Create account" : mode === "forgot" ? (stage === "request" ? "Send code" : stage === "verify" ? "Verify code" : "Update password") : "Sign in"}<ArrowRight size={18} /></button>
             </form>
 
-            {mode === "signin" && <button type="button" className="auth-reset-link" disabled title="Password recovery is temporarily unavailable">Forgot password?</button>}
-            {mode === "forgot" && <button type="button" className="auth-reset-link" onClick={() => switchMode("signin")}>Back to sign in</button>}
+            {mode === "signin" && <button type="button" className="auth-reset-link" onClick={() => switchMode("forgot")}>Forgot password?</button>}
+            {mode === "forgot" && <button type="button" className="auth-reset-link" disabled={busy} onClick={() => switchMode("signin")}>Back to sign in</button>}
             {mode !== "forgot" && <p className="auth-switch">{mode === "create" ? "Already have an account?" : "New to BlueCode-OS?"} <button type="button" className="text-button" onClick={() => switchMode(mode === "create" ? "signin" : "create")}>{mode === "create" ? "Sign in" : "Create account"}</button></p>}
             {mode === "create" && <p className="agreement-storage-note">Your agreement choices are submitted with account registration.</p>}
-            {mode === "forgot" && <p className="agreement-storage-note">Password recovery is disabled until a verified recovery channel is configured.</p>}
+            {mode === "forgot" && stage !== "request" && <button type="button" className="auth-reset-link" disabled={busy || remaining > 0} onClick={() => { setStage("request"); setOtp(""); setNewPassword(""); setConfirmPassword(""); setError(""); setNotice(""); }}>{remaining > 0 ? `Request another code in ${remaining}s` : "Request another code"}</button>}
+            {mode === "forgot" && stage === "request" && remaining > 0 && <p role="status">Request another code in {remaining}s.</p>}
           </div>
         </section>
       </div>

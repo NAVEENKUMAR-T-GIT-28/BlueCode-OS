@@ -651,3 +651,7 @@ git status --short
 - Live email delivery, remote revocation, populated analytics,
   live allowance settlement and follow-up worker acceptance remain open.
 - No production release, remote push or stable branch promotion.
+
+## 2026-12-13 — REG-03 local acceptance
+
+Owner execution: schema 33 populated and fresh paths passed, including recovery grants, cooldown, pending delivery, attempts, concurrent verify/reset, revocation, stale hash and limiter. Regression 150 total, 149 passed, zero failed, one intentional integration skip. Syntax 129, OpenAPI passed; frontend build exit 0. No hosted migration or live SMTP. Subsequent hardening patch changes the undeployed migration; prior checksum and test results do not attest to the revised migration.

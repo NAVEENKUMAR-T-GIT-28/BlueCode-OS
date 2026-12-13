@@ -16,7 +16,7 @@ export async function api(path,options={}){
  const headers=new Headers(options.headers||{});headers.set('Content-Type','application/json');headers.set('X-CSRF-Token','bluecode-browser');headers.delete('Authorization');
  const request=()=>fetch(BASE+path,{...options,credentials:'include',headers});
  let response=await request();
- if(response.status===401&&!['/auth/login','/auth/register','/auth/refresh','/auth/logout'].includes(path)&&await refresh())response=await request();
+ if(response.status===401&&!['/auth/login','/auth/register','/auth/refresh','/auth/logout','/auth/forgot-password','/auth/verify-otp','/auth/reset-password'].includes(path)&&await refresh())response=await request();
  const result=await response.json().catch(()=>({}));
  if(!response.ok){const error=new Error(result.error||`Request failed (${response.status})`);Object.assign(error,{status:response.status,code:result.code,details:result.details});throw error;}
  if(path==='/auth/logout')clearSession();return result;

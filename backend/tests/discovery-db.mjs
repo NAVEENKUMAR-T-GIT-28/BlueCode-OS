@@ -14,11 +14,12 @@ async function query(sql){
  return (await p).stdout.trim();
 }
 assert.equal(resolve(await query('show data_directory')),resolve(dir));
-assert.equal(await query("select bluecode_schema_version()=32 and inet_server_addr()='127.0.0.1'::inet;"),'t');
+assert.equal(await query("select bluecode_schema_version()=33 and inet_server_addr()='127.0.0.1'::inet;"),'t');
 assert.equal(await query("select has_function_privilege('service_role','public.discovery_step(uuid,uuid,uuid,uuid,text,jsonb)','EXECUTE') and not has_function_privilege('anon','public.discovery_step(uuid,uuid,uuid,uuid,text,jsonb)','EXECUTE') and not has_function_privilege('authenticated','public.discovery_step(uuid,uuid,uuid,uuid,text,jsonb)','EXECUTE');"),'t');
 assert.equal(await query("select has_table_privilege('service_role','public.gmail_oauth_states','SELECT,INSERT,DELETE') and not has_table_privilege('anon','public.gmail_oauth_states','SELECT') and not has_table_privilege('authenticated','public.gmail_oauth_states','SELECT');"),'t');
 const run=sql=>query('set role service_role; '+sql);
 await (await import('./email-db.mjs')).verifyEmail({query,run,database});
+await (await import('./password-recovery-db.mjs')).verifyRecovery({query,run,database});
 if(process.argv.includes('--email-only'))process.exit(0);
 const sid=randomUUID(),actor=randomUUID(),iid=randomUUID(),key=randomUUID();
 const identity="'"+sid+"','"+actor+"'";

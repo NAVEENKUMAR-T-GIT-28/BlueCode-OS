@@ -4,14 +4,19 @@ import { navigation } from "../../founder/profile.js";
 import bcrypt from "bcryptjs";
 import { z } from "zod";
 import { db, audit } from "../../../infrastructure/database/supabase.js";
-import { requireAuth, digest, secret, cookie, setCookies, clearCookies, activeUser, denied } from "../../../core/middleware/auth.js";
+import { requireAuth, digest, secret, cookie, setCookies, clearCookies, denied } from "../../../core/middleware/auth.js";
 import { wrap, parse, ok, HttpError } from "../../../shared/helpers.js";
+
+import { mountRecovery } from '../recovery.js';
 
 const r = Router();
 r.use((req,res,next)=>{res.set('Cache-Control','no-store');if(req.method==='POST'&&req.get('X-CSRF-Token')!=='bluecode-browser')return next(new HttpError(403,'CSRF header required'));next();});
-async function startSession(res,user){
+mountRecovery(r);
+async function startSession(res,user,expectedHash,login){
  const refresh=secret();
- const session=ok(await db.from('founder_sessions').insert({user_id:user.id,startup_id:user.startup_id,refresh_digest:digest(refresh),expires_at:new Date(Date.now()+7*86400000).toISOString()}).select('id,expires_at').single());
+ const rows=ok(await db.rpc('issue_founder_session',{p_user_id:user.id,p_startup_id:user.startup_id,p_expected_hash:expectedHash,p_refresh_digest:digest(refresh),p_login:login}));
+ const session=rows?.[0];
+ if(!session)throw denied();
  setCookies(res,user,session,refresh);
 }
 
@@ -41,7 +46,7 @@ r.post("/register", wrap(async (req, res) => {
   const user = Array.isArray(created) ? created[0] : created;
   if (!user) throw new HttpError(500, "Account registration returned no user", undefined, "REGISTRATION_FAILED");
   audit(user.id, "auth.register", { startup_id: user.startup_id });
-  await startSession(res,user);
+  await startSession(res,user,password_hash,false);
   res.status(201).json({ user: pub(user) });
 }));
 
@@ -50,10 +55,9 @@ r.post("/login", wrap(async (req, res) => {
   const user = ok(await db.from("users").select("*").eq("email", email).maybeSingle());
   const good = user && (await bcrypt.compare(password, user.password_hash));
   if (!good) throw new HttpError(401, "Invalid email or password");
-  ok(await db.from("users").update({ last_login_at: new Date().toISOString() }).eq("id", user.id));
-  audit(user.id, "auth.login");
   await activeWorkspace(user);
-  await startSession(res,user);
+  await startSession(res,user,user.password_hash,true);
+  audit(user.id, "auth.login");
   res.json({ user: pub(user) });
 }));
 
@@ -66,10 +70,10 @@ r.get("/me", requireAuth, wrap(async (req, res) => {
 async function activeWorkspace(user){const s=ok(await db.from('startups').select('status').eq('id',user.startup_id).maybeSingle());if(s?.status!=='active')throw new HttpError(403,'Workspace unavailable');}
 r.post('/refresh',wrap(async(req,res)=>{
  const raw=cookie(req,'bc_refresh');if(!/^[a-f0-9]{64}$/.test(raw))throw denied();
- const session=ok(await db.from('founder_sessions').select('*').eq('refresh_digest',digest(raw)).is('revoked_at',null).gt('expires_at',new Date().toISOString()).maybeSingle());if(!session)throw denied();
- await activeUser({session:session.id,sub:session.user_id,sid:session.startup_id});
- const next=secret();const rotated=ok(await db.from('founder_sessions').update({refresh_digest:digest(next)}).eq('id',session.id).eq('refresh_digest',digest(raw)).is('revoked_at',null).gt('expires_at',new Date().toISOString()).select('id,expires_at').maybeSingle());if(!rotated)throw denied();
- setCookies(res,{id:session.user_id,startup_id:session.startup_id},rotated,next);res.json({success:true});
+ const next=secret();
+ const rows=ok(await db.rpc('rotate_founder_session',{p_previous_digest:digest(raw),p_next_digest:digest(next)}));
+ const rotated=rows?.[0];if(!rotated)throw denied();
+ setCookies(res,{id:rotated.user_id,startup_id:rotated.startup_id},rotated,next);res.json({success:true});
 }));
 r.post('/logout',wrap(async(req,res)=>{
  const raw=cookie(req,'bc_refresh');if(/^[a-f0-9]{64}$/.test(raw))ok(await db.from('founder_sessions').update({revoked_at:new Date().toISOString()}).eq('refresh_digest',digest(raw)).is('revoked_at',null));

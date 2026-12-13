@@ -1,6 +1,10 @@
 # BlueCode OS - Database Architecture
 
-## Current schema reference
+## Schema 33 local candidate
+
+Hosted schema remains 32. Local schema 33 adds recovery_limits and three auth_challenges columns (purpose, delivery_state, invalidated_at). See [full editable schema 33](schema-33-full.eraser) and [overview](schema-33-overview.eraser). Rendered images below remain historical schema 32; schema 33 exports pending. Operator maintenance: run `backend/supabase/maintenance/recovery_limits_cleanup.sql` periodically in separate transactions (proposed daily, repeat batches until fewer than 1000 deleted). Scheduling is not installed.
+
+## Hosted schema reference
 
 | Property | Value |
 |---|---|
