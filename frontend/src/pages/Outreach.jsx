@@ -8,14 +8,7 @@ import MailActivity from "../components/MailActivity";
 import { PageHeader, Pill } from "../components/UI";
 import { disconnectGmail, startGmailConnection } from "../lib/gmailConnection";
 
-// Only retain the idempotency key and a digest. Recovery always needs a click.
-async function draftRequest(identity) {
-  const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify(identity)));
-  const key='bluecode:draft:'+Array.from(new Uint8Array(bytes)).join('.');
-  const id=sessionStorage.getItem(key)||crypto.randomUUID();
-  sessionStorage.setItem(key,id);
-  return {id,complete:()=>sessionStorage.removeItem(key)};
-}
+import { draftRequest, terminalBatch, hasExactApproval } from "../lib/outreachRequest.mjs";
 
 const limit = 25;
 const mock = import.meta.env.VITE_USE_MOCK === "true";
@@ -42,6 +35,7 @@ function Conversation({ record, mailbox, refresh, onSubmission }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const sendingRef = useRef(false);
+  const actionLock = useRef(false);
   const editable = ["draft", "drafted", "needs review"].includes(record.status.toLowerCase());
   const attachmentEditable = mock;
   const dirty = subject !== record.subject || body !== record.body || JSON.stringify(attachments)!==JSON.stringify(record.attachments??[]);
@@ -56,6 +50,8 @@ function Conversation({ record, mailbox, refresh, onSubmission }) {
   const hasPersistedContent = Boolean(record.subject?.trim() && record.body?.trim());
   const sendBlockReason = !isApproved
     ? "Approve this draft before sending."
+    : !hasExactApproval(record, revision)
+      ? "Refresh and approve the current revision before sending."
     : record.draft_provider === "mock"
       ? "Mock drafts cannot be delivered."
     : hasActiveSubmission
@@ -85,7 +81,7 @@ function Conversation({ record, mailbox, refresh, onSubmission }) {
     }
   }
   async function handleSend() {
-    if (busy || sendingRef.current || !canSend) return;
+    if (busy || actionLock.current || sendingRef.current || !canSend) return;
     if (!window.confirm(`Send this approved email to ${recipientEmail}?`)) return;
     sendingRef.current = true;
     try {
@@ -95,6 +91,8 @@ function Conversation({ record, mailbox, refresh, onSubmission }) {
     }
   }
   async function run(action) {
+    if (actionLock.current) return;
+    actionLock.current = true;
     setBusy(true);
     setError("");
     try {
@@ -103,7 +101,7 @@ function Conversation({ record, mailbox, refresh, onSubmission }) {
       await refresh();
     }
     catch (err) { setError(err.message); }
-    finally { setBusy(false); }
+    finally { actionLock.current = false; setBusy(false); }
   }
   return <section id="prospect-conversation" data-outreach-id={record.id} className="panel email-editor">
     <div className="panel-heading"><div><div className="eyebrow">PROSPECT CONVERSATION</div><h2>{record.prospects?.company}</h2><p>{record.prospects?.person} · {contact?.email || "No recipient email"}</p></div><Pill tone={intent==='Positive'?'green':intent==='Negative'?'low':intent==='Neutral'?'high':'neutral'}>{intent ? 'Reply: '+intent : displayStatus(record)}</Pill></div>
@@ -142,15 +140,18 @@ export default function Outreach() {
   const leads=useFounderRead('/decision-makers?page='+pageNumber);
   const [selected,select]=useState({});
   const [generating,generate]=useState(false);
+  const generationLock=useRef(false);
   const [instructions,setInstructions]=useState('');
   async function createDrafts(){
+   if(generationLock.current)return;
+   generationLock.current=true;
    generate(true);setError('');
    try{
     const selections=Object.values(selected);
     const request=await draftRequest([selections,instructions]);
     const batch=await post('/outreach/generate',{selections,instructions,requestKey:request.id});
     const saved=batch.items.filter(x=>x.id);
-    if(batch.status==='generating'||batch.items.some(item=>item.status==='blocked')){
+    if(!terminalBatch(batch,selections.length)){
       setError(saved.length+' of '+selections.length+' saved. Retry the same selection to resume. Unconfirmed items remain on hold.');
       setVersion(v=>v+1);
       return;
@@ -159,7 +160,7 @@ export default function Outreach() {
     if(saved.length)setParams({id:saved[0].id});
     if(saved.length!==selections.length)setError(saved.length+' of '+selections.length+' drafts saved. Check history before retrying.');
     select({});setVersion(v=>v+1);
-   }catch(e){setError(e.message);}finally{generate(false);}
+   }catch(e){setError(e.message);}finally{generationLock.current=false;generate(false);}
   }
   const [params, setParams] = useSearchParams();
   const location = useLocation();
@@ -168,7 +169,8 @@ export default function Outreach() {
   const [offset, setOffset] = useState(0);
   const [page, setPage] = useState({outreach:[], total:0});
   const [version, setVersion] = useState(0);
-  const [record, setRecord] = useState(null);
+  const [detail, setDetail] = useState(null);
+  const record = detail?.version === version ? detail.record : null;
   const [mailbox, setMailbox] = useState(null);
   const [disconnecting, setDisconnecting] = useState(false);
   const [notice, setNotice] = useState(null);
@@ -184,7 +186,7 @@ export default function Outreach() {
   }, [offset, version]);
   useEffect(() => {
     let active = true;
-    if (id) api("/outreach/" + encodeURIComponent(id)).then(value => { if (active) setRecord(value.outreach); })
+    if (id) api("/outreach/" + encodeURIComponent(id)).then(value => { if (active) setDetail({version, record:value.outreach}); })
       .catch(e => { if (active) setError(e.message); });
     return () => { active = false; };
   }, [id, version]);
@@ -202,7 +204,7 @@ export default function Outreach() {
     });
     return ()=>cancelAnimationFrame(frame);
   },[id,record?.id,params,location.key,campaignReady]);
-  function paginate(next) { setRecord(null); setPage({outreach:[],total:page.total}); setParams({}); setOffset(next); }
+  function paginate(next) { setDetail(null); setPage({outreach:[],total:page.total}); setParams({}); setOffset(next); }
   async function disconnect() {
     if (!window.confirm("Disconnect Gmail and revoke project access? Reconnecting requires support review.")) return;
     setDisconnecting(true);
@@ -229,7 +231,7 @@ export default function Outreach() {
       }}><option value="">Select a recipient</option>{row.contacts.map(c=><option key={c.id} value={c.id}>{c.name} · {c.email}</option>)}</select>
      </label>)}
      {!leads.loading&&!leads.data?.items.length&&<p>No eligible contacts on this page.</p>}
-     <label>Instructions<textarea className="input" maxLength={1500} value={instructions} onChange={e=>setInstructions(e.target.value)}/></label>
+     <label>Instructions<textarea className="input" maxLength={1500} disabled={generating} value={instructions} onChange={e=>setInstructions(e.target.value)}/></label>
      <div className="email-editor-actions">
       <button className="button button-secondary" disabled={pageNumber<=1} onClick={()=>setPageNumber(pageNumber-1)}>Previous</button>
       <button className="button button-secondary" disabled={!leads.data||pageNumber*leads.data.limit>=leads.data.total} onClick={()=>setPageNumber(pageNumber+1)}>Next</button>

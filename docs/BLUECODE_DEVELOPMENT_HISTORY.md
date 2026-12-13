@@ -974,3 +974,39 @@ Outstanding debt:
 Hosted schema remains 39 as last confirmed. No production activation,
 real email submission or paid provider execution was performed
 as part of this local acceptance.
+
+## BC04 local acceptance — 2026-12-13
+
+Baseline: 76d71986091540cbc13ab9d4f615a147638fb991 (BC02 schema 40).
+OUT01–06: persistent batch request identity and immediate action guards;
+case-insensitive duplicate recipient/evaluation validation; raw length and
+Unicode/control safety for generated and manually edited content; exact initial
+revision approval; strict Gmail receipt envelope, identifier and search matching.
+OUT14A/B: rendered Outreach fixture tests and refresh-version fencing of stale
+conversation records. Nine cumulative runtime/test paths; no SQL or dependency changes.
+
+Owner-reported local evidence: 45/45 lifecycle tests, 99/99 focused AI tests,
+220/221 full backend tests (one intentional tenant repository integration skip),
+143 JavaScript syntax checks, OpenAPI validation, populated schema 21 to 40
+upgrade and fresh schema 40 on disposable PostgreSQL 18.6, 12 ordered shared-budget
+races, migration replay rejection and temporary cluster cleanup. Both database
+paths passed immutable approval, concurrent send, uncertain receipt, original-period
+accounting and one initial plus two separately authorized follow-ups.
+OUT14B: 9/9 frontend unit tests, 8/8 Outreach and 12/12 Discovery browser
+fixture scenarios, Vite 1874 modules, 5.10 seconds, main 524.95 kB (gzip 149.85 kB).
+Focused suites overlap the full regression. Node v25.9.0 and npm 11.12.1 preserved.
+Independent reconstruction reapplied all eight patches and passed three Outreach
+unit tests, browser script syntax and tracked whitespace checks. No independent
+full database or rendered browser rerun in the review environment.
+Schema 40 migration SHA-256: 4C30D66101D0EBBC34EB97964B0559941B31F808EB83480173388DEE8A42BFC0.
+
+GO for local checkpoint within tested scope; production HOLD. Ambiguous mutation
+failure refresh and dedicated search-ID mismatch reconciliation integration coverage
+remain open. Controlled live Gmail/AI, hosted permissions, provider pricing and
+retention remain release gates. OUT13 Admin deferred. Three historical standalone
+frontend assertion failures remain unresolved; do not count them as passes.
+The earlier 956.83 kB bundle observation was not reproduced; cause unknown.
+Existing chunk-size and line-ending warnings remain. Hosted schema last confirmed 39.
+No real email submission, paid inference or hosted writes in this acceptance.
+Planned tag: checkpoint/bc04-complete-schema-40; actual commit recorded by owner.
+Next: BC05.

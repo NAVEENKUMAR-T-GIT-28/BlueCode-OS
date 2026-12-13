@@ -126,3 +126,13 @@ Founder integration.
 
 Hosted schema 40 migration, stable-version promotion and production
 activation remain separately controlled owner approval gates.
+
+## BC04 local acceptance checkpoint
+
+BC04 local MVP regression acceptance: GO within the tested fixture scope.
+OUT01–06 corrections, OUT07–12 consolidated regression and OUT14A/B
+browser acceptance passed. Schema 40 is unchanged. OUT13 Admin remains deferred.
+See the BC04 acceptance entry in BLUECODE_DEVELOPMENT_HISTORY.md for evidence
+and unresolved limitations. Next implementation package: BC05 follow-up automation.
+Checkpoint tag planned: checkpoint/bc04-complete-schema-40 (owner approval required).
+Stable promotion, hosted migration and production activation remain separate gates.

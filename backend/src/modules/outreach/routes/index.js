@@ -50,7 +50,7 @@ r.get("/:id", wrap(async (req, res) => {
 r.post('/generate',wrap(async(req,res)=>res.status(201).json(await generateBatch(db,req.user,req.body))));
 const change=z.discriminatedUnion('action',[
  z.object({action:z.literal('regenerate'),outreachId:uuid,revisionId:uuid,requestId:uuid}).strict(),
- z.object({revisionId:uuid,action:z.literal('edit'),subject:z.string().trim().min(1).max(200).regex(/^[^\r\n]+$/),body:z.string().trim().min(1).max(20000)}).strict(),
+ z.object({revisionId:uuid,action:z.literal('edit'),subject:z.string().max(200).regex(/^[^\x00-\x1f\x7f-\x9f\u2028\u2029\p{Cs}]+$/u).trim().min(1),body:z.string().max(20000).regex(/^[^\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f\p{Cs}]+$/u).trim().min(1)}).strict(),
  ...['approve','revoke'].map(action=>z.object({revisionId:uuid,action:z.literal(action)}).strict()),
  z.object({revisionId:uuid,action:z.literal('enqueue'),confirm:z.literal(true)}).strict()
 ]);

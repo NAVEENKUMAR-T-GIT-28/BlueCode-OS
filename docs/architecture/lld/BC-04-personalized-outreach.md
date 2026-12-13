@@ -494,3 +494,21 @@ Regeneration requires the exact latest unapproved source revision. The applicati
 Initial generation and regeneration use the same priced claim and fingerprint. Confirmed Ollama or OpenAI fixture output can be applied by bound execution ID without constructing another provider. Recovery preserves ordered selections, manual edits and approval boundaries. Drafting grants no delivery authority. See [BC-03 provider contracts](BC-03-ai-intelligence.md#17-schema-39-provider-contracts).
 
 The runtime checks the raw length of the body, personalization rationale and warnings before trimming, and rejects control characters in the subject. A failed check records measured failed usage before an invalid draft can enter the private confirmed-result store. An incompatible historical request stays pending under the [upgrade contract](BC-03-ai-intelligence.md#compatibility-across-schema-38-and-39).
+
+## Schema 40 local acceptance update
+
+This section supersedes the earlier implementation-status statement, not the
+approved design requirements. Initial generation retains the same request UUID
+until a complete terminal batch acknowledgement. Duplicate selections are rejected
+case-insensitively. Generated and edited text is validated before persistence;
+exact current stage-zero approval is required for the Founder send control.
+Gmail reconciliation requires a single matching search receipt and exact sent
+envelope/thread; malformed receipts fail closed. Conversation refresh hides stale
+records until the requested version loads. The database remains authoritative for
+approval, entitlement, suppression and delivery claims.
+
+Local fixture regression accepted (OUT01–12, OUT14A/B); see
+[development history](../../BLUECODE_DEVELOPMENT_HISTORY.md#bc04-local-acceptance--2026-12-13).
+No schema change. Ambiguous mutation failure refresh and dedicated reconciliation
+integration coverage remain open, as do live-provider and hosted release gates.
+OUT13 Admin is deferred. This is not production authorization.

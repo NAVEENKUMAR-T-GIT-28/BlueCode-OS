@@ -6,8 +6,14 @@ import {randomUUID} from 'node:crypto';
 import {draftEngine,generationRequest} from '../src/ai/runtime/outreach.js';
 test('strict outreach batch and server context',()=>{
  const item={evaluationId:randomUUID(),contactId:randomUUID()};
- for(const n of [0,1,10,11])assert.equal(generationRequest.safeParse({requestKey:randomUUID(),selections:Array(n).fill(item)}).success,n===1||n===10);
+ for(const n of [0,1,10,11])assert.equal(generationRequest.safeParse({requestKey:randomUUID(),selections:Array.from({length:n},()=>({evaluationId:randomUUID(),contactId:randomUUID()}))}).success,n===1||n===10);
  assert.equal(generationRequest.safeParse({requestKey:randomUUID(),selections:[item],tenant:'override'}).success,false);
+ const valid={requestKey:randomUUID(),selections:[item]};
+ for(const duplicate of [item,{...item,evaluationId:item.evaluationId.toUpperCase(),contactId:randomUUID()},
+   {evaluationId:randomUUID(),contactId:item.contactId.toUpperCase()}])
+  assert.equal(generationRequest.safeParse({...valid,selections:[item,duplicate]}).success,false);
+ assert.equal(generationRequest.safeParse({...valid,instructions:' '.repeat(1501)}).success,false);
+ assert.equal(generationRequest.safeParse({...valid,instructions:'x'.repeat(1500)}).success,true);
 });
 test('draft runtime reserves and records tokens, rejects unknown evidence, header injection and extra fields',async()=>{
  const context={company:'Fixture',position:'CEO',product:'Test',settings:{callToAction:'reply'},evidence:{company:'Fixture'}};
@@ -22,7 +28,8 @@ test('draft runtime reserves and records tokens, rejects unknown evidence, heade
  assert.equal((await execute()).output.subject,'Hello');
  assert.equal(calls[2].receipt.totalTokens,5);
  for(const change of [{subject:'Hi\r\nCc: x'},{evidenceReferences:['unknown']},{send:true},{body:'https://bad.invalid'},
-   {subject:'Hello\tthere'},{body:' '+ 'x'.repeat(20000)},
+   {subject:'Hello\tthere'},{subject:'Hi\ud800'},{body:'Text\x00'},{body:'Text\ud800'},
+   {personalizationReason:'Test\x0b'},{warnings:['Warning\x00']},{body:' '+ 'x'.repeat(20000)},
    {personalizationReason:'x'.repeat(20000)+' '},{warnings:[' '+'x'.repeat(20000)]}]){
   const original={...content};Object.assign(content,change);
   await assert.rejects(execute(),/AI_INVALID_RESPONSE/);

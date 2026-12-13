@@ -3,9 +3,10 @@ import {configuredProvider} from './engine.js';
 import {createEngine,workflowRequestHash} from './engine.js';
 import {createAccounting} from './accounting.js';
 
-const header=z.string().min(1).max(200).regex(/^[^\x00-\x1f\x7f-\x9f\u2028\u2029]+$/).refine(s=>s.trim()&&!/^\s*(re|fw|fwd):/i.test(s));
+const scalarText=s=>!/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f\p{Cs}]/u.test(s);
+const header=z.string().min(1).max(200).regex(/^[^\x00-\x1f\x7f-\x9f\u2028\u2029]+$/).refine(s=>scalarText(s)&&s.trim()&&!/^\s*(re|fw|fwd):/i.test(s));
 // The engine persists the original value. Check its length before trimming.
-const text=z.string().max(20000).trim().min(1);
+const text=z.string().max(20000).refine(s=>scalarText(s)&&!!s.trim());
 const ctas=['discovery_conversation','reply','booking'];
 const output=z.object({
  subject:header,body:text,personalizationReason:text,
@@ -21,9 +22,12 @@ export const generationRequest=z.object({
  tone:z.enum(['professional','conversational','friendly','direct']).default('professional'),
  length:z.enum(['short','standard','detailed']).default('standard'),
  template:z.enum(['default','product introduction','problem–solution','custom']).default('default'),
- instructions:z.string().trim().max(1500).default(''),
+ instructions:z.string().max(1500).trim().default(''),
  callToAction:z.enum(ctas).default('discovery_conversation')
-}).strict();
+}).strict().refine(({selections})=>
+ new Set(selections.map(x=>x.evaluationId.toLowerCase())).size===selections.length &&
+ new Set(selections.map(x=>x.contactId.toLowerCase())).size===selections.length,
+ {path:['selections'],message:'Select one distinct contact per evaluation'});
 
 // Match the stored-result gate on the raw JSON, before recording success.
 function validFollowup(value){

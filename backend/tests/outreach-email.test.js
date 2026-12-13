@@ -21,6 +21,10 @@ test('receipt matching requires the exact sent envelope and thread',async()=>{
  assert.ok(matchesReceipt(row,receipt));
  for(const field of Object.keys(row))assert.equal(matchesReceipt({...row,[field]:'other'},receipt),false);
  assert.equal(matchesReceipt(row,{...receipt,labelIds:['DRAFT']}),false);
+ for(const invalid of [{...receipt,labelIds:'SENT'},{...receipt,id:123},{...receipt,threadId:123},
+  {...receipt,payload:{headers:{}}},{...receipt,payload:{headers:[null]}},
+  {...receipt,payload:{headers:[...receipt.payload.headers,{name:'From',value:row.sender}]}}])
+  assert.equal(matchesReceipt(row,invalid),false);
 });
 test('Outreach owns Gmail submission, manual tracking, and previously mailed links', async t => {
   const user = { id: randomUUID(), startup_id: randomUUID(), role: 'owner' };
@@ -178,6 +182,10 @@ test('Outreach owns Gmail submission, manual tracking, and previously mailed lin
   const page = await (await request('outreach?limit=2&offset=1')).json();
   assert.equal(page.outreach[0].company,'Mail Test Labs');
   assert.equal(page.total,2);
+  for (const [subject,body] of [['\tTest',text],['Test\u2028',text],['Test\ud800',text],[' '.repeat(201)+'Test',text],['Test','bad\u0000body'],['Test','bad\ud800body'],['Test',' '.repeat(20001)+'body']]) {
+    assert.equal((await request('outreach/revisions','POST',{revisionId,action:'edit',subject,body})).status,400);
+  }
+  assert.equal(submissions,0);
   assert.equal((await request('outreach/revisions','POST',{revisionId,action:'edit',subject:'Test',body:text})).status,200);
   assert.match(draft.body,/http:\/\/google\.com/);
   const syncDraft='outreach/revisions';
@@ -220,6 +228,14 @@ test('Outreach owns Gmail submission, manual tracking, and previously mailed lin
     assert.equal(result.synced,false);
   }
   assert.equal(submissions, 1);
+  for (const submission of ['SENDING','DELIVERY_UNKNOWN','SEND_FAILED']) {
+    message.submission=submission;
+    const replay=await request(syncDraft,'POST',send);
+    assert.equal(replay.status,200);
+    assert.equal((await replay.json()).message.submission,submission);
+    assert.equal(submissions,1);
+  }
+  message.submission='SUBMITTED';
   for (const prefix of ['outreach/track', 'mail/track']) {
     assert.equal((await request(prefix+'/click/'+message.tracking_token+'/00','GET',undefined,false)).status,404);
     assert.equal((await request(prefix+'/click/'+message.tracking_token+'/99','GET',undefined,false)).status,404);

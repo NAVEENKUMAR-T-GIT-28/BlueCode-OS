@@ -7,7 +7,9 @@ function address(value){
  return (value?.match(/<([^<>]+)>$/)?.[1]??value??'').trim().toLowerCase();
 }
 export function matchesReceipt(row,message){
- const headers=message?.payload?.headers??[];
+ const headers=message?.payload?.headers;
+ if(!Array.isArray(headers)||headers.some(h=>typeof h?.name!=='string'||typeof h.value!=='string')||
+  !Array.isArray(message?.labelIds)||typeof message.id!=='string'||typeof message.threadId!=='string')return false;
  const header=name=>{
   const all=headers.filter(h=>h.name.toLowerCase()===name);
   return all.length===1?all[0].value:null;
@@ -33,9 +35,11 @@ export async function reconcile(user,row){
  if(sender!==row.sender)throw held();
  const search=new URLSearchParams({q:'in:sent rfc822msgid:'+row.internet_message_id.slice(1,-1),maxResults:'2'});
  const results=await gmail(access,'messages?'+search);
- if(results.nextPageToken||results.messages?.length!==1)throw held();
- const receipt=await gmail(access,'messages/'+encodeURIComponent(results.messages[0].id)+'?format=metadata');
- if(!matchesReceipt(row,receipt))throw held();
+ if(results?.nextPageToken||!Array.isArray(results?.messages)||results.messages.length!==1)throw held();
+ const receiptId=results.messages[0]?.id;
+ if(typeof receiptId!=='string'||!receiptId.trim())throw held();
+ const receipt=await gmail(access,'messages/'+encodeURIComponent(receiptId)+'?format=metadata');
+ if(receipt?.id!==receiptId||!matchesReceipt(row,receipt))throw held();
  const manual=row.request_key.startsWith('reply:'),follow=row.request_key.startsWith('followup:');
  const key=manual?row.request_key:'mail:'+row.draft_revision_id;
  const cost=await receiptCost(user,key);
