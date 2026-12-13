@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "author":"Naveenkumar T",
+  "author": "Naveenkumar T",
   "engines": {
     "node": ">=20.0.0"
   },
@@ -30,6 +30,7 @@
     "express-rate-limit": "^7.5.0",
     "helmet": "^8.0.0",
     "jsonwebtoken": "^9.0.2",
+    "nodemailer": "^10.6.6",
     "zod": "^3.24.1"
   },
   "packageManager": "pnpm@9.15.0"
