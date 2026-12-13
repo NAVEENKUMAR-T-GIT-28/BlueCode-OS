@@ -1,6 +1,6 @@
 # BlueCode OS — Development history
 
-Updated: 2026-12-13 | Evidence baseline: 0433887 | Hosted schema: 35
+Updated: 2026-12-13 | Evidence baseline: 7729ff5 | Hosted schema: 35
 
 This is the historical implementation and decision record. The active roadmap is [BLUECODE_IMPLEMENTATION_PLAN.md](BLUECODE_IMPLEMENTATION_PLAN.md). HLD and LLDs remain requirements. Historical instructions, pending gates, commands and statuses below are preserved as evidence, not current execution instructions. Later entries supersede earlier statuses. Dates are recorded session dates, not inferred commit timestamps.
 
@@ -869,3 +869,19 @@ Prior consolidated run passed 209 of 210 tests with one intentional skip, 143 JS
 Independent review reproduced three boundary failures. The trial response now allowlists subscription fields, raw database error details are excluded and dispatch uses the hashed schema snapshot. Affected tests passed 112/112 after correction. Fresh and upgraded PostgreSQL catalogs matched. A synthetic ₹0.000003 receipt retained its exact amount, settled ₹0.01 under the ceiling fixture and blocked a competing full-cap email reservation. Independent PostgreSQL sessions raced a ₹1,200 AI claim against a ₹1,000 initial email reservation on a ₹2,000 cap. The email waited 3,900 ms on upgrade (32452/17492) and 3,854 ms on fresh (34856/27316), then returned SERVICE_LIMIT_REACHED in both cases. Clusters were removed. Prior full regression predates these corrections.
 
 See [provider gates](architecture/lld/BC-03-ai-intelligence.md#17-schema-39-provider-contracts). Production pricing, model intelligence, live acceptance, hosted privileges, retention and deployment remain open. No F/G implementation.
+
+## BC03 FG local MVP verification
+
+2026-12-13 · Main at `7729ff5305f08b701fe41ae0f5ddcb759038d029`, tag `checkpoint/bc03-cde-schema-39`. No SQL, catalog, frontend, dependency or diagram changes. [Consumer contracts](architecture/lld/BC-03-ai-intelligence.md#18-local-mvp-consumer-integration). Owner checkpoint pending.
+
+- F1 reused the authenticated job, snapshot, deterministic rubric and central runtime. Both installations recovered a settled fit on a replacement lease without another inference or qualified unit. Missing company type still blocks inference.
+- F2 reproduced acceptance of a tabbed subject before SQL rejection. Runtime validation now checks header controls and raw lengths before trimming. Tests verify measured failed usage on invalid body, rationale, warnings and header. Batch registration, manual revision protection, conflicting selection and recovery checks passed.
+- F3 extended the discovery fixture through both due stages on a submitted thread. Each used one 11-token receipt, applied one unapproved revision, replayed without provider access and required separate approval and send after editing.
+- R01 production remains disabled. Require full framing and schema input-bound evidence before activation. R02 reproduced disclosure via an unexpected upstream 400 message and code. Only explicit application errors, safe readiness codes and mapped validation errors retain approved feedback. The origin guard now uses an explicit HTTP error.
+- R03 [upgrade test](../backend/tests/ai-upgrade-compat.mjs) created five schema 38 states using the historical prompt/schema digest before the actual migration. Snapshot checks covered ledger, application and private result rows. Two retries preserved the applied revision and recovered one confirmed result. The uncertain operation stayed held. Two incompatible v2 plans remained pending without dispatch, hash replacement or another charge. Four ledger rows and two revisions remained.
+
+**Local commands and outcomes.** In backend with fixture-only environment, `node scripts/check.js` passed 143 JS files, `node --check` passed all three changed MJS files and `node scripts/validate-openapi.js` passed. Focused runs passed 111/111 and 20/20 with overlaps. Initial `node --test tests/*.test.js` passed 212 of 213 before supplementary review. After shared error corrections the final run passed 214 of 215, zero failures, one existing opt-in tenant repository skip. Reused the accepted frontend build.
+
+From the repository root, `pwsh -NoProfile -File backend/scripts/verify-qualification.ps1 -OwnershipOnly` and `-DiscoveryOnly` exited 0 (232 and 100 PASS markers, overlapping). The first discovery attempt hit the intended private-table ACL. The assertion now uses the local owner while workflow RPCs retain service_role. A second attempt conflicted with an existing empty-application assertion. The final harness runs the historical cases on a separate local copy of the populated schema 38 database and preserves that assertion. All temporary clusters were stopped and removed.
+
+Fresh and populated runs verified replay rejection, effective local roles, mutation guards, rollback, original-period costs, renewal, tenant isolation, suppression, mailbox and reply fences. Independent AI budget races returned claimed/service-limit on both paths. Reused mixed AI/email concurrency evidence from C/D/E because reservation SQL was unchanged. No general deadlock guarantee. Commercial values stay provisional. Hosted authorization, effective roles, collation, retention, live provider/trace approval, controlled live calibration, test-team measurements and final cross-module acceptance remain open.

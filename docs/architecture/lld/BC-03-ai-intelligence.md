@@ -394,3 +394,23 @@ Existing confirmed business applications use the stored result and original iden
 The OpenAI and LangSmith adapters require explicit test configuration and injected transports. LangSmith records the run ID, approved workflow label, timestamps, success and token counts. It omits content, financial metadata and identity credentials. Trace failure cannot initiate another generation or settlement. Local Ollama and Langfuse remain available. No live activation, automatic fallback or retry is approved.
 
 Paired fit controls returned 80/80 at zero relevance and 98/81 at 90/5 relevance. Ambiguous evidence returned no score. These fixtures establish mapping and scoring parity only. Live calibration and production model approval remain open.
+
+## 18. Local MVP consumer integration
+
+All three consumers use the same execution engine, service accounting RPCs and private result store. The generic registry allows readiness and `intelligence.icp_fit` version 1. Only the server context resolver in `draftEngine` enables `outreach.generate` version 1. Initial, regenerate and follow-up application kinds distinguish effects. The Founder cannot supply the workflow, provider, model, rate, receipt or execution token. Mock adapters cannot register managed business effects.
+
+| Consumer | Before inference | Application and replay |
+|---|---|---|
+| [Discovery fit](BC-02-prospect-discovery.md#schema-39-qualification-controls) | Resolve the authenticated job owner, lease, observed item and approved ICP snapshot. Apply exclusions and missing-evidence checks. | A replacement lease calls `recover_discovery_fit` first. The stored result determines the evaluation and applicable qualification unit. |
+| [Initial and regenerate](BC-04-personalized-outreach.md#schema-39-draft-accounting) | Bind the ordered selection of 1–10 contacts and evaluations before the first call. Regeneration names the exact source revision. | Re-read the batch after uncertain acknowledgements. Apply a confirmed result by execution ID under entitlement, source and suppression checks. |
+| [Follow-up](BC-05-followup-reply-management.md#schema-39-follow-up-accounting) | Resolve stage 1 or 2, exact revision, prior submitted thread and mailbox generation identity. | Revalidate the sequence epoch, reply and suppression state. Apply once and leave the revision unapproved. |
+
+Registration precedes the claim. The shared [BC-07 ledger](BC-07-subscription-billing-management.md#schema-39-commercial-accounting) reserves before one-time dispatch. Failed validation retains measured usage. Confirmed settlement and private output commit together. Each subsequent effect and its applied marker share a transaction. Review, approval and explicit send remain separate. Trace failures do not authorize retries.
+
+### Compatibility across schema 38 and 39
+
+The original hash covered the rendered prompt and schema. The new `bc03-v2` fingerprint also binds generation settings. Keep old hashes unchanged. A previously applied outreach item returns its original revision. Confirmed but unapplied output uses the stored identity to apply once if still eligible. Dispatched uncertain work stays held. An unclaimed intent or an undispatched claim with an incompatible v2 plan remains pending. Never rewrite the intent or redispatch it. Inventory such work before deployment and obtain an approved resolution for held operations.
+
+### Activation boundary
+
+Development Ollama and local Langfuse retain their existing configuration. OpenAI and LangSmith are restricted to injected test transports. The OpenAI completion limit is transmitted. The configured input bound is used for financial reservation only. It does not count or truncate the wire request. Before activation demonstrate a conservative upper bound for the selected model covering prompt, role and message framing, response schema, envelope and any provider overhead. Match the bound to the approved rate card and reject unsupported configurations before dispatch. No live model, price or FX rate is selected here.

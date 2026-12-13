@@ -492,3 +492,5 @@ Regeneration requires the exact latest unapproved source revision. The applicati
 ## Schema 39 draft accounting
 
 Initial generation and regeneration use the same priced claim and fingerprint. Confirmed Ollama or OpenAI fixture output can be applied by bound execution ID without constructing another provider. Recovery preserves ordered selections, manual edits and approval boundaries. Drafting grants no delivery authority. See [BC-03 provider contracts](BC-03-ai-intelligence.md#17-schema-39-provider-contracts).
+
+The runtime checks the raw length of the body, personalization rationale and warnings before trimming, and rejects control characters in the subject. A failed check records measured failed usage before an invalid draft can enter the private confirmed-result store. An incompatible historical request stays pending under the [upgrade contract](BC-03-ai-intelligence.md#compatibility-across-schema-38-and-39).

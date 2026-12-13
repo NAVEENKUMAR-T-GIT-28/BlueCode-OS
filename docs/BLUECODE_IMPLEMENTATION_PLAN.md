@@ -1,6 +1,6 @@
 # BlueCode OS — Master implementation plan
 
-Updated: 2026-12-13 | Development branch: main | Hosted schema: 35 | Local canonical schema: 39 (C/D/E locally verified, owner checkpoint pending)
+Updated: 2026-12-13 | Development branch: main | Hosted schema: 35 | Local canonical schema: 39 (BC03 local MVP verified, owner checkpoint pending)
 
 ## 1. Authority and working rules
 
@@ -25,7 +25,7 @@ Work in `C:\Users\navee\Downloads\Bluecode-OS` on main. Inspect Git status and a
 | 02 | Backend core | Active; final contract/security integration open | checkpoint/backend-core |
 | 03 | BC-01 identity/onboarding | Core registration/session/onboarding and live recovery accepted; release hardening open | checkpoint/bc-01 |
 | 04 | BC-07 subscriptions | Core lifecycle/accounting/frontend accepted; PayU and release gates deferred | checkpoint/bc-07 |
-| 05 | BC-03 AI | BC03-A accepted at `1569f97`. B1–B4 checkpointed. C/D/E verified locally. Production gates remain open | checkpoint/bc-03 |
+| 05 | BC-03 AI | A–E checkpointed. F/G local MVP verified. Production and cross-module acceptance remain open | checkpoint/bc03-complete-schema-39 |
 | 06 | BC-02 discovery | Local fixture integration implemented; live Hunter open | checkpoint/bc-02 |
 | 07 | BC-04 outreach | Local email implementation accepted; live gates open | checkpoint/bc-04 |
 | 08 | BC-05 follow-ups/replies | Local implementation accepted; live worker gates open | checkpoint/bc-05 |
@@ -61,7 +61,9 @@ BC-07 A–D: lifecycle, accounting, Founder subscription UI, disposable database
 - [x] B3-P06 restricts direct writes and inherited receipt-only paths, extends suppression locks to fit and initial drafts, and aligns Unicode label matching. P07/B4 passed local regression, independent-session races and both installation paths. [Verification details](BLUECODE_DEVELOPMENT_HISTORY.md#bc03-b3-and-b4-local-reliability-closure).
 - [x] P08 verified the populated conflicting-selection race and synchronized the [BC-03 contract](architecture/lld/BC-03-ai-intelligence.md#16-schema-38-business-applications), related LLDs and database reference. B3/B4 checkpoint `0433887`.
 - [x] BC03-C/D/E local [verification evidence](BLUECODE_DEVELOPMENT_HISTORY.md#bc03-cde-local-acceptance). Schema 39 shared financial cap, paired ICP controls, strict OpenAI and diagnostic LangSmith fixtures. All subscription values remain provisional until testing-team consumption is measured.
-- [ ] BC03-F resolve consumer workflow/version differences and mock isolation. BC03-G consolidate acceptance before checkpointing.
+- [x] BC03-F verified the [consumer contracts](architecture/lld/BC-03-ai-intelligence.md#18-local-mvp-consumer-integration) for discovery fit, ordered initial outreach, explicit regeneration and both follow-up stages. Raw draft validation and error disclosure were corrected. Generic mock generation cannot enter managed applications.
+- [x] BC03-G completed [local acceptance](BLUECODE_DEVELOPMENT_HISTORY.md#bc03-fg-local-mvp-verification) from C/D/E checkpoint `7729ff5`. The local MVP does not include production deployment or the separate consumer module gates.
+- [ ] Before deployment inventory incompatible historical intents and uncertain receipts, approve resolution, verify hosted Unicode parity, run the opt-in tenant repository test and prove the model input bound covers the complete wire request.
 - [ ] Close remaining AI-01–09 evidence: consumer eligibility, retention, evidence mapping and relevance calibration. Existing fit-only development threshold 70; no invented attributes or silent fallback. Earlier live controls both scored 80 with zero relevance; calibration remains open.
 - [ ] Approve production model, rates, bounds, FX, rounding, reconciliation and trace privacy before controlled live verification. Preserve uncertain holds and prohibit blind retries. Production trigger, buying-signal, intent and final qualification (AI-10–12) deferred pending methodology. No paid calls without authorization.
 
@@ -101,4 +103,4 @@ After each sprint update this plan's current status, remaining checkboxes and ne
 
 **Approved B3 recovery policy** — Allow authorized historical reads of committed effects without new generation eligibility. Suspended workspaces cannot recover or mutate. Require active entitlement and current eligibility for unapplied results. Renewal allows explicit, fully revalidated recovery only. Keep AI receipts and costs on the original period. Any new qualification unit uses the current eligible period under existing deduplication and cross-cycle restrictions. Hold uncertain executions for reconciliation.
 
-**Next action** is the owner checkpoint for the local schema 39 C/D/E batch. Phase 05 remains open. Hosted schema 35 is the last verified baseline. Require separate authorization for deployment and subsequent stages.
+**Next action** is owner review for `checkpoint/bc03-complete-schema-39`. Phase 05 production acceptance remains open. Hosted schema 35 is the last verified baseline. Require separate authorization for deployment and subsequent stages.

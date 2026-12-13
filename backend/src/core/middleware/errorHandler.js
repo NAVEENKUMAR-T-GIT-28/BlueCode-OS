@@ -5,12 +5,15 @@ export function errorHandler(err, req, res, _next) {
   if (res.headersSent) return _next(err);
   let status = Number(err.status || err.statusCode) || 500;
   if (!Number.isInteger(status) || status < 400 || status > 599) status = 500;
-  let code = err.code || `HTTP_${status}`;
+  const trusted = err instanceof HttpError;
+  // Only known readiness codes may cross the boundary without an HttpError.
+  const readiness = status === 503 && ['DEPENDENCY_UNAVAILABLE','DATABASE_SCHEMA_OUTDATED','DATABASE_SEED_INVALID'].includes(err.code);
+  let code = ((trusted || readiness) && err.code) || `HTTP_${status}`;
   if (status === 400 && code === 'HTTP_400') code = 'VALIDATION_ERROR';
   if (status === 404 && code === 'HTTP_404') code = 'RESOURCE_NOT_FOUND';
   if (status === 409 && code === 'HTTP_409') code = 'RESOURCE_CONFLICT';
-  let message = status >= 500 && err.name !== 'HttpError' ? 'An unexpected server error occurred' : (err.message || 'Request failed');
-  let details = err instanceof HttpError ? err.details : undefined;
+  let message = trusted && err.message ? err.message : 'Request failed';
+  let details = trusted ? err.details : undefined;
 
   if (err instanceof ZodError) {
     status = 400; code = 'VALIDATION_ERROR'; message = 'Request validation failed';

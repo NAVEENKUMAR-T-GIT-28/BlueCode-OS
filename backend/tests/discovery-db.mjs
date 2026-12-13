@@ -77,7 +77,7 @@ console.log('PASS',database,'lease fencing, blocked duplicate, recovery and dedu
 const {processDiscovery}=await import('../src/modules/prospects/services/discovery-worker.js');
 const {createEngine}=await import('../src/ai/runtime/engine.js');
 const {createAccounting}=await import('../src/ai/runtime/accounting.js');
-const objects=['payload','result','receipt','validated_result','target','generation_settings','selection','plans'];
+const objects=['payload','result','receipt','validated_result','target','generation_settings','selection','plans','plan'];
 const ids=['actor','sid','jid','token','job','iid','pid','eid','claim_token','worker_token','application_id','request_id'];
 const db={rpc:async(name,args)=>{
  const params=Object.entries(args).map(([k,v])=>k+'=>'+(v===null?'null':objects.includes(k)?json(v):"'"+v+"'"+(ids.includes(k)?'::uuid':k==='execution_id'?'::bigint':'')));
@@ -195,7 +195,34 @@ assert.equal(leads.items[0].exact_fit_score,95);
  for(const stage of [1,2]){
   await run(`update followup_sequences set stage=${stage},status='due',send_revision=null,revision_id=null,approved=false,lease_until=null,lease_id=null where id='${seq}';`);
   const act=(action,options={})=>run(`select followup_action(${identity},'${seq}','${action}',${json({stage,...options})});`);
-  assert.equal(await act('edit',{body:'Reminder'}),'edit');
+  // Exercise both stages on the actual submitted thread, before the manual edit.
+  const {runFollowupGeneration}=await import('../src/modules/followups/generation.js');
+  const {draftEngine}=await import('../src/ai/runtime/outreach.js');
+  const target={sequenceId:seq,stage,revisionId:null,requestId:randomUUID()};
+  let attempts=0;
+  const generate=engineFactory=>runFollowupGeneration(db,founder,target,{engineFactory,HttpError:Error,
+    adapters:{observability:adapters.observability,provider:{name:'ollama',model:'fixture',generate:async({prompt})=>{
+      attempts++;
+      const context=JSON.parse(prompt.split('\n').at(-1));
+      assert.equal(context.prior.length,stage);
+      assert.ok(context.prior.some(m=>m.body==='Updated'));
+      if(stage===2)assert.ok(context.prior.some(m=>m.body==='Reminder'));
+      return {provider:'ollama',model:'fixture',usage:{inputTokens:7,outputTokens:4},
+        content:{subject:'Reminder',body:'Generated '+stage,personalizationReason:'Company',warnings:[],
+          evidenceReferences:['company'],callToAction:'reply'}};
+    }}}});
+  const generated=await generate(draftEngine);
+  assert.equal(generated.status,'applied');
+  const replay=await generate(()=>assert.fail('Provider accessed on replay'));
+  assert.equal(replay.revisionId,generated.revisionId);
+  assert.equal(attempts,1);
+  assert.equal(await run(`select not approved and send_revision is null and revision_id='${generated.revisionId}'
+    from followup_sequences where id='${seq}';`),'t');
+  assert.equal(await query(`select count(*)=1 and bool_and(u.outcome='confirmed' and u.runtime_ai#>>'{receipt,totalTokens}'='11')
+    from ai_business_applications a join usage_events u on u.id=a.execution_id where a.startup_id='${sid}'
+    and a.sequence_id='${seq}' and a.stage=${stage} and a.effect_revision_id='${generated.revisionId}';`),'t');
+  console.log('PASS',database,'generated stage',stage,'exact sent context, single receipt, provider-free replay, no approval or send');
+  assert.equal(await act('edit',{body:'Reminder',revisionId:generated.revisionId}),'edit');
   const revisionId=await run(`select revision_id from followup_sequences where id='${seq}';`);
   assert.equal(await act('approve',{revisionId}),'approve');
   assert.equal(await act('send',{revisionId,confirm:true,estimate:0}),'send');

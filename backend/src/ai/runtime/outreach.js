@@ -3,8 +3,9 @@ import {configuredProvider} from './engine.js';
 import {createEngine,workflowRequestHash} from './engine.js';
 import {createAccounting} from './accounting.js';
 
-const header=z.string().min(1).max(200).regex(/^[^\r\n]+$/).refine(s=>s.trim()&&!/^\s*(re|fw|fwd):/i.test(s));
-const text=z.string().trim().min(1).max(20000);
+const header=z.string().min(1).max(200).regex(/^[^\x00-\x1f\x7f-\x9f\u2028\u2029]+$/).refine(s=>s.trim()&&!/^\s*(re|fw|fwd):/i.test(s));
+// The engine persists the original value. Check its length before trimming.
+const text=z.string().max(20000).trim().min(1);
 const ctas=['discovery_conversation','reply','booking'];
 const output=z.object({
  subject:header,body:text,personalizationReason:text,

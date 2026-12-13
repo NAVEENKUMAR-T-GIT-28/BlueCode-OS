@@ -21,10 +21,13 @@ test('draft runtime reserves and records tokens, rejects unknown evidence, heade
  assert.equal(calls.length,0);
  assert.equal((await execute()).output.subject,'Hello');
  assert.equal(calls[2].receipt.totalTokens,5);
- for(const change of [{subject:'Hi\r\nCc: x'},{evidenceReferences:['unknown']},{send:true},{body:'https://bad.invalid'}]){
+ for(const change of [{subject:'Hi\r\nCc: x'},{evidenceReferences:['unknown']},{send:true},{body:'https://bad.invalid'},
+   {subject:'Hello\tthere'},{body:' '+ 'x'.repeat(20000)},
+   {personalizationReason:'x'.repeat(20000)+' '},{warnings:[' '+'x'.repeat(20000)]}]){
   const original={...content};Object.assign(content,change);
   await assert.rejects(execute(),/AI_INVALID_RESPONSE/);
   assert.equal(calls.at(-1).final_state,'failed');
+  assert.equal(calls.at(-1).receipt.totalTokens,5);
   for(const key of Object.keys(change))delete content[key];
   Object.assign(content,original);
  }

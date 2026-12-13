@@ -5,10 +5,10 @@ import {generateBatch} from '../src/modules/outreach/services/batches.js';
 import {generationRequest,draftEngine} from '../src/ai/runtime/outreach.js';
 
 const json=v=>"'"+JSON.stringify(v).replaceAll("'","''")+"'::jsonb";
-export async function verifyDrafts({query,run,race,database}){
+export async function seedDrafts({query,run},count=2){
  const [sid,actor,iid,jid,key,other,foreign]=Array.from({length:7},()=>randomUUID());
  const scope=`'${sid}','${actor}'`, user={startupId:sid,id:actor};
- const selections=[1,2].map(()=>({evaluationId:randomUUID(),contactId:randomUUID()}));
+ const selections=Array.from({length:count},()=>({evaluationId:randomUUID(),contactId:randomUUID()}));
  const request={requestKey:key,selections};
  const {requestKey,selections:targets,...settings}=generationRequest.parse(request);
  await query(`
@@ -39,6 +39,10 @@ export async function verifyDrafts({query,run,race,database}){
  assert.equal(preview.registered,false);
  const describe=({input})=>({input,...draftEngine({},input.context,{provider:{name:'ollama',model:'fixture'},observability:{}}).describe()});
  const items=preview.items.map(describe);
+ return {sid,actor,key,other,foreign,scope,user,request,targets,settings,data,plan,items,describe};
+}
+export async function verifyDrafts({query,run,race,database}){
+ const {sid,actor,key,other,foreign,scope,user,request,targets,settings,data,plan,items,describe}=await seedDrafts({query,run});
  const invalid=structuredClone(items);
  invalid[1].input.context.product='Changed';
  await assert.rejects(data(plan(key,targets,settings,invalid)),e=>e.stderr.includes('Changed input'));

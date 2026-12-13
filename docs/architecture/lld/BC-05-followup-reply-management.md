@@ -172,3 +172,5 @@ Reply, bounce, opt-out, suppression and mailbox eligibility are rechecked. Direc
 ## Schema 39 follow-up accounting
 
 The original request and lifecycle fences still control recovery. A synthetic paid execution with one cached input token survived a lost settlement acknowledgement and reload with a single applied revision. Recovery creates no new AI charge or send permission. Suppression, reply, mailbox and current entitlement checks remain in force. See [BC-03 provider contracts](BC-03-ai-intelligence.md#17-schema-39-provider-contracts).
+
+Stage 1 uses the submitted original message. Stage 2 also requires the submitted first follow-up with the same thread, sender and recipient. Replaying a committed request returns its revision without a provider call. A later manual edit requires separate exact-revision approval and explicit send authorization. See [consumer integration](BC-03-ai-intelligence.md#18-local-mvp-consumer-integration).

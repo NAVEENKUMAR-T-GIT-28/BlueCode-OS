@@ -249,6 +249,25 @@ select public.bluecode_schema_version(),
  Assert-LocalCommand
  if (!$prior -or $prior -ne $retained) {throw 'Migration changed evaluation history'}
  'PASS schema 21 in-flight rows unchanged across upgrades'
+ # Preserve the original zero-binding checks. Exercise real B3 states on a
+ # disposable copy of the populated schema 38 database before upgrading it.
+ if ($DiscoveryOnly -and !$EmailOnly) {
+   psql @pgArgs -d postgres -c 'create database compat_test template upgrade_test'
+   Assert-LocalCommand
+   node tests/ai-upgrade-compat.mjs $port compat_test $dataDir before
+   Assert-LocalCommand
+   $snapshotCde=$snapshot37.Replace('public.bluecode_schema_version(),','public.bluecode_schema_version(), (select md5(jsonb_agg(to_jsonb(a) order by a.id)::text) from public.ai_business_applications a),')
+   $beforeCde=psql @pgArgs -d compat_test -Atc $snapshotCde
+   Assert-LocalCommand
+   psql @pgArgs -d compat_test -q -f supabase/upgrade_38_to_39.sql
+   Assert-LocalCommand
+   $v39=psql @pgArgs -d compat_test -Atc $snapshotCde
+   Assert-LocalCommand
+   if ($beforeCde -notmatch '^38\|' -or $v39 -cne ($beforeCde -replace '^38','39')) {throw 'Historical accounting changed in schema 39'}
+   'PASS schema 39 historical accounting, applications and private results unchanged'
+   node tests/ai-upgrade-compat.mjs $port compat_test $dataDir after
+   Assert-LocalCommand
+ }
  psql @pgArgs -d upgrade_test -q -f supabase/upgrade_38_to_39.sql
  Assert-LocalCommand
  $v39=psql @pgArgs -d upgrade_test -Atc $snapshot37
