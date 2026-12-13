@@ -1,4 +1,4 @@
-// BlueCode OS | PostgreSQL schema 33 | local candidate
+// BlueCode OS | PostgreSQL schema 33 | hosted
 // Composite foreign keys are represented by their individual column links.
 // Required fields, defaults, checks and indexes are not fully represented.
 
