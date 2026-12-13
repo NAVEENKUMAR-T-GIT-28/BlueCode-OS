@@ -16,9 +16,10 @@ export function requireGmail() {
 }
 export const codeVerifier = state => createHmac('sha256', process.env.JWT_SECRET)
   .update('gmail-pkce:' + state).digest('base64url');
+export const stateDigest = state => createHash('sha256').update(state).digest('hex');
 
 export function authorization(user, origin) {
-  const state = jwt.sign({ sid: user.startupId, origin, nonce: randomBytes(24).toString('hex') }, process.env.JWT_SECRET,
+  const state = jwt.sign({ sid: user.startupId, session: user.sessionId, origin, nonce: randomBytes(24).toString('hex') }, process.env.JWT_SECRET,
     { algorithm: 'HS256', audience: 'gmail-connect', subject: String(user.id), expiresIn: '10m' });
   const query = new URLSearchParams({ client_id: process.env.GOOGLE_CLIENT_ID, redirect_uri: process.env.GOOGLE_REDIRECT_URI,
     code_challenge_method: 'S256', code_challenge: createHash('sha256').update(codeVerifier(state)).digest('base64url'),
@@ -28,7 +29,7 @@ export function authorization(user, origin) {
 export function verifyState(state, user) {
   try {
     const payload = jwt.verify(state, process.env.JWT_SECRET, { algorithms: ['HS256'], audience: 'gmail-connect' });
-    if (!payload.sid || !payload.sub || (user && (payload.sub !== user.id || payload.sid !== user.startupId))) throw new Error();
+    if (!payload.sid || !payload.sub || !payload.session || !user || payload.sub !== user.id || payload.sid !== user.startupId || payload.session !== user.sessionId) throw new Error();
     return payload;
   } catch { throw new HttpError(400, 'Gmail connection expired. Start again in Settings.'); }
 }
@@ -52,6 +53,8 @@ async function google(url, options) {
   if (!response.ok) {
     const error = new HttpError(502, 'Google declined the request. Check mailbox permissions and quota.');
     error.providerStatus = response.status;
+    const body = await response.json().catch(()=>null);
+    if (['invalid_grant','invalid_client','temporarily_unavailable','server_error'].includes(body?.error)) error.providerCode=body.error;
     throw error;
   }
   return response.json();
@@ -60,9 +63,34 @@ export const tokenRequest = fields => google('https://oauth2.googleapis.com/toke
   method: 'POST', body: new URLSearchParams({ ...fields, client_id: process.env.GOOGLE_CLIENT_ID, client_secret: process.env.GOOGLE_CLIENT_SECRET })
 });
 export function checkGrant(tokens) {
-  if (!tokens.refresh_token || !scopes.every(s => tokens.scope?.split(' ').includes(s))) {
+  if (!scopes.every(s => tokens.scope?.split(' ').includes(s))) {
     throw new HttpError(400, 'Reconnect Gmail and grant both send and read permissions.');
   }
+}
+const refreshes = new Map();
+export async function refreshAccessToken(refreshToken) {
+  const key = stateDigest(refreshToken);
+  if (refreshes.has(key)) return refreshes.get(key);
+  const pending = tokenRequest({grant_type:'refresh_token',refresh_token:refreshToken}).catch(error=>{
+    if(error.providerCode==='invalid_grant')error.code='GMAIL_REAUTH_REQUIRED';
+    throw error;
+  }).then(tokens=>{
+    if (!tokens.access_token) throw new HttpError(502,'Google did not return a mailbox access token.');
+    return tokens;
+  }).finally(()=>refreshes.delete(key));
+  refreshes.set(key,pending);
+  return pending;
+}
+export function gmailDirectCost(env=process.env){
+  if(env.EMAIL_PROVIDER!=='GMAIL_API'||!env.GOOGLE_CLIENT_ID||
+    env.GMAIL_VERIFIED_ZERO_COST_CLIENT_ID!==env.GOOGLE_CLIENT_ID)
+    throw new HttpError(503,'Gmail pricing must be verified for this configuration.');
+  return 0;
+}
+export async function revokeAuthorization(refreshToken) {
+  const response=await fetch('https://oauth2.googleapis.com/revoke',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},
+    body:new URLSearchParams({token:refreshToken}),signal:AbortSignal.timeout(20000)});
+  if (!response.ok) throw new HttpError(502,'Google could not revoke mailbox authorization.');
 }
 export const gmail = (token, path, body) => google('https://gmail.googleapis.com/gmail/v1/users/me/' + path, {
   headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },

@@ -2,7 +2,11 @@
 # Run in a new pwsh process. Optional real inference uses only local Ollama and Langfuse.
 # Default verifies through 3A.4. Select synthetic E2E with -IncludeE2E or
 # synthetic plus live E2E with -LiveOllamaBaseUrl http://127.0.0.1:11400.
-param([string]$LiveOllamaBaseUrl, [switch]$RecoveryOnly, [switch]$IncludeE2E, [switch]$DiscoveryOnly)
+param([string]$LiveOllamaBaseUrl, [switch]$RecoveryOnly, [switch]$IncludeE2E, [switch]$DiscoveryOnly, [switch]$EmailOnly)
+if ($EmailOnly) {
+ if ($DiscoveryOnly) { throw 'Select one verification mode' }
+ $DiscoveryOnly=$true
+}
 $ErrorActionPreference='Stop'
 $PSNativeCommandUseErrorActionPreference=$false
 Set-Location (Join-Path $PSScriptRoot '..')
@@ -53,7 +57,14 @@ $upgrade=(Get-Content -Raw supabase/upgrade_22_to_23.sql).Replace("`r","").TrimE
 if (!$canonical.Contains($deployed)) {throw 'Deployed schema 22 differs'}
 $next=(Get-Content -Raw supabase/upgrade_23_to_24.sql).Replace("`r","").TrimEnd()
 $latest=(Get-Content -Raw supabase/upgrade_24_to_25.sql).Replace("`r","").TrimEnd()
-if (!$canonical.Contains($upgrade) -or !$canonical.Contains($next) -or !$canonical.EndsWith($latest,[StringComparison]::Ordinal)) {throw 'Schema and upgrade differ'}
+$oauth=(Get-Content -Raw supabase/upgrade_25_to_26.sql).Replace("`r","").TrimEnd()
+$mailbox=(Get-Content -Raw supabase/upgrade_26_to_27.sql).Replace("`r","").TrimEnd()
+$emailUsage=(Get-Content -Raw supabase/upgrade_27_to_28.sql).Replace("`r","").TrimEnd()
+$revisions=(Get-Content -Raw supabase/upgrade_28_to_29.sql).Replace("`r","").TrimEnd()
+$conversation=(Get-Content -Raw supabase/upgrade_29_to_30.sql).Replace("`r","").TrimEnd()
+$followups=(Get-Content -Raw supabase/upgrade_30_to_31.sql).Replace("`r","").TrimEnd()
+$analytics=(Get-Content -Raw supabase/upgrade_31_to_32.sql).Replace("`r","").TrimEnd()
+if (!$canonical.Contains($upgrade) -or !$canonical.Contains($next) -or !$canonical.Contains($latest) -or !$canonical.Contains($oauth) -or !$canonical.Contains($mailbox) -or !$canonical.Contains($emailUsage) -or !$canonical.Contains($revisions) -or !$canonical.Contains($conversation) -or !$canonical.Contains($followups) -or !$canonical.EndsWith($analytics,[StringComparison]::Ordinal)) {throw 'Schema and upgrade differ'}
 
 $name='bc03-3a3-'+[guid]::NewGuid().ToString('N')
 $root=Join-Path $env:TEMP $name
@@ -135,6 +146,20 @@ select public.begin_fit_evaluation(:'sid',:'actor',:'other',:'kept',:'job','prio
  Assert-LocalCommand
  psql @pgArgs -d upgrade_test -q -f supabase/upgrade_24_to_25.sql
  Assert-LocalCommand
+ psql @pgArgs -d upgrade_test -q -f supabase/upgrade_25_to_26.sql
+ Assert-LocalCommand
+ psql @pgArgs -d upgrade_test -q -f supabase/upgrade_26_to_27.sql
+ Assert-LocalCommand
+ psql @pgArgs -d upgrade_test -q -f supabase/upgrade_27_to_28.sql
+ Assert-LocalCommand
+ psql @pgArgs -d upgrade_test -q -f supabase/upgrade_28_to_29.sql
+ Assert-LocalCommand
+ psql @pgArgs -d upgrade_test -q -f supabase/upgrade_29_to_30.sql
+ Assert-LocalCommand
+ psql @pgArgs -d upgrade_test -q -f supabase/upgrade_30_to_31.sql
+ Assert-LocalCommand
+ psql @pgArgs -d upgrade_test -q -f supabase/upgrade_31_to_32.sql
+ Assert-LocalCommand
  $retained=psql @pgArgs -d upgrade_test -Atc $history
  Assert-LocalCommand
  if (!$prior -or $prior -ne $retained) {throw 'Migration changed evaluation history'}
@@ -147,6 +172,11 @@ select public.begin_fit_evaluation(:'sid',:'actor',:'other',:'kept',:'job','prio
    if(!$before -or $before -ne $after){throw 'Catalog changed'}
    if ($RecoveryOnly) {
      node tests/qualification-concurrency.mjs $port $database $dataDir --recovery-only
+     Assert-LocalCommand
+     continue
+   }
+   if ($EmailOnly) {
+     node tests/discovery-db.mjs $port $database $dataDir --email-only
      Assert-LocalCommand
      continue
    }
@@ -174,6 +204,20 @@ select public.begin_fit_evaluation(:'sid',:'actor',:'other',:'kept',:'job','prio
  if ($LASTEXITCODE -eq 0 -or "$again" -notmatch 'Expected schema 23') {throw 'Discovery upgrade precondition'}
  $latestAgain=psql @pgArgs -d upgrade_test -f supabase/upgrade_24_to_25.sql 2>&1
  if ($LASTEXITCODE -eq 0 -or "$latestAgain" -notmatch 'Expected schema 24') {throw 'Discovery limit upgrade precondition'}
+ $mailRepeat=psql @pgArgs -d upgrade_test -f supabase/upgrade_27_to_28.sql 2>&1
+ if ($LASTEXITCODE -eq 0 -or "$mailRepeat" -notmatch 'Expected schema 27') {throw 'Repeat upgrade 28'}
+ $mailRepeat=psql @pgArgs -d upgrade_test -f supabase/upgrade_28_to_29.sql 2>&1
+ if ($LASTEXITCODE -eq 0 -or "$mailRepeat" -notmatch 'Expected schema 28') {throw 'Repeat upgrade 29'}
+ $mailRepeat=psql @pgArgs -d upgrade_test -f supabase/upgrade_29_to_30.sql 2>&1
+ if ($LASTEXITCODE -eq 0 -or "$mailRepeat" -notmatch 'Expected schema 29') {throw 'Repeat upgrade 30'}
+ $mailRepeat=psql @pgArgs -d upgrade_test -f supabase/upgrade_30_to_31.sql 2>&1
+ if ($LASTEXITCODE -eq 0 -or "$mailRepeat" -notmatch 'Expected schema 30') {throw 'Repeat upgrade 31'}
+ $mailRepeat=psql @pgArgs -d upgrade_test -f supabase/upgrade_31_to_32.sql 2>&1
+ if ($LASTEXITCODE -eq 0 -or "$mailRepeat" -notmatch 'Expected schema 31') {throw 'Repeat upgrade 32'}
+ $oauthAgain=psql @pgArgs -d upgrade_test -f supabase/upgrade_25_to_26.sql 2>&1
+ if ($LASTEXITCODE -eq 0 -or "$oauthAgain" -notmatch 'Expected schema 25') {throw 'OAuth state upgrade precondition'}
+ $mailboxAgain=psql @pgArgs -d upgrade_test -f supabase/upgrade_26_to_27.sql 2>&1
+ if ($LASTEXITCODE -eq 0 -or "$mailboxAgain" -notmatch 'Expected schema 26') {throw 'Mailbox upgrade precondition'}
  'PASS repeated upgrade refused'
  if ($DiscoveryOnly) {return}
 

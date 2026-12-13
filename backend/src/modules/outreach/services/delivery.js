@@ -1,16 +1,28 @@
-import { scheduleChanges } from '../../followups/signals.js';
 import { randomUUID } from 'node:crypto';
 import { db } from '../../../infrastructure/database/supabase.js';
 import { ok, HttpError, findOwned } from '../../../shared/helpers.js';
-import { gmail, tokenRequest, unseal } from '../../../infrastructure/providers/gmail/client.js';
-import { compose, classifyIncoming, classifyIntent } from './message.js';
+import { gmail, refreshAccessToken, seal, unseal } from '../../../infrastructure/providers/gmail/client.js';
+import { classifyIncoming, classifyIntent } from './message.js';
 
-async function session(sid) {
+export async function session(sid) {
   const connection = ok(await db.from('mailbox_connections').select('email,gmail_refresh_cipher')
     .eq('startup_id', sid).eq('provider', 'google').eq('connected', true).maybeSingle());
   if (!connection?.gmail_refresh_cipher) throw new HttpError(409, 'Connect Gmail in Settings first.');
-  const grant = await tokenRequest({ grant_type: 'refresh_token', refresh_token: unseal(connection.gmail_refresh_cipher, sid) });
-  return { sender: connection.email, access: grant.access_token };
+  const expected_cipher=connection.gmail_refresh_cipher;
+  const operation=randomUUID();
+  const transition=async(action,extra={})=>ok(await db.rpc('gmail_mailbox_transition',{
+    sid,action,payload:{operation,expected_cipher,...extra}
+  }));
+  if(!await transition('refresh')) throw new HttpError(409,'Mailbox is changing. Try again later.');
+  let grant;
+  try { grant=await refreshAccessToken(unseal(expected_cipher,sid)); }
+  catch(error){
+    await transition(error.code==='GMAIL_REAUTH_REQUIRED'?'invalid':'release');
+    throw error;
+  }
+  const cipher=grant.refresh_token?seal(grant.refresh_token,sid):expected_cipher;
+  if(!await transition('rotate',{cipher})) throw new HttpError(409,'Mailbox changed during refresh.');
+  return { sender: connection.email, access: grant.access_token, cipher };
 }
 
 export async function send(sid, input, requestKey, parent, outreachId = parent?.outreach_id || null, job = null) {
@@ -20,48 +32,7 @@ export async function send(sid, input, requestKey, parent, outreachId = parent?.
     const draft=await findOwned('outreach',outreachId,sid,'draft_provider');
     if (draft.draft_provider==='mock') throw new HttpError(409,'Mock drafts cannot be delivered.');
   }
-  const domain = input.to.split('@').pop().toLowerCase();
-  const blocked = ok(await db.from('hunter_suppressions').select('domain').eq('domain', domain).maybeSingle());
-  const optOut = ok(await db.from('mail_observations')
-    .select('event_key,mail_messages!inner(startup_id,recipient)').eq('kind', 'REPLIED')
-    .eq('mail_messages.startup_id', sid).ilike('mail_messages.recipient', input.to.replace(/[\\%_]/g, '\\$&'))
-    .or('excerpt.ilike.unsubscribe*,excerpt.ilike.please unsubscribe*,excerpt.ilike.remove me*,excerpt.ilike.please remove me*,excerpt.ilike.stop emailing*,excerpt.ilike.please stop emailing*')
-    .limit(1).maybeSingle());
-  if (blocked || optOut) throw new HttpError(409, 'Outreach to this recipient is suppressed.');
-  const { sender, access } = await session(sid);
-  if (parent && parent.sender !== sender) throw new HttpError(409, 'Reconnect the original sending mailbox.');
-  const id = randomUUID(), token = randomUUID();
-  const base = process.env.PUBLIC_TRACKING_URL?.replace(/\/+$/, '');
-  const message = compose({ sender, recipient: input.to, subject: input.subject, body: input.body, id, token,
-    replyTo: parent?.reply_header, trackingBase: base ? base + '/api/mail/track' : null });
-  // Reserve before handing the message to Google. Retried requests cannot send it twice.
-  const payload = { id, startup_id: sid, request_key: requestKey, tracking_token: token,
-    sender, recipient: input.to, subject: input.subject, links: message.links, outreach_id: outreachId };
-  const reservation = job ? await db.rpc('reserve_followup_message',{sequence_id:job.id, lease:job.lease_id, payload})
-    : await db.from('mail_messages').insert(payload);
-  if (reservation.error?.code === '23505') {
-    return ok(await db.from('mail_messages').select('id,submission').eq('startup_id', sid).eq('request_key', requestKey).single());
-  }
-  ok(reservation);
-  let receipt;
-  try {
-    receipt = await gmail(access, 'messages/send', { raw: message.raw, ...(parent && { threadId: parent.thread_id }) });
-  } catch (error) {
-    if (job && error.providerStatus === 429) {
-      // Google explicitly rejected this attempt. Allow a later worker to reserve it again.
-      ok(await db.from('mail_messages').delete().eq('id',id).eq('startup_id',sid).eq('submission','SENDING'));
-      throw error;
-    }
-    const state = error.providerStatus && error.providerStatus < 500 ? 'SEND_FAILED' : 'DELIVERY_UNKNOWN';
-    ok(await db.from('mail_messages').update({ submission: state }).eq('id', id).eq('startup_id', sid));
-    throw new HttpError(502, state === 'SEND_FAILED' ? 'Gmail rejected the message.' : 'Submission uncertain. Check Gmail Sent before trying again.');
-  }
-  const saved = await db.from('mail_messages').update({ submission: 'SUBMITTED', gmail_id: receipt.id, thread_id: receipt.threadId })
-    .eq('id', id).eq('startup_id', sid).select('id,submission').single();
-  if (saved.error) throw new HttpError(502,'Gmail accepted the message but its receipt could not be saved. Reconcile the reserved message with Gmail Sent before any further delivery.');
-  const sent = saved.data;
-  if (!parent && outreachId) scheduleChanges.emit('changed');
-  return sent;
+  throw new HttpError(410,'Legacy submission disabled. Use an authorized accounting claim.');
 }
 
 export async function syncThread(sid, original) {
@@ -73,7 +44,7 @@ export async function syncThread(sid, original) {
   const start = messages.findIndex(m => m.id === original.gmail_id);
   if (start < 0) throw new HttpError(409, 'Original Gmail message missing from thread.');
   for (const m of messages.slice(start + 1)) {
-    if (m.labelIds?.includes('SENT')) break;
+    if (m.labelIds?.includes('SENT')) continue;
     const observation = classifyIncoming(m, original);
     if (!observation) continue;
     ok(await db.from('mail_observations').upsert({ message_id: original.id, ...observation },

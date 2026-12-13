@@ -1,3 +1,5 @@
+import {useState} from "react";
+import {post} from "../api";
 import {useFounderRead,RequestState} from "../context/FounderContext";
 import { Activity, ArrowRight, ArrowUpRight, Building2, CheckCircle2, Clock3, Compass, Mail, Sparkles, Target, Users } from "lucide-react";
 import { Link } from "react-router-dom";
@@ -6,15 +8,23 @@ import { PageHeader, Pill, StatCard } from "../components/UI";
 
 export default function Dashboard() {
   const state=usePrototype();
+  const subscription=useFounderRead('/subscriptions/current');
+  const [busy,setBusy]=useState(false),[error,setError]=useState('');
+  async function respond(path){
+    setBusy(true);
+    try{await post(path,{});subscription.retry();request.retry();}
+    catch(e){setError(e.message);}finally{setBusy(false);}
+  }
   const request=useFounderRead('/dashboard?view=founder');
   if(request.loading||request.error)return <RequestState request={request}/>;
+  const {pilot,messages,usage}=request.data;
   const {account,icp,outreach=[]}=state;
   const counts=request.data?.counts;
   const prospects=request.data?.priorityProspects??state.prospects??[];
   const activities=request.data?.activities??state.activities??[];
   const high = counts?.qualified ?? prospects.filter(p => p.score >= 70).length;
   const qualified = counts?.qualified ?? prospects.filter(p => p.score >= 70).length;
-  const selectedOutreach = counts?.withDraft ?? new Set(outreach.map(o => o.prospectId)).size;
+  const selectedOutreach=pilot?.drafts??0;
   const due = counts?.followUpsDue ?? prospects.filter(p => p.status.toLowerCase().includes("follow-up")).length;
   const contacted = counts?.contactedStage ?? prospects.filter(p => ["Contacted", "Interested", "Follow-up due", "Meeting requested", "Meeting booked"].includes(p.status) || String(p.status).toLowerCase().includes("follow-up")).length;
   const steps = [
@@ -24,14 +34,25 @@ export default function Dashboard() {
   ];
   return <div>
     <PageHeader eyebrow="FOUNDER WORKSPACE" title={`Welcome, ${account?.name?.trim() || "Founder"}.`} description={request.data?.subscription ? [state.startup?.companyName,request.data.subscription.plan_code+" · "+request.data.subscription.status,state.bookingUrl && "Booking link saved"].filter(Boolean).join(" · ") : "A clear view of who to focus on, why it matters, and what to do next."} action={<Link className="button button-primary" to="/prospects"><Sparkles size={16} /> Explore prospects</Link>} />
+    {subscription.data?.trialEligible&&!subscription.data.trialOfferDismissed&&<section className="panel">
+      <h2>Start your 15-day trial</h2>
+      <button className="button button-primary" disabled={busy} onClick={()=>respond('/subscriptions/claim-trial')}>Claim free trial</button>
+      <button className="button button-secondary" disabled={busy} onClick={()=>respond('/onboarding/dismiss-trial')}>Not now</button>
+      {error&&<p role="alert">{error}</p>}
+    </section>}
     <div className="welcome-panel"><div className="welcome-content"><div className="welcome-chip"><Sparkles size={14} /> YOUR SALES INTELLIGENCE BRIEF</div><h2>Turn your ICP into your next best conversation.</h2><p>{icp?.name || "Primary ICP"} is the current profile. Review the highest-fit accounts first, validate the context, then approve relevant outreach.</p><div className="welcome-actions"><Link to="/next-best-action" className="button button-white">View next best action <ArrowRight size={16} /></Link><Link to="/icp-builder" className="welcome-text-link">Review ICP <ArrowUpRight size={15} /></Link></div></div><div className="welcome-graphic"><div className="graphic-ring ring-a" /><div className="graphic-ring ring-b" /><div className="graphic-core"><Sparkles size={31} /></div><div className="graphic-node node-a"><Target size={16} /></div><div className="graphic-node node-b"><Users size={16} /></div><div className="graphic-node node-c"><Mail size={16} /></div></div></div>
     <div className="stats-grid">
       <StatCard label="Prospects in workspace" value={(counts?.total ?? prospects.length)} note="Researched accounts" icon={Building2} />
-      <StatCard label="Hot + High fit" value={high} note="ICP fit score of 70 or above" icon={Target} tone="violet" />
-      <StatCard label="Contacted / in conversation" value={contacted} note="Based on workflow status" icon={Mail} tone="green" />
+      <StatCard label="Qualified accounts" value={high} note="Includes provisional fit in development" icon={Target} tone="violet" />
+      <StatCard label="Contacted / in conversation" value={contacted} note="Initial messages accepted by Gmail" icon={Mail} tone="green" />
       <StatCard label="Follow-ups due" value={due} note="Review before taking action" icon={Clock3} tone="orange" />
     </div>
-    <section className="panel pilot-progress-panel"><div className="panel-heading"><div><h2>15-day pilot progress</h2><p>Workspace progress against the pilot targets.</p></div><Pill tone="blue">Pilot targets</Pill></div><div className="pilot-progress-grid"><div><div className="pilot-progress-label"><span>Accounts researched</span><strong>{(counts?.total ?? prospects.length)}/50</strong></div><div className="pilot-progress-track"><span style={{width:`${Math.min(100,(counts?.total ?? prospects.length)/50*100)}%`}}/></div></div><div><div className="pilot-progress-label"><span>Qualified accounts (score 70+)</span><strong>{qualified}/25</strong></div><div className="pilot-progress-track"><span style={{width:`${Math.min(100,qualified/25*100)}%`}}/></div></div><div><div className="pilot-progress-label"><span>Prospects with outreach drafts</span><strong>{selectedOutreach}/15</strong></div><div className="pilot-progress-track"><span style={{width:`${Math.min(100,selectedOutreach/15*100)}%`}}/></div></div></div><p className="analytics-footnote">Targets are not guarantees. Draft totals count distinct prospects.</p></section>
+    <section className="panel"><div className="panel-heading"><h2>Email submissions</h2><Link to="/outreach">Review conversations</Link></div>
+     <p>{messages.accepted} accepted by Gmail · {messages.failed} failed · {messages.uncertain} uncertain · {messages.pending} pending</p>
+     <p>Acceptance does not confirm inbox delivery. Pixel loads and link requests can be automated.</p>
+     <div className="email-editor-actions">{usage.categories.filter(c=>['initial','first','second','emails'].includes(c.category)).map(c=><Pill key={c.category}>{({initial:'Initial',first:'Follow-up 1',second:'Follow-up 2',emails:'Total'})[c.category]} · {c.remaining} remaining of {c.limit}</Pill>)}</div>
+    </section>
+    {pilot&&<section className="panel pilot-progress-panel"><div className="panel-heading"><div><h2>15-day pilot progress</h2><p>Workspace progress against the pilot targets.</p></div><Pill tone="blue">Pilot targets</Pill></div><div className="pilot-progress-grid"><div><div className="pilot-progress-label"><span>Accounts researched</span><strong>{pilot.total}/50</strong></div><div className="pilot-progress-track"><span style={{width:`${Math.min(100,pilot.total/50*100)}%`}}/></div></div><div><div className="pilot-progress-label"><span>Qualified accounts (score 70+)</span><strong>{pilot.qualified}/25</strong></div><div className="pilot-progress-track"><span style={{width:`${Math.min(100,pilot.qualified/25*100)}%`}}/></div></div><div><div className="pilot-progress-label"><span>Prospects with outreach drafts</span><strong>{selectedOutreach}/15</strong></div><div className="pilot-progress-track"><span style={{width:`${Math.min(100,selectedOutreach/15*100)}%`}}/></div></div></div><p className="analytics-footnote">Targets are not guarantees. Draft totals count distinct prospects.</p></section>}
     <div className="dashboard-grid">
       <section className="panel">
         <div className="panel-heading"><div><h2>Recommended next steps</h2><p>Move from setup to founder-approved action.</p></div><Pill tone="blue">3 steps</Pill></div>

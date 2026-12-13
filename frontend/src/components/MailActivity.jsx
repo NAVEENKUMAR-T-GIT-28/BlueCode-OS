@@ -6,7 +6,7 @@ const types = {
   CREATED: ["Draft created", Clock], GENERATED: ["Draft generated", Mail],
   APPROVED: ["Draft approved", Check], SENT: ["Email sent", Mail],
   SUBMITTED: ["Submitted to Gmail", Check], SENDING: ["Sending", Clock],
-  OPENED: ["Email opened", Mail], CLICKED: ["Link clicked", MousePointer2],
+  OPENED: ["Pixel loaded (may be automated)", Mail], CLICKED: ["Link requested (may be automated)", MousePointer2],
   REPLIED: ["Reply received", Reply], BOUNCED: ["Email bounced", AlertCircle],
   ADDRESS_NOT_FOUND: ["Address not found", AlertCircle], SEND_FAILED: ["Send failed", AlertCircle],
   DELIVERY_UNKNOWN: ["Delivery uncertain", AlertCircle],
@@ -26,7 +26,7 @@ export default function MailActivity({ record, connected, busy, dirty, refresh, 
   ];
   const matched = new Set();
   for (const message of record.mail_messages) {
-    events.push({ key:message.id, kind:message.submission, at:message.created_at, text:message.subject });
+    events.push({ key:message.id, kind:message.submission, at:message.submission==='SUBMITTED'?message.accepted_at:message.created_at, text:message.subject });
     for (const o of message.mail_observations) {
       const reply = o.kind === "REPLIED" && replies.get(o.event_key);
       if (reply) matched.add(reply.id);
@@ -62,9 +62,9 @@ export default function MailActivity({ record, connected, busy, dirty, refresh, 
           </details>}
         </div></li>;
     })}</ol>
-    {record.mail_messages.filter(m => m.thread_id).map(m => <footer key={m.id}>
+    {record.mail_messages.filter(m => m.thread_id||['SENDING','DELIVERY_UNKNOWN'].includes(m.submission)).map(m => <footer key={m.id}>
       <div><strong>{m.subject}</strong><small>{m.links?.length || 0} tracked {m.links?.length === 1 ? "link" : "links"}</small></div>
       <button className="button button-secondary" aria-label={"Sync Gmail thread for " + m.subject} disabled={busy || !connected}
-        onClick={() => run(() => post("/outreach/messages/" + m.id + "/sync", {}))}>Sync Gmail thread</button></footer>)}
+        onClick={() => run(() => post("/outreach/messages/" + m.id + "/sync", {}))}>{m.submission==='SUBMITTED'?'Sync Gmail thread':'Check Gmail Sent'}</button></footer>)}
   </section>;
 }

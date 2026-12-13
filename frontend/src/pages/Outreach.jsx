@@ -2,7 +2,7 @@ import { Mail, Paperclip, CalendarDays, Inbox, FileText, Upload, Send } from "lu
 import { useEffect, useLayoutEffect, useState, useRef } from "react";
 import { useLocation, useSearchParams } from "react-router-dom";
 import { api, post } from "../api";
-import CampaignApproval from "../components/CampaignApproval";
+import {useFounderRead,RequestState} from "../context/FounderContext";
 import { usePrototype } from "../context/PrototypeContext";
 import MailActivity from "../components/MailActivity";
 import { PageHeader, Pill } from "../components/UI";
@@ -36,8 +36,9 @@ function Conversation({ record, mailbox, refresh, onSubmission }) {
   const editable = ["draft", "drafted", "needs review"].includes(record.status.toLowerCase());
   const attachmentEditable = mock;
   const dirty = subject !== record.subject || body !== record.body || JSON.stringify(attachments)!==JSON.stringify(record.attachments??[]);
-  const contacts = record.prospects?.decision_makers || [];
-  const contact = record.decision_maker_id ? contacts.find(c => c.id === record.decision_maker_id) : contacts.find(c => c.is_primary) || contacts[0];
+  const revision=record.outreach_draft_revisions?.filter(r=>r.stage===0).sort((a,b)=>b.revision-a.revision)[0];
+  const contact={email:revision?.recipient};
+  const change=(action,extra={})=>post('/outreach/revisions',{revisionId:revision.id,action,...extra});
   const recipientEmail = contact?.email?.trim() || "";
   const hasValidRecipient = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(recipientEmail);
   const isApproved = /^approved\b/i.test(record.status || "");
@@ -68,13 +69,7 @@ function Conversation({ record, mailbox, refresh, onSubmission }) {
     if (!window.confirm(`Send this approved email to ${recipientEmail}?`)) return;
     sendingRef.current = true;
     try {
-      await run(() => post("/outreach/messages/" + record.id + "/sync", {
-        action: "send",
-        confirm: true,
-        to: recipientEmail,
-        subject: record.subject,
-        body: record.body,
-      }));
+      await run(()=>change('enqueue',{confirm:true}));
     } finally {
       sendingRef.current = false;
     }
@@ -101,13 +96,11 @@ function Conversation({ record, mailbox, refresh, onSubmission }) {
     {startup.portfolioUrl&&<p>{startup.portfolioLinkName||"Portfolio"}: <a href={startup.portfolioUrl} target="_blank" rel="noreferrer">{startup.portfolioUrl}</a></p>}
     <strong>Selected for this email ({attachments.length})</strong>{attachments.map((doc,i)=><div className="bc-file" key={doc.id||i}><FileText size={18} className="bc-file-icon"/><span className="bc-file-description">{doc.name}</span>{attachmentEditable&&<button type="button" className="button button-secondary" onClick={()=>setAttachments(a=>a.filter((_,j)=>i!==j))}>Remove</button>}</div>)}{!attachments.length&&<p>No attachments selected.</p>}{fileError&&<p role="alert">{fileError}</p>}</section>
     <div className="email-editor-actions">
-      {editable && <>
-        {(mock || import.meta.env.DEV) && <button className="button button-secondary" disabled={busy || (!mock && (dirty || Boolean(record.draft_generated_at)))} onClick={() => run(() => post("/outreach/ai/generate/" + record.id, {}))}>{mock ? "Generate sample email" : "Generate draft"}</button>}
-        <button className="button button-secondary" disabled={busy || !dirty || !subject.trim() || !body.trim()} onClick={() => run(() => api(url, {method:"PATCH", body:JSON.stringify(mock ? {subject, body, attachments} : {subject, body})}))}>Save draft</button>
-        <button className="button button-primary" disabled={busy || (!mock && dirty) || !subject.trim() || !body.trim()} title={!mock && dirty ? "Save the draft before approving" : undefined} onClick={() => {if(!window.confirm("Approve this email for campaign review?"))return;run(() => record.isSample ? post(url+'/approve',{subject,body,attachments,version:record.version}) : api(url,{method:'PATCH',body:JSON.stringify(mock ? {subject,body,attachments,status:'approved'} : {status:'approved'})}));}}>{record.isSample?'Approve sample':(mock ? 'Approve for campaign' : 'Approve draft')}</button>
-        {import.meta.env.VITE_USE_MOCK === "true" && <button className="button button-secondary" disabled={busy} onClick={()=>{if(window.confirm("Reject this draft? It will not be sent."))run(()=>api(url,{method:"PATCH",body:JSON.stringify({status:"rejected"})}));}}>Reject email</button>}
+      {revision&&editable&&<>
+       <button className="button button-secondary" disabled={busy||!dirty} onClick={()=>run(()=>change('edit',{subject,body}))}>Save revision</button>
+       <button className="button button-primary" disabled={busy||dirty} onClick={()=>run(()=>change('approve'))}>Approve revision {revision.revision}</button>
       </>}
-      {import.meta.env.VITE_USE_MOCK === "true" && ["approved","queued","rejected"].includes(record.status) && <button className="button button-secondary" disabled={busy} onClick={()=>run(()=>api(url,{method:"PATCH",body:JSON.stringify({status:"draft"})}))}>{record.status==="rejected"?"Reopen draft":"Revoke approval"}</button>}
+      {revision&&['approved','queued'].includes(record.status)&&<button className="button button-secondary" disabled={busy} onClick={()=>run(()=>change('revoke'))}>Revoke approval</button>}
       {!mock && isApproved && <>
         <button type="button" className="button button-primary" disabled={busy || !canSend} title={sendBlockReason || undefined} onClick={handleSend}>
           <Send size={16} /> {busy ? "Sending…" : "Send Email"}
@@ -124,10 +117,25 @@ function Conversation({ record, mailbox, refresh, onSubmission }) {
 }
 
 export default function Outreach() {
-  const { selectedPlan, refreshProspects } = usePrototype();
+  const [pageNumber,setPageNumber]=useState(1);
+  const leads=useFounderRead('/decision-makers?page='+pageNumber);
+  const [selected,select]=useState({});
+  const [generating,generate]=useState(false);
+  const [instructions,setInstructions]=useState('');
+  async function createDrafts(){
+   generate(true);setError('');
+   try{
+    const selections=Object.values(selected);
+    const batch=await post('/outreach/generate',{selections,instructions,requestKey:crypto.randomUUID()});
+    const saved=batch.items.filter(x=>x.id);
+    if(saved.length)setParams({id:saved[0].id});
+    if(saved.length!==selections.length)setError(saved.length+' of '+selections.length+' drafts saved. Check history before retrying.');
+    select({});setVersion(v=>v+1);
+   }catch(e){setError(e.message);}finally{generate(false);}
+  }
   const [params, setParams] = useSearchParams();
   const location = useLocation();
-  const [campaignReady, setCampaignReady] = useState(false);
+  const [campaignReady, setCampaignReady] = useState(true);
   const lastScroll = useRef(null);
   const [offset, setOffset] = useState(0);
   const [page, setPage] = useState({outreach:[], total:0});
@@ -139,8 +147,7 @@ export default function Outreach() {
   const [error, setError] = useState("");
   const requestedProspect = params.get("prospectId") || params.get("prospect");
   const id = params.get("id") || (!requestedProspect ? page.outreach[0]?.id : null);
-  useEffect(()=>{if(!requestedProspect)return;let active=true;api('/outreach?limit=1&prospect_id='+encodeURIComponent(requestedProspect)).then(async r=>active && (r.outreach[0]||(await post('/outreach',{prospect_id:requestedProspect})).outreach)).then(r=>{if(active)setParams({id:r.id,review:"1"},{replace:true});}).catch(e=>{if(active)setError(e.message);});return()=>{active=false;};},[requestedProspect,setParams]);
-  useEffect(() => { api("/integrations/status").then(({email}) => setMailbox(email)).catch(e => setError(e.message)); }, []);
+  useEffect(()=>{api('/mail/auth/status').then(setMailbox).catch(e=>setError(e.message));},[]);
   useEffect(() => {
     let active = true;
     api("/outreach?limit=" + limit + "&offset=" + offset).then(value => { if (active) setPage(value); })
@@ -169,7 +176,7 @@ export default function Outreach() {
   },[id,record?.id,params,location.key,campaignReady]);
   function paginate(next) { setRecord(null); setPage({outreach:[],total:page.total}); setParams({}); setOffset(next); }
   async function disconnect() {
-    if (!window.confirm("Disconnect Gmail from this workspace?")) return;
+    if (!window.confirm("Disconnect Gmail and revoke project access? Reconnecting requires support review.")) return;
     setDisconnecting(true);
     setError("");
     try {
@@ -183,7 +190,24 @@ export default function Outreach() {
     {mailbox?.connected && <button type="button" className="button button-secondary" disabled={disconnecting} onClick={disconnect}>
       {disconnecting ? "Disconnecting…" : "Disconnect Gmail"}
     </button>}</div>}/>
-    <CampaignApproval key={version} onLayoutReady={setCampaignReady} plan={selectedPlan} onChange={()=>setVersion(v=>v+1)} />
+    <section className="panel email-editor">
+     <div className="panel-heading"><h2>Qualified prospects</h2><Pill>{Object.keys(selected).length} / 10</Pill></div>
+     <RequestState request={leads}/>
+     {leads.data?.items.map(row=><label key={row.id}>{row.company} · {row.mode==='full'?'Qualified':'Provisional fit'}
+      <select className="input" disabled={generating||(!selected[row.id]&&Object.keys(selected).length>=10)} value={selected[row.id]?.contactId||''} onChange={e=>{
+       const next={...selected};
+       if(e.target.value)next[row.id]={evaluationId:row.evaluation_id,contactId:e.target.value};else delete next[row.id];
+       select(next);
+      }}><option value="">Select a recipient</option>{row.contacts.map(c=><option key={c.id} value={c.id}>{c.name} · {c.email}</option>)}</select>
+     </label>)}
+     {!leads.loading&&!leads.data?.items.length&&<p>No eligible contacts on this page.</p>}
+     <label>Instructions<textarea className="input" maxLength={1500} value={instructions} onChange={e=>setInstructions(e.target.value)}/></label>
+     <div className="email-editor-actions">
+      <button className="button button-secondary" disabled={pageNumber<=1} onClick={()=>setPageNumber(pageNumber-1)}>Previous</button>
+      <button className="button button-secondary" disabled={!leads.data||pageNumber*leads.data.limit>=leads.data.total} onClick={()=>setPageNumber(pageNumber+1)}>Next</button>
+      <button className="button button-primary" disabled={generating||!Object.keys(selected).length||mock} onClick={createDrafts}>{generating?'Generating…':'Generate drafts'}</button>
+     </div>
+    </section>
     
     {error && <p role="alert">{error}</p>}
     <div className="outreach-layout"><section className="panel draft-list-panel">
@@ -195,7 +219,7 @@ export default function Outreach() {
       {offset+limit < page.total && <button className="button button-secondary" onClick={() => paginate(offset+limit)}>Next</button>}
       {mailbox?.configured && !mailbox.connected && <button className="button button-primary" onClick={() => startGmailConnection().catch(e=>setError(e.message))}>Connect Gmail</button>}
     </section>
-    {id && record?.id === id && <Conversation key={record.id + record.updated_at} record={record} mailbox={mailbox} refresh={() => setVersion(v => v+1)}
+    {id && record?.id === id && <Conversation key={record.id + record.status + version} record={record} mailbox={mailbox} refresh={() => setVersion(v => v+1)}
       onSubmission={({synced, message}) => setNotice({id, text: synced ? "" : message.submission === "SUBMITTED"
         ? "Gmail accepted the email."
         : message.submission === "SEND_FAILED"

@@ -1,3 +1,4 @@
+import {Router} from 'express';
 import { z } from 'zod';
 import { db } from '../../infrastructure/database/supabase.js';
 import { wrap,parse,ok,HttpError } from '../../shared/helpers.js';
@@ -32,18 +33,19 @@ async function resolve(sid,ref){
 
 export function mountReads(router,projection){
   function get(path,handler,projected=false){
+    if(router===analytics&&!['/dashboard','/reports','/pipeline'].includes(path))return;
     router.get(path,...(projected?[projection]:[]),requireAuth,wrap(async(req,res)=>res.json(await handler(req.user.startupId,req))));
   }
-  get('/dashboard',async sid=>{
-    const [summary,priorityProspects,activities,due,subscription]=await Promise.all([counts(sid),
-      scoped('founder_prospect_cards','id,company,person,role,score',sid).eq('priority','Hot').order('score',{ascending:false}).order('id').limit(3).then(ok),
-      scoped('activities','id,title,detail,created_at',sid).order('created_at',{ascending:false}).order('id',{ascending:false}).limit(4).then(ok),
-      scoped('follow_ups','id',sid,{head:true,count:'exact'}).eq('status','pending').lte('due_at',new Date().toISOString()),
-      db.from('subscriptions').select('plan_code,status,ends_at').eq('startup_id',sid).order('created_at',{ascending:false}).order('id',{ascending:false}).limit(1).maybeSingle().then(ok)]);
-    ok(due);
-    const {total,qualified,withDraft,contactedStage,followUpStage}=summary;
-    return {counts:{total,qualified,withDraft,contactedStage,followUpStage,followUpsDue:due.count},subscription,priorityProspects,activities};
-  },true);
+  get('/dashboard',async(sid,req)=>{
+    const actor=req.user.id;
+    const [overview,leads,activities,subscription]=await Promise.all([
+      db.rpc('email_overview',{sid,actor,kind:'dashboard'}).then(ok),
+      db.rpc('read_discovery',{sid,actor,options:{development:['development','test'].includes(process.env.NODE_ENV??'development'),view:'leads',page:1,limit:3}}).then(ok),
+      scoped('activities','id,title,detail,created_at',sid).order('created_at',{ascending:false}).limit(4).then(ok),
+      scoped('subscriptions','plan_code,status,ends_at',sid).order('started_at',{ascending:false}).limit(1).maybeSingle().then(ok)
+    ]);
+    return {...overview,subscription,activities,priorityProspects:leads.items.map(l=>({id:l.id,company:l.company,score:l.final_score??l.exact_fit_score,person:l.contacts[0]?.name,role:l.contacts[0]?.position}))};
+  });
   for(const [path,leads] of [['/prospects',false],['/leads',true]]){
     get(path,async(sid,req)=>{
       const d=parse(filters,req.query);
@@ -81,7 +83,7 @@ export function mountReads(router,projection){
     const query=scoped('founder_contacts','id,prospectId,company,industry,person,role,email,score,isPrimary,verification',sid,{count:'exact'});
     const [list,summary]=await Promise.all([page(search(query,['company','person','role','email'],d.q).order('company').order('id'),d),
       db.rpc('founder_contact_counts',{p_startup:sid}).then(ok)]);
-    return {...list,summary};
+    return {...list,summary:{...summary,meetingsBooked:null}};
   });
 
   get('/pipeline',async(sid,req)=>{
@@ -110,19 +112,8 @@ export function mountReads(router,projection){
   });
   get('/reports',async(sid,req)=>{
     const d=parse(z.object({type:z.enum(['pilot','monthly']).default('pilot'),period:z.coerce.number().int().min(1).max(90).default(30)}),req.query);
-    const [trial,sub]=await Promise.all([scoped('subscriptions','status,started_at,ends_at',sid).eq('plan_code','trial')
-      .order('started_at').order('id').limit(1).maybeSingle().then(ok),subscription(sid)]);
-    const day=86400000, now=Date.now(),start=trial?Date.parse(trial.started_at):null;
-    const pilotEnd=start===null?null:start+15*day;
-    const eligibility={pilotReportReady:!!(trial&&trial.status!=='cancelled'&&pilotEnd<=now&&Date.parse(trial.ends_at)>=pilotEnd-60000),
-      monthlyReportReady:false,monthlyReason:'Completed paid months cannot be verified from subscription records.'};
-    const from=d.type==='pilot'?start:now-d.period*day;
-    const to=d.type==='pilot'?pilotEnd:now;
-    const period={from:from===null?null:new Date(from).toISOString(),to:to===null?null:new Date(to).toISOString()};
-    const ready=d.type==='pilot'?eligibility.pilotReportReady:eligibility.monthlyReportReady;
-    const [summary,quota,usage]=await Promise.all([ready?db.rpc('founder_report',{p_startup:sid,p_from:period.from,p_to:period.to}).then(ok):null,
-      db.from('plans').select(planFields).eq('code',d.type==='pilot'?'trial':sub?.plan_code??'').maybeSingle().then(ok),
-      ready?db.rpc('allowance_usage',{tenant:sid,since_at:period.from,until_at:period.to}).then(ok):null]);
-    return {reportType:d.type,period,eligibility,summary,quota,usage,selectedPlan:sub?.plan_code??null};
+    return ok(await db.rpc('email_overview',{sid,actor:req.user.id,kind:d.type}));
   });
 }
+export const analytics=Router();
+mountReads(analytics);

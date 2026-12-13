@@ -136,17 +136,17 @@ export default function App() {
         element={<RequireAuth><FlowGate><BookingSetup /></FlowGate></RequireAuth>}
       />
       <Route element={<RequireAuth><FlowGate><AppLayout /></FlowGate></RequireAuth>}>
-        <Route path="/dashboard" element={<OnboardingHome />} />
+        <Route path="/dashboard" element={<Dashboard />} />
         <Route path="/plans-pricing" element={<PlansPricing />} />
         <Route path="/prospects" element={<Discovery key="prospects" view="prospects" />} />
         <Route path="/prospects/:id" element={<Discovery key="history" view="history" />} />
         <Route path="/leads" element={<Discovery key="leads" view="leads" />} />
         <Route path="/decision-makers" element={<Discovery key="decision-makers" view="decision-makers" />} />
-        <Route path="/outreach" element={<OnboardingHome unavailable="Outreach" />} />
-        <Route path="/follow-ups" element={<OnboardingHome unavailable="FollowUps" />} />
+        <Route path="/outreach" element={<Outreach />} />
+        <Route path="/follow-ups" element={<FollowUps />} />
         <Route path="/next-best-action" element={<OnboardingHome unavailable="NextBestAction" />} />
-        <Route path="/pipeline" element={<OnboardingHome unavailable="Pipeline" />} />
-        <Route path="/reports" element={<OnboardingHome unavailable="Reports" />} />
+        <Route path="/pipeline" element={<Pipeline />} />
+        <Route path="/reports" element={<Reports />} />
         <Route path="/settings" element={<SettingsPage />} />
       </Route>
 

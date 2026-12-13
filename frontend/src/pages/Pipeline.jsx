@@ -473,8 +473,8 @@ export default function Pipeline() {
           <MetricCard
             icon={CalendarCheck}
             label="Meetings booked"
-            value={metrics.meetingsBooked}
-            description="Confirmed meetings only"
+            value={metrics.meetingsBooked??'Unavailable'}
+            description="No verified meeting integration"
             tone="green"
           />
 

@@ -329,7 +329,7 @@ function normalizeCaptureColors(doc) {
           </button>
         </div>
 
-        {reportType === "monthly" && (
+        {!live && reportType === "monthly" && (
           <label className="reports-period">
             Period
             <select
@@ -461,7 +461,7 @@ function normalizeCaptureColors(doc) {
             <div>
               <span>Prospects recorded</span>
               <strong>{stats.total}</strong>
-              <small>{live ? "Created in report period" : "Illustrative records"}</small>
+              <small>{live ? "Discovered in report period" : "Illustrative records"}</small>
             </div>
 
             <div>
@@ -478,7 +478,7 @@ function normalizeCaptureColors(doc) {
 
             <div>
               <span>Meetings booked</span>
-              <strong>{stats.booked}</strong>
+              <strong>{stats.booked??"Unavailable"}</strong>
               <small>Recorded pipeline stage</small>
             </div>
           </div>
@@ -506,7 +506,7 @@ function normalizeCaptureColors(doc) {
           <div className="report-detail-grid">
             <div className="report-detail-card">
               <span>ICP fit rate</span>
-              <strong>{pct(stats.qualified, stats.total)}</strong>
+              <strong>{live?(stats.fitRate==null?'Unavailable':stats.fitRate+'%'):pct(stats.qualified,stats.total)}</strong>
               <small>
                 Prospects scoring 70+ / all recorded prospects
               </small>
@@ -597,13 +597,13 @@ function normalizeCaptureColors(doc) {
 
           <div className="report-detail-grid">
             <div className="report-detail-card">
-              <span>Drafts awaiting review</span>
+              <span>Companies with generated drafts</span>
               <strong>{stats.drafts}</strong>
               <small>Drafts are not counted as sent</small>
             </div>
 
             <div className="report-detail-card">
-              <span>Queued / approved items</span>
+              <span>Email reservations</span>
               <strong>{stats.queued}</strong>
               <small>
                 Not evidence of a real email send
@@ -635,6 +635,7 @@ function normalizeCaptureColors(doc) {
           </div>
 
           <p className="report-small-note">
+            {live&&<>Gmail accepted {stats.submitted} messages including initial outreach to {stats.contacted} companies. {stats.opened} messages registered pixel loads and {stats.clicked} registered link requests. These may be automated. </>}
             Email delivery, bounce rate, reply rate and positive
             reply rate should be calculated only from verified
             provider events. Submission alone does not verify delivery.
@@ -657,13 +658,13 @@ function normalizeCaptureColors(doc) {
             <div>
               <CalendarDays size={19} />
               <span>Meeting requested</span>
-              <strong>{stats.requested}</strong>
+              <strong>{stats.requested??"Unavailable"}</strong>
             </div>
 
             <div>
               <CalendarCheck size={19} />
               <span>Meeting booked</span>
-              <strong>{stats.booked}</strong>
+              <strong>{stats.booked??"Unavailable"}</strong>
             </div>
 
             <div>
@@ -782,6 +783,7 @@ function normalizeCaptureColors(doc) {
             <div>
               <span>Second follow-up allowance</span>
               <strong>{allowance('secondFollowUps')}</strong>
+              {live&&<p>Total emails including replies · {allowance('emails')}</p>}
             </div>
           </div>
 

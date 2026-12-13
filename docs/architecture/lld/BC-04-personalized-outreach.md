@@ -1,5 +1,11 @@
 # BlueCode OS — BC-04 Personalized Outreach
 
+## Approved email accounting policy — 13 December 2026
+
+Each outgoing submission requires explicit Founder authorization and active entitlement. Reserve one total email unit. Initial, F1 and F2 also reserve their own category. A manual reply in an existing conversation consumes only the total. Receiving a reply consumes nothing. Settle once on Gmail acceptance. Retain uncertain reservations. A newly authorized follow-up uses the current period after renewal. Reconcile earlier reservations against their original period.
+
+Only the server may apply a verified Gmail direct incremental cost of ₹0 for the configured project. Block live dispatch if pricing is unknown. Account separately for AI and infrastructure. The plan catalog is unchanged.
+
 **Version:** 1.0 | **Status:** Design baseline; implementation pending | **Date:** 2026-12-12
 
 **Target:** `docs/architecture/lld/BC-04-personalized-outreach.md`
@@ -346,7 +352,7 @@ Use BC-07 authoritative plan/subscription records; do not hardcode UI allowances
 | Confirmed failed send | No additional AI | Release unused reservation |
 | Uncertain send | No additional AI | Hold reservation |
 
-Reserve category and total capacity atomically against active cycle; concurrent operations cannot overspend. Settle once on acceptance; track reservation cycle identity and reconcile even after expiry. Provider cost and quota units are separate; unknown cost not zero. Reuse existing usage accounting/operation-key mechanism after audit. No client-side accounting. Manual replies and cross-cycle follow-up policy pending BC-07; do not silently classify them as initial emails.
+Reserve category and total capacity atomically against active cycle; concurrent operations cannot overspend. Settle once on acceptance; track reservation cycle identity and reconcile even after expiry. Provider cost and quota units are separate; unknown cost not zero. Reuse existing usage accounting/operation-key mechanism after audit. No client-side accounting. Manual replies consume one total unit only. Reserve newly authorized follow-ups against the current active period and settle in-flight receipts against their original period.
 
 ### 9.2 Security and operational controls
 

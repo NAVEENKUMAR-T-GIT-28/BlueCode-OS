@@ -1,4 +1,5 @@
 
+import MailboxSettings from "../components/MailboxSettings";
 import { useState } from "react";
 import {
   ArrowUpRight,
@@ -300,6 +301,7 @@ export default function SettingsPage() {
               <Pill>Prototype</Pill>
             </div>
           </section>
+          {!demo && <MailboxSettings />}
         </aside>
       </div>
 

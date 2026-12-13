@@ -1,5 +1,11 @@
 # BC-05 — Follow-up & Reply Management
 
+## Approved email accounting policy — 13 December 2026
+
+Each outgoing submission requires explicit Founder authorization and active entitlement. Reserve one total email unit. Initial, F1 and F2 also reserve their own category. A manual reply in an existing conversation consumes only the total. Receiving a reply consumes nothing. Settle once on Gmail acceptance. Retain uncertain reservations. A newly authorized follow-up uses the current period after renewal. Reconcile earlier reservations against their original period.
+
+Only the server may apply a verified Gmail direct incremental cost of ₹0 for the configured project. Block live dispatch if pricing is unknown. Account separately for AI and infrastructure. The plan catalog is unchanged.
+
 **Low-level design | 2026-12-12 | Implementation baseline**
 
 Repository destination: `docs/architecture/lld/BC-05-followup-reply-management.md`
@@ -79,7 +85,7 @@ Use shared workspace sequential queue (one active send across outreach and follo
 | Second follow-up | 200 | 100 | 200 | 400 |
 | Total sequence emails | 600 | 300 | 600 | 1200 |
 
-Charge category and total only on confirmed Gmail acceptance, using BC-07 entitlement period. Do not transfer unused category allowances. AI costs follow shared accounting and internal cap. Manual conversation reply accounting remains a BC-07 decision. Batch actions are not committed: preserve existing individual interaction; only reuse batch capabilities if already supported and confirmed, never exceed BC-04 limit of ten.
+Charge category and total only on confirmed Gmail acceptance, using BC-07 entitlement period. Do not transfer unused category allowances. AI costs follow shared accounting and internal cap. Manual conversation replies require active entitlement and consume one total unit only. Incoming replies are free. Batch actions are not committed: preserve existing individual interaction; only reuse batch capabilities if already supported and confirmed, never exceed BC-04 limit of ten.
 
 Reuse open/click/bounce/reply tracking. Gmail acceptance is not inbox delivery; tracking observations do not prove human engagement. Calendly clicks do not establish bookings.
 

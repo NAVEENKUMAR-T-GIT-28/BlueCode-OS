@@ -61,8 +61,11 @@ export function classifyIncoming(message, original) {
   if (/^(mailer-daemon|postmaster)@/i.test(from) && /(?:\b5\.\d\.\d\b|undeliverable|delivery failed|address not found)/i.test(content + ' ' + headers.subject)) {
     kind = /5\.1\.1|address not found/i.test(content) ? 'ADDRESS_NOT_FOUND' : 'BOUNCED';
   } else if (from === original.recipient.toLowerCase()) {
+    if (/^auto-(submitted|generated|replied)/i.test(headers['auto-submitted']||'')||headers['x-autoreply']) return null;
+    if (/out of office|automatic reply|auto.reply/i.test(headers.subject||'')||
+        (headers['auto-submitted']&&!/^no$/i.test(headers['auto-submitted']))) throw new Error('Ambiguous automatic reply');
     kind = 'REPLIED';
-  } else return null;
+  } else throw new Error('Ambiguous Gmail thread sender');
   return { kind, event_key: message.id, provider_message_id: message.id, excerpt: (text[1] || text[0]).slice(0, 4000),
     observed_at: new Date(Number(message.internalDate)).toISOString(), reply_header: headers['message-id'] || null };
 }

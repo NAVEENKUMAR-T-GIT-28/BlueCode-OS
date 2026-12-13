@@ -1,20 +1,24 @@
 import { Router } from "express";
 import { z } from "zod";
 import { db } from "../../../infrastructure/database/supabase.js";
-import { requireAuth } from "../../../core/middleware/auth.js";
-import { wrap, parse, ok, HttpError, findOwned, uuidParams, uuid, logActivity } from "../../../shared/helpers.js";
+import { requireAuth,requireRole } from "../../../core/middleware/auth.js";
+import { wrap, parse, ok, HttpError, findOwned, uuidParams, uuid } from "../../../shared/helpers.js";
 
-import delivery from "./delivery.js";
-import {generateDraft,draftStatuses} from "../services/generation.js";
+import {generateBatch} from '../services/batches.js';
+import {revision,deliverQueued,conversation} from '../services/submission.js';
+import {syncThread} from '../services/delivery.js';
+import {reconcile} from '../services/reconcile.js';
 
-const r = Router();
-r.use(requireAuth);
-r.use(delivery);
+const r=Router();
+r.use(requireAuth,requireRole('owner'),(req,res,next)=>{
+ res.set('Cache-Control','no-store');
+ if(req.method!=='GET'&&req.get('X-CSRF-Token')!=='bluecode-browser')return next(new HttpError(403,'CSRF header required'));
+ next();
+});
 r.param("id", (req, res, next) => uuidParams("id")(req, res, next));
 
-const str = (n) => z.string().trim().max(n).nullable().optional();
 
-const details = "*, followup_sequences(status), prospects(company,decision_makers(id,name,email,is_primary)), outreach_replies(*), follow_ups(*), mail_messages(id,recipient,subject,links,submission,created_at,thread_id,mail_observations(event_key,kind,excerpt,observed_at))";
+const details = "id,created_at,updated_at,approved_at,draft_generated_at,status,subject,body,decision_maker_id,draft_provider, outreach_draft_revisions(id,revision,stage,recipient,context_snapshot,approved_at), followup_sequences(status), prospects(company), outreach_replies(*), follow_ups(*), mail_messages(id,recipient,subject,links,submission,accepted_at,created_at,thread_id,mail_observations(event_key,kind,excerpt,observed_at))";
 
 r.get("/", wrap(async (req, res) => {
   const { limit, offset, prospect_id, status } = parse(z.object({
@@ -35,7 +39,7 @@ r.get("/", wrap(async (req, res) => {
 r.get("/:id", wrap(async (req, res) => {
   const sid = req.user.startupId;
   const result = await db.from("outreach").select(details).eq("id", req.params.id).eq("startup_id", sid)
-    .eq("prospects.startup_id", sid).eq("prospects.decision_makers.startup_id", sid)
+    .eq("prospects.startup_id", sid).eq("outreach_draft_revisions.startup_id",sid)
     .eq("mail_messages.startup_id", sid).eq("outreach_replies.startup_id", sid)
     .eq("follow_ups.startup_id", sid).eq("followup_sequences.startup_id", sid).maybeSingle();
   const outreach = ok(result);
@@ -43,58 +47,33 @@ r.get("/:id", wrap(async (req, res) => {
   res.json({ outreach });
 }));
 
-const createSchema = z.object({
-  prospect_id: uuid, decision_maker_id: uuid.nullable().optional(),
-  subject: z.string().trim().max(300).default(""), body: z.string().max(10000).default(""),
-  draft_provider: str(50), draft_model: str(100)
-});
-r.post("/", wrap(async (req, res) => {
-  const d = parse(createSchema, req.body);
-  const prospect = await findOwned("prospects", d.prospect_id, req.user.startupId, "id,company");
-  if (d.decision_maker_id) {
-    const contact = await findOwned("decision_makers", d.decision_maker_id, req.user.startupId, "id,prospect_id");
-    if (contact.prospect_id !== prospect.id) throw new HttpError(400, "Decision maker must belong to the selected prospect");
-  }
-  const row = ok(await db.from("outreach").insert({
-    prospect_id: d.prospect_id, decision_maker_id: d.decision_maker_id,
-    subject: d.subject, body: d.body, startup_id: req.user.startupId
-  }).select().single());
-  logActivity(req.user.startupId, req.user.id, "Outreach draft created", prospect.company, "mail", prospect.id);
-  res.status(201).json({ outreach: row });
+r.post('/generate',wrap(async(req,res)=>res.status(201).json(await generateBatch(db,req.user,req.body))));
+const change=z.discriminatedUnion('action',[
+ z.object({revisionId:uuid,action:z.literal('edit'),subject:z.string().trim().min(1).max(200).regex(/^[^\r\n]+$/),body:z.string().trim().min(1).max(20000)}).strict(),
+ ...['approve','revoke'].map(action=>z.object({revisionId:uuid,action:z.literal(action)}).strict()),
+ z.object({revisionId:uuid,action:z.literal('enqueue'),confirm:z.literal(true)}).strict()
+]);
+r.post('/revisions',wrap(async(req,res)=>{
+ const {action,...payload}=parse(change,req.body);
+ if(action==='enqueue'){
+  const existing=ok(await db.from('mail_messages').select('id,submission,accepted_at')
+   .eq('startup_id',req.user.startupId).eq('draft_revision_id',payload.revisionId).maybeSingle());
+  if(existing)return res.json({message:existing,synced:false});
+ }
+ const saved=await revision(req.user,action,payload);
+ if(action==='enqueue'){
+  const message=await deliverQueued(req.user,saved.revisionId);
+  return res.json({...saved,status:'sent',message,synced:false});
+ }
+ res.json(saved);
 }));
-
-async function updateDraft(req, changes) {
-  let q = db.from("outreach").update(changes).eq("id", req.params.id)
-    .eq("startup_id", req.user.startupId).in("status", draftStatuses);
-  if (changes.status === "approved") q = q.neq("subject", "").neq("body", "");
-  const row = ok(await q.select().maybeSingle());
-  if (!row) {
-    await findOwned("outreach", req.params.id, req.user.startupId, "id");
-    throw new HttpError(409, "Only drafts can be changed. Approval requires a subject and body.");
-  }
-  return row;
-}
-
-r.patch("/:id", wrap(async (req, res) => {
-  if (req.body?.status === "approved") {
-    parse(z.object({ status: z.literal("approved") }).strict(), req.body);
-    return res.json({ outreach: await updateDraft(req, { status: "approved", approved_at: new Date().toISOString() }) });
-  }
-  const changes = parse(z.object({ subject: z.string().trim().min(1).max(200),
-    body: z.string().trim().min(1).max(10000) }).partial().strict()
-    .refine(value => Object.keys(value).length > 0, "Provide a subject or body."), req.body);
-  res.json({ outreach: await updateDraft(req, changes) });
+r.post('/messages/:id/sync',wrap(async(req,res)=>{
+ const input=parse(z.union([z.object({}).strict(),z.object({action:z.literal('reply'),confirm:z.literal(true),
+  requestId:uuid,eventKey:z.string().min(1).max(200),body:z.string().trim().min(1).max(10000)}).strict()]),req.body);
+ if(input.action==='reply')return res.json({message:await conversation(req.user,req.params.id,input)});
+ const parent=await findOwned('mail_messages',req.params.id,req.user.startupId);
+ if(['SENDING','DELIVERY_UNKNOWN'].includes(parent.submission))return res.json(await reconcile(req.user,parent));
+ await syncThread(req.user.startupId,parent);
+ res.json({synced:true});
 }));
-
-r.post("/ai/generate/:id", wrap(async (req, res) => {
-  const controller=new AbortController();
-  const cancel=()=>controller.abort();
-  res.once('close',cancel);
-  try {
-    if (res.destroyed) cancel();
-    const outreach=await generateDraft(db,req.user,req.params.id,undefined,controller.signal);
-    if (!res.destroyed) res.json({outreach});
-  } finally { res.off('close',cancel); }
-}));
-
 export default r;

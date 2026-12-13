@@ -324,6 +324,13 @@ git tag checkpoint/bc-03-runtime-reconciliation
 git status --short
 ```
 
+#### Final safety review — supersedes the earlier local gate
+
+- Only submission.js calls Gmail send. Disabled the unmounted legacy helper. Initial and follow-up claims check BC-07 and approved revisions. Manual replies require confirmation and incoming evidence. The undeployed 29→30 candidate and canonical schema now block different request IDs on the same thread during SENDING or DELIVERY_UNKNOWN. Independently review the updated hash above. No other migration changed.
+- Worker restart uses persisted authorization and lease checks. An existing attempt requires matching receipt evidence before settlement. Follow-up generation rejects missing or mock providers before persistence. Initial mock drafts remain blocked by email_accounting. Failed sync and ambiguous senders block follow-up delivery. Review in Gmail, pause or cancel, then resync after resolution. No override. A reply after the final check cannot recall an external call.
+- Per-workspace batch request uniqueness and AI operation keys protect identical retries. A new key is a new request. For interrupted batches inspect saved drafts and ledger before authorizing missing selections. No automatic recovery. Keep revocation uncertainty blocked under the Sprint 1 procedure. Focused BC-03 through BC-07 review only.
+- PostgreSQL -EmailOnly exit 0 on populated and fresh paths including fresh-ID retry before and after uncertainty, later settlement, repeat refusal and cleanup. Focused lifecycle, outreach and follow-up tests 25/25. Syntax 125/125. Single full run with dotenv disabled reported 138 entries, 136 passed, one guarded skip and one module-load failure in error-mapping.test.js (missing Supabase URL). With fixture URL and key, error mapping and follow-up worker passed 14/14 including mock rejection. No second full run. Prior build and OpenAPI evidence retained.
+
 ### Phase 05 acceptance still open
 
 References below use [BC-03 LLD](architecture/lld/BC-03-ai-intelligence.md) §§1–13 and [HLD](architecture/HLD.md) §§5–7, 10.2 and 11. “Now” means feasible after approval, using local fixtures. Keep the recorded development passes above. Close only the missing evidence. No approved confidence cutoff, partial-match rubric, new provider or model-quality target is implied.
@@ -422,3 +429,191 @@ git status --short
 - Targeted Node tests: readiness, discovery contract and worker suites passed 14/14. Disposable DB discovery fixture passed on both installation paths, including tenant/ICP checks and qualification/DM accounting. Temporary loopback cluster was stopped and its verified temporary directory removed. No full regression rerun; the previously tracked seven failures remain unchanged.
 - Recovery limitation remains explicit: if a worker dies after AI settlement but before `finish_fit_evaluation`, the job pauses for reconciliation because the model result is not durably stored. Current controls prevent blind inference redispatch and duplicate qualification allowance use, but do not automatically complete this evaluation. Resume requires an approved reconciliation path; no output reconstruction or cross-cycle policy is inferred here.
 - Local migration gate: `upgrade_24_to_25.sql` passes disposable upgrade and fresh-install verification. Hosted Supabase remains untouched; hosted schema 23 still needs the separately reviewed 23→24 and 24→25 migrations in sequence. No production migration approval implied.
+
+### BC-01 Sprint 1 Gmail lifecycle — local schema 26
+- Added `upgrade_25_to_26.sql` and appended the same SQL to canonical `01_schema.sql`; readiness now expects schema 26. The migration adds durable OAuth state records (one-way state digest, Founder/workspace/session binding, expiry, one-use deletion and service-role-only access) and mailbox reauthorization state. Existing schema 21–25 migrations and catalog values were preserved.
+- OAuth callback consumes the matching persisted state atomically before code exchange; checks signed state, session, origin and active Founder; rejects expiry, replay and concurrent state reuse. Reconnect requires verified Google identity, retains the prior encrypted refresh token only for the same still-usable connected mailbox, and rejects incomplete initial grants or unsafe mailbox replacement. Disconnect requests provider revocation and retains historical mailbox identity. Refresh calls are coalesced in-process; invalid grants mark the mailbox disconnected and needing reauthorization. Settings/callback UI reports status and errors without enabling outreach dispatch.
+- Disposable local PostgreSQL 18.6 verification: `pwsh -NoProfile -File backend/scripts/verify-qualification.ps1 -DiscoveryOnly` exited 0. Populated schema-21 history upgraded through schema 26; canonical fresh schema 26 installed; both paths passed OAuth expiry, tenant/Founder/session binding, replay protection, independent-session simultaneous consumption and insertion, discovery ceiling, interrupted-settlement recovery, catalog integrity, existing discovery/qualification protections, and repeat-upgrade refusal. Temporary loopback cluster stopped; verified temporary directory absent. Hosted Supabase and actual environment files were not accessed.
+- Gmail targeted tests: `node --test tests/gmail-lifecycle.test.js tests/gmail-recovery.test.js` — 5/5 passed, including wrong-session rejection before exchange, denial-state consumption, first-time missing-refresh rejection, same-account reconnect, changed-account rejection, disconnect/revocation, tenant-bound encryption and coalesced concurrent refresh. Backend `node scripts/check.js` passed syntax for 117 JavaScript files; `node --test tests/app-import.test.js` passed 1/1. `node scripts/validate-openapi.js` passed; `node --test tests/openapi.test.js tests/core-readiness.test.js` passed 5/5. Frontend `npm run build` passed.
+- Final full regression: `node --test tests/*.test.js` exited 1 with 130 total, 122 passed, 7 failed and 1 skipped. The seven failures are the same tracked baseline set (six `followup-worker.test.js` legacy cases and one `outreach-email.test.js` legacy contract); no additional failure appeared. Compared with the recorded baseline of 124 total, 116 passed, 7 failed and 1 skipped, the six added passing tests are Gmail lifecycle/recovery coverage. The one skipped tenant repository test remains skipped. Failure assertions were not removed or weakened. Follow-up and outreach repairs remain assigned to BC-05/BC-04.
+- **Sprint 1 local implementation complete; independent review/migration approval gate remains.** Hosted schema is not changed by this work. Before any rollout, independently review `upgrade_25_to_26.sql` and canonical schema/readiness alignment, then separately authorize applying the migration to hosted schema 25. Live OAuth, real credentials, messages, hosted migration and production Gmail behavior remain unverified. No commit or tag was created.
+
+### Sprint 1B candidate (local verification pending)
+Mailbox transition RPC serializes begin, consume, finalize and disconnect per workspace; consumed state remains until completion/cancellation/expiry. Refresh persistence compares the original encrypted credential. Disconnect is local-only in this candidate to avoid delayed Google revocation invalidating a replacement grant. This is a behavior change requiring owner approval and does not close the BC-04 remote revocation requirement. No hosted rollout authorized. Database and full regression verification remain pending.
+
+### Email Sprint 1 — local lifecycle verification
+- Owner baseline 131/123/7/1 supersedes the earlier 130-test run. The earlier six-test increase included five Gmail cases. Preserved Sprint 1B 25→26 (5053C656982CC6B8BA78B124B2455A788F637243DB98045BCF3C0B926A0647C4). Added 26→27 (3881CABF07826682F052CFCCC0FA6900565DA5F31F3E7B3B7D471609ECAD43CF). Hosted last confirmed 25. Verify version before any separately authorized deployment.
+- PostgreSQL serializes refresh claims across instances. A minute lease fences stale responses. Reconnect verifies prior mailbox and retains rotated refresh tokens. Disconnect erases local credentials before one revocation attempt. Cancellation without credentials can restart immediately. Google revocation affects the project and can propagate asynchronously (https://developers.google.com/identity/protocols/oauth2/web-server#tokenrevoke). No SQL lock recalls an external call.
+- Recovery proposal pending owner acceptance. After provider acknowledgement, independently verify removal in Google Account connections, check workspace, disconnected state and matching operation, then a DB operator can call public.confirm_gmail_removal(workspace_uuid, revocation_uuid) once. Lost acknowledgement or crash remains blocked pending provider evidence and independent intervention. No timeout release or blind retry. Never expose this helper to app roles.
+- From root, pwsh -NoProfile -File backend/scripts/verify-qualification.ps1 -DiscoveryOnly exit 0 on local PostgreSQL 18.6 populated and fresh through 27. Confirmed finish, cancellation, revoked session, identity, contention, expired lease, stale writes, operator permissions, replay, history, catalog and cleanup. node --test backend/tests/gmail-lifecycle.test.js backend/tests/gmail-recovery.test.js backend/tests/core-readiness.test.js backend/tests/openapi.test.js backend/tests/app-import.test.js passed 13/13 including mocked remote errors and pre-dispatch disconnect. Backend node scripts/check.js 117 passed and node scripts/validate-openapi.js passed. Frontend npm run build passed. Corrected fixture rate limiting via independent instances, mock state ordering, duplicate fixture name and SQL delimiter after failed runs. No hosted or live provider checks.
+
+### Email Sprint 2 — BC-07 local accounting foundation
+- Added 27→28 (417A864ECB798AEC9D0F49CD1B0368157D2AD50566840553951C5CF4F1297488), canonical and readiness 28. email_accounting and subscriptions/email.js reuse reserve_allowance, settle_allowance, subscription_one_live and usage_events. Dispatch claims are never automatically reclaimed. Failed settlement needs non-submission evidence. Unknown actual cost remains null and can be reconciled.
+- pwsh -NoProfile -File backend/scripts/verify-qualification.ps1 -EmailOnly passed both local paths including Starter 100+100+100, duplicate reservations, competing claims, expiry, held uncertainty, late acceptance, duplicate receipt, wrong actor, grants, repeat refusal, preserved catalog and cleanup. Fixed paid fixture default trialing and Windows line endings. node --test backend/tests/email-accounting.test.js backend/tests/core-readiness.test.js backend/tests/openapi.test.js passed 7/7. OpenAPI structure passed. No UI contract change. This is the internal ledger gate only. Delivery integration remains with Sprint 3. BC-04 §349 and BC-05 §82 leave manual conversation replies and cross-cycle policy unresolved. No live Gmail cost assumed.
+
+## Approved email accounting policy — 13 December 2026
+
+Each outgoing submission requires explicit Founder authorization and active entitlement. Reserve one total email unit. Initial, F1 and F2 also reserve their own category. A manual reply in an existing conversation consumes only the total. Receiving a reply consumes nothing. Settle once on Gmail acceptance. Retain uncertain reservations. A newly authorized follow-up uses the current period after renewal. Reconcile earlier reservations against their original period.
+
+Only the server may apply a verified Gmail direct incremental cost of ₹0 for the configured project. Block live dispatch if pricing is unknown. Account separately for AI and infrastructure. The plan catalog is unchanged.
+
+### Email Sprint 3 — outreach integration progress
+- Local 28→29 (8A86383F3C404054AA20594752CE247456352D38CCA89062CFC4E048A72E0F67) passed -DiscoveryOnly on both paths including stale edit, exact approval, cancellation, competing claims, uncertain then confirmed submission and domain restriction. 29→30 (0DC5F6128E231973BD1A9048D0457766CB8E46711CCC956DE1528D7F5C58D6BD) passed -EmailOnly on both paths including total-only replies and aggregate exhaustion. Cleanup passed. Gmail zero-cost activation requires separately verified server configuration GMAIL_VERIFIED_ZERO_COST_CLIENT_ID matching GOOGLE_CLIENT_ID. No actual config changed.
+- node --test backend/tests/outreach-email.test.js backend/tests/outreach-runtime.test.js backend/tests/gmail-recovery.test.js backend/tests/openapi.test.js backend/tests/core-readiness.test.js passed 14/14. Outreach regression migrated from obsolete bearer auth and unauthenticated callbacks to session cookies, CSRF, PKCE and exact revision. AI correctly rejected an unprovided test link, now inserted by explicit edit. Original thread, incoming reply, suppression, tracking aliases and duplicate checks retained. Founder npm run build passed. Remaining integration checks include restart handling and follow-up dispatch. No live providers used.
+
+### Email Sprint 4 — BC-05 local verification
+- 30→31 (1360EA6CACF3A1D59B323D24BF684C40FD0D0DC5AA082BCE4AD35BB88B1DCCAD) -EmailOnly and -DiscoveryOnly passed upgrade/fresh, cleanup, competing leases, original mailbox/thread checks, stale lease denial, two explicit sends and current period after renewal. Active worker requires separate process node scripts/email-worker.js. Do not start against live data during local verification.
+- node --test backend/tests/followup-worker.test.js backend/tests/followups.test.js backend/tests/openapi.test.js backend/tests/outreach-email.test.js backend/tests/core-readiness.test.js passed 26/26. Worker uses workspace identity instead of fabricating a browser session. Existing approval-triggered sending and draft expiry assertions were superseded by explicit send authorization, mandatory thread reread, indefinite due status and the second follow-up before final check per BC-05. Retained unsubscribe, suppression, bounce, mailbox error, receipt recovery and no-resend assertions. Automatic reply headers excluded, ambiguity blocks dispatch. No real Gmail acceptance claimed.
+
+### Email Sprint 5 and consolidated local gate — 13 December 2026
+
+Schema 32 adds workspace dashboard, pipeline and pilot reporting from committed observations, receipts, reply intent and allowance usage. Distinct message counts limit repeated pixel and link events. Gmail acceptance is submission only. Opens can be automated. A booking link does not establish a meeting. Meeting counts remain unavailable. Monthly reports stay locked pending verified paid-cycle evidence. Pipeline booking-link recognition compares against the current configured URL and can miss older links.
+
+- The approved policy above supersedes earlier pending BC-07 decisions. Manual replies use total only. Incoming mail is free. No paid activation, plan change or automatic renewal. Only configure GMAIL_VERIFIED_ZERO_COST_CLIENT_ID after verifying the Gmail project and direct incremental price. An unknown price blocks dispatch.
+- The local gate passed. Hosted rollout and live acceptance remain closed. Draft generation runs sequentially in the initiating request, up to ten selected contacts. Interrupted generation may leave a partial batch. Inspect persisted revisions and AI usage before any explicit retry. No automatic regeneration. Mock provider tests use injection and the mock UI blocks real generation and sending. Production AI provider validation is outstanding. Reply intent uses rules. Review ambiguous mail manually. Approval and send are separate individual actions.
+- Worker polling requires separate deployment of backend/scripts/email-worker.js and approved timing configuration. Workspace claims serialize submissions. The polling interval is not a global rate limit. No worker was started against live data. A stopped sequence releases only an unclaimed reservation. Reconciliation requires unique matching Sent evidence including envelope, subject, Message-ID and thread where known. Automatic and manual recovery both read the original scoped ledger cost. No blind resend.
+- PostgreSQL 18.6 with synthetic data and simulated roles passed populated upgrade and fresh install, grant checks, catalog, history, duplicate migration rejection and cleanup. DiscoveryOnly passed through 32 before the last stop trigger. EmailOnly passed both paths after the trigger including unclaimed release. These checks do not test hosted PostgREST, hosted roles or Google.
+- Combined focused tests 40/40. After correcting the follow-up worker's missing cost field, node --test tests/followup-worker.test.js tests/outreach-email.test.js passed 11/11. Final syntax 125/125, OpenAPI structure passed. Backend regression from 131 total, 123 passed, 7 failed, 1 skipped to 139 total, 138 passed, 0 failed, 1 skipped. The tenant repository integration test requires explicit RUN_DB_INTEGRATION and database credentials. Kept off to avoid hosted access. Frontend production build passed, 1871 modules, main chunk 517.27 kB warning. No browser, PDF or live provider acceptance claimed.
+
+#### Migration order and SHA-256
+
+Hosted last reported at 25. After separate authorization, verify actual version, backup and recovery, pause dispatch, check exact file bytes and apply only the next matching incremental migration in order. Stop on any discrepancy. Verify version after each, then catalog, grants, readiness and PostgREST relationships before enabling traffic. Never apply the fresh schema over existing data.
+
+```text
+upgrade_25_to_26.sql 5053C656982CC6B8BA78B124B2455A788F637243DB98045BCF3C0B926A0647C4
+upgrade_26_to_27.sql 3881CABF07826682F052CFCCC0FA6900565DA5F31F3E7B3B7D471609ECAD43CF
+upgrade_27_to_28.sql 417A864ECB798AEC9D0F49CD1B0368157D2AD50566840553951C5CF4F1297488
+upgrade_28_to_29.sql 8A86383F3C404054AA20594752CE247456352D38CCA89062CFC4E048A72E0F67
+upgrade_29_to_30.sql 0DC5F6128E231973BD1A9048D0457766CB8E46711CCC956DE1528D7F5C58D6BD
+upgrade_30_to_31.sql 1360EA6CACF3A1D59B323D24BF684C40FD0D0DC5AA082BCE4AD35BB88B1DCCAD
+upgrade_31_to_32.sql CB79EADE630E66172E5D8C6A2AC413D79DD03528F61D5FB54F746A9D816A1477
+```
+
+#### Independent local verification in PowerShell
+
+Use a fixture-only shell with local PostgreSQL 18. The discovery path also exercises email. Use -EmailOnly in its place for a narrower check.
+
+```powershell
+Set-Location 'C:\Users\navee\Downloads\Bluecode-OS'
+git diff --check
+pwsh -NoProfile -File backend/scripts/verify-qualification.ps1 -DiscoveryOnly
+Push-Location backend
+$env:RUN_DB_INTEGRATION='false'
+$env:DOTENV_CONFIG_PATH='NUL'
+$env:SUPABASE_URL='https://fixture.invalid'
+$env:SUPABASE_SERVICE_ROLE_KEY='fixture'
+node scripts/check.js
+node scripts/validate-openapi.js
+node --test tests/gmail-*.test.js tests/email-accounting.test.js tests/outreach-*.test.js tests/follow*.test.js tests/core-readiness.test.js tests/openapi.test.js tests/app-import.test.js
+node --test tests/*.test.js
+Pop-Location
+Push-Location frontend
+npm run build
+Pop-Location
+```
+
+#### Separately authorized live acceptance
+
+1. Keep delivery disabled and the worker stopped. Verify OAuth redirect, scopes, consent, encryption and session configuration with a designated test Founder and mailbox. Inspect only sanitized state.
+2. Cancel and restart consent, connect, check mailbox identity and refresh. Reject replay, another session and different-account replacement. Reconnect the same account without losing a usable encrypted credential.
+3. With explicit test account revocation approval, disconnect, check local invalidation and remote removal. Follow Sprint 1 operator confirmation above. If uncertain, keep reconnect blocked. Verify reconnect after confirmed removal.
+4. Only after separate send authorization and pricing verification, use a controlled recipient. Verify exact revision approval, one submission, one allowance settlement, tracking and incoming reply stop. Exercise both follow-up stages on a separate unanswered thread with a new Founder action for each. Check reports, historical access and cross-workspace denial. Never resend to diagnose uncertain delivery.
+
+#### Proposed checkpoint inventory
+
+38 modified and 18 new files including inherited work. No removals. One atomic checkpoint keeps canonical SQL, readiness, OpenAPI, UI and tests together. Review all paths and contents before staging. The following PowerShell is for separate owner authorization only. No Git writes performed.
+
+```powershell
+$paths = @(
+  'backend/docs/openapi.json' # modified
+  'backend/scripts/verify-qualification.ps1' # modified
+  'backend/src/bootstrap/modules.js' # modified
+  'backend/src/core/readiness.js' # modified
+  'backend/src/infrastructure/providers/gmail/client.js' # modified
+  'backend/src/modules/followups/fields.js' # modified
+  'backend/src/modules/followups/routes.js' # modified
+  'backend/src/modules/followups/worker.js' # modified
+  'backend/src/modules/followups/workflow.js' # modified
+  'backend/src/modules/founder/reads.js' # modified
+  'backend/src/modules/integrations/routes/mailAuth.js' # modified
+  'backend/src/modules/outreach/routes/index.js' # modified
+  'backend/src/modules/outreach/routes/tracking.js' # modified
+  'backend/src/modules/outreach/services/delivery.js' # modified
+  'backend/src/modules/outreach/services/message.js' # modified
+  'backend/supabase/01_schema.sql' # modified
+  'backend/tests/app-import.test.js' # modified
+  'backend/tests/core-readiness.test.js' # modified
+  'backend/tests/discovery-db.mjs' # modified
+  'backend/tests/followup-worker.test.js' # modified
+  'backend/tests/followups.test.js' # modified
+  'backend/tests/openapi.test.js' # modified
+  'backend/tests/outreach-email.test.js' # modified
+  'docs/BLUECODE_IMPLEMENTATION_PLAN.md' # modified
+  'docs/architecture/HLD.md' # modified
+  'docs/architecture/lld/BC-04-personalized-outreach.md' # modified
+  'docs/architecture/lld/BC-05-followup-reply-management.md' # modified
+  'docs/architecture/lld/BC-07-subscription-billing-management.md' # modified
+  'frontend/src/App.jsx' # modified
+  'frontend/src/components/MailActivity.jsx' # modified
+  'frontend/src/components/MailboxSettings.jsx' # modified
+  'frontend/src/pages/Dashboard.jsx' # modified
+  'frontend/src/pages/FollowUps.jsx' # modified
+  'frontend/src/pages/GmailCallback.jsx' # modified
+  'frontend/src/pages/Outreach.jsx' # modified
+  'frontend/src/pages/Pipeline.jsx' # modified
+  'frontend/src/pages/Reports.jsx' # modified
+  'frontend/src/pages/SettingsPage.jsx' # modified
+  'backend/scripts/email-worker.js' # new
+  'backend/src/ai/runtime/outreach.js' # new
+  'backend/src/modules/outreach/services/batches.js' # new
+  'backend/src/modules/outreach/services/reconcile.js' # new
+  'backend/src/modules/outreach/services/submission.js' # new
+  'backend/src/modules/subscriptions/email.js' # new
+  'backend/supabase/upgrade_25_to_26.sql' # new
+  'backend/supabase/upgrade_26_to_27.sql' # new
+  'backend/supabase/upgrade_27_to_28.sql' # new
+  'backend/supabase/upgrade_28_to_29.sql' # new
+  'backend/supabase/upgrade_29_to_30.sql' # new
+  'backend/supabase/upgrade_30_to_31.sql' # new
+  'backend/supabase/upgrade_31_to_32.sql' # new
+  'backend/tests/email-accounting.test.js' # new
+  'backend/tests/email-db.mjs' # new
+  'backend/tests/gmail-lifecycle.test.js' # new
+  'backend/tests/gmail-recovery.test.js' # new
+  'backend/tests/outreach-runtime.test.js' # new
+)
+if ((git branch --show-current) -ne 'main' -or (git rev-parse --short=7 HEAD) -ne '38c1490') { throw 'Review baseline' }
+if (git diff --cached --name-only) { throw 'Review index' }
+if (Compare-Object $paths @(git status --short -uall | ForEach-Object { $_.Substring(3) })) { throw 'Review inventory' }
+git add -- $paths
+if ($LASTEXITCODE) { throw 'Staging failed' }
+git diff --cached --check
+if ($LASTEXITCODE) { throw 'Review staged changes' }
+git diff --cached
+# Only after approving the staged diff
+git commit -m "Integrate Gmail lifecycle, email accounting, outreach, follow-ups and reporting through schema 32"
+if ($LASTEXITCODE) { throw 'Commit failed' }
+git tag -a checkpoint/email-local-schema-32 -m "Local email verification through schema 32"
+git status --short
+```
+
+### Schema 32 deployment and acceptance - 13 December 2026
+
+- Hosted Supabase upgraded sequentially from schema 25 to 32.
+- All seven migration version checks passed.
+- OAuth state table and application RPC access restrictions verified.
+- Subscription plan catalog preserved.
+- Final backend regression: 141 total, 140 passed, 0 failed,
+  1 intentional database integration skip.
+- Backend syntax and OpenAPI validation passed.
+- Backend health and database readiness passed.
+- Founder frontend navigation and empty-state acceptance passed.
+- Live Gmail OAuth connection and persisted connection status
+  after browser reload verified.
+- OAuth conflict protection observed during an outstanding
+  connection attempt; subsequent connection succeeded.
+- Database recovery backup skipped by explicit owner decision.
+- Live email delivery, remote revocation, populated analytics,
+  live allowance settlement and follow-up worker acceptance remain open.
+- No production release, remote push or stable branch promotion.
+

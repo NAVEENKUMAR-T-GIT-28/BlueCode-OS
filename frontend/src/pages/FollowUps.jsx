@@ -35,18 +35,21 @@ async function loadStage(stage, isActive) {
 function Sequence({ row, stage, changed }) {
   const [expanded,setExpanded]=useState(false);
   const [first,setFirst]=useState(row.first_body);
-  const [second,setSecond]=useState(row.second_body||"");
+  const [second,setSecond]=useState(row.final_body||"");
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState("");
   const prospect=row.outreach.prospects;
   const person=(prospect.decision_makers||[]).find(c=>c.email?.toLowerCase()===row.original.recipient.toLowerCase());
   const active=isActiveStage(row,stage);
+  const dirty=stage===1?first!==row.first_body:second!==row.final_body;
   async function update(action) {
+    if(action==='send'&&!window.confirm('Send this approved follow-up to '+row.original.recipient+'?'))return;
     setBusy(true);setError("");
     try {
       await api('/follow-ups/'+row.id,{method:'PATCH',body:JSON.stringify({action,
-        ...(['edit','approve'].includes(action) && {...(stage===1?{first_body:first}:{second_body:second})})})});
-      changed(action==='approve'?'Follow-up approved in preview. No email sent.':'Sequence updated.');
+        stage,revisionId:row.revision_id,body:action==='edit'?(stage===1?first:second):undefined,
+        requestId:action==='generate'?crypto.randomUUID():undefined,confirm:action==='send'?true:undefined})});
+      changed(action==='approve'?'Follow-up approved. No email sent.':'Sequence updated.');
     } catch(e){setError(e.message);} finally {setBusy(false);}
   }
   return <article className="panel bc-follow-card" style={{padding:18}}><div className="followup-row" style={{padding:0,border:0,boxShadow:'none',flexWrap:'wrap'}}><div className="followup-status-icon"><Clock size={20}/></div><div className="followup-main"><div className="followup-title"><strong>{prospect.company}</strong><Pill tone={stageStatus(row,stage)==='Replied'?'green':stageStatus(row,stage)==='Queued'?'high':stageStatus(row,stage)==='Cancelled'?'low':'blue'}>{stageStatus(row,stage)}</Pill></div><p>{stageStatus(row,stage)==='Queued'?`Follow-up ${stage} · Scheduled ${date(row.next_at)}`:`Follow-up ${stage} · ${stageStatus(row,stage)}`}</p><div className="followup-sub"><span><Mail size={15}/>{row.original.subject}</span><span>{person?.name || row.original.recipient}</span></div></div><Link className="button button-secondary" to={'/outreach?id='+encodeURIComponent(row.outreach_id)+'&review=1'}><ArrowRight size={16}/> View prospect</Link><button className="button button-secondary" aria-expanded={expanded} onClick={()=>setExpanded(v=>!v)}>{expanded?'Hide details':active?'Manage':'View details'}</button></div>{expanded&&<div style={{borderTop:'1px solid #cbd5e1',marginTop:16,paddingTop:16}}>
@@ -58,8 +61,12 @@ function Sequence({ row, stage, changed }) {
     {stage === 2 && <label>Follow-up 2<textarea className="input" disabled={!active||busy} value={second} onChange={e=>setSecond(e.target.value)}/></label>}
     {stage === 1 && <label>Follow-up 1<textarea className="input" value={first} disabled={!active || row.stage!==1 || busy} onChange={e=>setFirst(e.target.value)}/></label>}
     {active && <div className="email-editor-actions">
-      <button className="button button-secondary" disabled={busy || !(stage===1?first:second).trim() || (stage===1?first===row.first_body:second===(row.second_body||""))} onClick={()=>update('edit')}>Save changes</button>
-      {!row.approved && row.status==='due' && <button className="button button-primary" disabled={busy || !(stage===1?first:second).trim()} onClick={()=>update('approve')}>Approve follow-up</button>}
+      {row.status==='due'&&!row.send_revision&&<>
+       <button className="button button-secondary" disabled={busy||dirty} onClick={()=>update('generate')}>Generate draft</button>
+       <button className="button button-secondary" disabled={busy||!dirty||!(stage===1?first:second).trim()} onClick={()=>update('edit')}>Save changes</button>
+       <button className="button button-primary" disabled={busy||dirty||!row.revision_id} onClick={()=>update(row.approved?'send':'approve')}>{row.approved?'Send follow-up':'Approve follow-up'}</button>
+      </>}
+      {row.send_revision&&<p>Send requested. Refresh for the latest status.</p>}
       <button className="button button-secondary" disabled={busy} onClick={()=>update(row.status==='paused'?'resume':'pause')}>{row.status==='paused'?'Resume':'Pause'}</button>
       <button className="button button-secondary" disabled={busy} onClick={()=>update('cancel')}>Cancel sequence</button></div>}
     {(error || row.last_error) && <p role="alert">{error || row.last_error}</p>}
@@ -76,10 +83,10 @@ export default function FollowUps() {
         if(active)setData({rows,status,stage});}).catch(e=>{if(active)setError(e.message);});
     return ()=>{active=false;};
   },[stage,version]);
-  const visible = data?.stage === stage ? data.rows.filter(row => filter === 'History' ? !isActiveStage(row,stage) && (stage===1 || Number(row.stage)===2) : isActiveStage(row,stage) && (filter === 'All' || stageStatus(row,stage)===filter)) : [];
+  const visible = data?.stage === stage ? data.rows.filter(row => filter === 'History' ? !isActiveStage(row,stage) && (stage===1 || Number(row.stage)>=2) : isActiveStage(row,stage) && (filter === 'All' || stageStatus(row,stage)===filter)) : [];
   return <div><PageHeader eyebrow="PENDING QUEUES" title="Follow-ups" description="Manage two follow-up stages, review replies and stop sequences when appropriate."
     action={<button className="button button-secondary" onClick={()=>{setOffset(0);reload(v=>v+1);}}>Refresh queues</button>}/>
-    <div className="bc-follow-note"><p><strong>Follow-up 1:</strong> 3 business days after initial outreach · <strong>Follow-up 2:</strong> 5 business days after the first reminder.</p><p>Only prospects without replies enter the active queue. Sequences stop after a reply, booking or opt-out.</p></div>
+    <div className="bc-follow-note"><p>Review each reminder when due. Approval alone never sends it.</p><p>Only prospects without replies enter the active queue. Sequences stop after a reply, booking or opt-out.</p></div>
     <section className="panel followup-controls">
       <div role="group" aria-label="Follow-up stage">
         {[1,2].map(value => <button key={value} aria-pressed={stage === value}

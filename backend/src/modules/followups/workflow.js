@@ -10,14 +10,12 @@ export async function advance(sequence, io, now = Date.now) {
   if (Date.parse(sequence.next_at) > now()) return;
   const inspection = await io.inspect();
   if (inspection.stop) return io.save({ status:inspection.stop, next_at:null });
-  if (stage >= 2 || (sequence.review_until && Date.parse(sequence.review_until) <= now())) {
-    return io.save({status:'completed_no_reply', next_at:null});
+  if(stage===3)return io.save({status:'completed_no_reply',next_at:null});
+  if(!sequence.approved||!sequence.send_revision||sequence.send_revision!==sequence.revision_id){
+    return io.save({status:'due',next_at:schedule(new Date(now()).toISOString(),config.delays[1]),review_until:null});
   }
-  if (!sequence.approved) {
-    const deadline = schedule(new Date(now()).toISOString(), config.delays[1]);
-    return io.save({status:'due', parent_message_header:inspection.previous?.reply_header, review_until:deadline, next_at:deadline});
-  }
-  const submittedAt = await io.deliver(inspection);
-  return io.save({stage:2, status:'waiting', first_sent_at:submittedAt, review_until:null,
-    next_at:schedule(submittedAt, config.delays[1])});
+  const submittedAt=await io.deliver(inspection);
+  return io.save({stage:stage+1,status:'waiting',approved:false,send_revision:null,revision_id:null,
+    [stage===1?'first_sent_at':'second_sent_at']:submittedAt,review_until:null,
+    next_at:schedule(submittedAt,config.delays[1])});
 }

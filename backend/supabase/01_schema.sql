@@ -3062,3 +3062,677 @@ begin
 end $$;
 create or replace function public.bluecode_schema_version() returns integer language sql stable security invoker set search_path=pg_catalog,public,pg_temp as $$ select 25 $$;
 commit;
+
+-- Durable, short-lived Gmail OAuth state. Existing mailbox data is untouched.
+begin;
+set local search_path=pg_catalog,public,pg_temp;
+do $$ begin if public.bluecode_schema_version() is distinct from 25 then raise exception 'Expected schema 25'; end if; end $$;
+create table public.gmail_oauth_states (
+ startup_id uuid not null references public.startups(id) on delete cascade,
+ provider text not null check (provider='google'),
+ founder_id uuid not null,
+ session_id uuid not null,
+ state_hash text not null check (length(state_hash)=64),
+ origin text not null,
+ expires_at timestamptz not null,
+ created_at timestamptz not null default clock_timestamp(),
+ primary key(startup_id,provider)
+);
+alter table public.mailbox_connections add column reauth_required boolean not null default false;
+alter table public.gmail_oauth_states enable row level security;
+revoke all on public.gmail_oauth_states from public,anon,authenticated;
+grant select,insert,delete on public.gmail_oauth_states to service_role;
+create index gmail_oauth_states_expiry on public.gmail_oauth_states(expires_at);
+-- Serialize mailbox lifecycle transitions without holding locks across Google requests.
+alter table public.gmail_oauth_states add column consumed boolean not null default false;
+create function public.gmail_mailbox_transition(sid uuid, action text, payload jsonb default '{}'::jsonb)
+returns boolean language plpgsql security invoker set search_path=pg_catalog,public,pg_temp as $$
+declare st public.gmail_oauth_states%rowtype; mb public.mailbox_connections%rowtype;
+begin
+ perform 1 from public.startups where id=sid for update;
+ if not found then return false; end if;
+ if action='disconnect' then
+  delete from public.gmail_oauth_states where startup_id=sid and provider='google';
+  update public.mailbox_connections set connected=false,reauth_required=false,gmail_refresh_cipher=null,updated_at=clock_timestamp() where startup_id=sid and provider='google';
+  return true;
+ end if;
+ select * into st from public.gmail_oauth_states where startup_id=sid and provider='google' for update;
+ if action='begin' then
+  if st.state_hash is not null and st.expires_at>clock_timestamp() then return false; end if;
+  delete from public.gmail_oauth_states where startup_id=sid and provider='google';
+  insert into public.gmail_oauth_states(startup_id,provider,founder_id,session_id,state_hash,origin,expires_at)
+  values(sid,'google',(payload->>'founder_id')::uuid,(payload->>'session_id')::uuid,payload->>'state_hash',payload->>'origin',clock_timestamp()+interval '10 minutes');
+  return true;
+ end if;
+ if st.state_hash is null or st.state_hash is distinct from payload->>'state_hash' then return false; end if;
+ if action='cancel' then
+  delete from public.gmail_oauth_states where startup_id=sid and provider='google'; return true;
+ end if;
+ if st.expires_at<=clock_timestamp() or st.founder_id is distinct from (payload->>'founder_id')::uuid or st.session_id is distinct from (payload->>'session_id')::uuid or st.origin is distinct from payload->>'origin' then return false; end if;
+ if action='consume' then
+  if st.consumed then return false; end if;
+  update public.gmail_oauth_states set consumed=true where startup_id=sid and provider='google'; return true;
+ end if;
+ if action<>'finish' or not st.consumed then return false; end if;
+ perform 1 from public.founder_sessions s join public.users u on u.id=s.user_id and u.startup_id=s.startup_id join public.startups w on w.id=s.startup_id
+ where s.id=st.session_id and s.user_id=st.founder_id and s.startup_id=sid and s.revoked_at is null and s.expires_at>clock_timestamp() and u.role='owner' and w.status='active' for share of s,u;
+ if not found then return false; end if;
+ select * into mb from public.mailbox_connections where startup_id=sid and provider='google' for update;
+ if mb.email is not null and lower(mb.email) is distinct from lower(payload->>'email') then return false; end if;
+ if mb.gmail_refresh_cipher is distinct from payload->>'expected_cipher' then return false; end if;
+ if coalesce(payload->>'cipher','')='' or coalesce(payload->>'email','')='' then return false; end if;
+ insert into public.mailbox_connections(startup_id,provider,email,connected,reauth_required,gmail_refresh_cipher,updated_at)
+ values(sid,'google',payload->>'email',true,false,payload->>'cipher',clock_timestamp())
+ on conflict(startup_id,provider) do update set email=excluded.email,connected=true,reauth_required=false,gmail_refresh_cipher=excluded.gmail_refresh_cipher,updated_at=excluded.updated_at;
+ delete from public.gmail_oauth_states where startup_id=sid and provider='google';
+ return true;
+end $$;
+revoke all on function public.gmail_mailbox_transition(uuid,text,jsonb) from public,anon,authenticated;
+grant execute on function public.gmail_mailbox_transition(uuid,text,jsonb) to service_role;
+create or replace function public.bluecode_schema_version() returns integer language sql stable security invoker set search_path=pg_catalog,public,pg_temp as $$ select 26 $$;
+commit;
+begin;
+set local search_path=pg_catalog,public,pg_temp;
+do $$ begin if public.bluecode_schema_version() is distinct from 26 then raise exception 'Expected schema 26'; end if; end $$;
+alter table public.mailbox_connections
+ add column refresh_claim uuid,
+ add column refresh_until timestamptz,
+ add column revocation_id uuid,
+ add column revocation_acknowledged boolean not null default false;
+create or replace function public.gmail_mailbox_transition(sid uuid, action text, payload jsonb default '{}'::jsonb)
+returns boolean language plpgsql security invoker set search_path=pg_catalog,public,pg_temp as $$
+declare st public.gmail_oauth_states%rowtype; mb public.mailbox_connections%rowtype;
+begin
+ perform 1 from public.startups where id=sid for update;
+ if not found then return false; end if;
+ select * into mb from public.mailbox_connections where startup_id=sid and provider='google' for update;
+ if mb.revocation_id is not null then
+  if action='ack_revoke' and mb.revocation_id=(payload->>'operation')::uuid then
+   update public.mailbox_connections set revocation_acknowledged=true where startup_id=sid and provider='google';
+   return true;
+  end if;
+  return false;
+ end if;
+ if action='disconnect' then
+  if mb.gmail_refresh_cipher is distinct from payload->>'expected_cipher' then return false; end if;
+  if mb.gmail_refresh_cipher is not null and payload->>'operation' is null then return false; end if;
+  update public.mailbox_connections set refresh_claim=null,refresh_until=null,
+   revocation_id=case when mb.gmail_refresh_cipher is not null then (payload->>'operation')::uuid end,
+   revocation_acknowledged=false where startup_id=sid and provider='google';
+  delete from public.gmail_oauth_states where startup_id=sid and provider='google';
+  update public.mailbox_connections set connected=false,reauth_required=false,gmail_refresh_cipher=null,updated_at=clock_timestamp() where startup_id=sid and provider='google';
+  return true;
+ end if;
+ select * into st from public.gmail_oauth_states where startup_id=sid and provider='google' for update;
+ if action='refresh' then
+  if not coalesce(mb.connected,false) or mb.reauth_required or mb.gmail_refresh_cipher is null
+   or mb.refresh_until>clock_timestamp() or st.expires_at>clock_timestamp()
+   or mb.gmail_refresh_cipher is distinct from payload->>'expected_cipher' or payload->>'operation' is null then return false; end if;
+  update public.mailbox_connections set refresh_claim=(payload->>'operation')::uuid,refresh_until=clock_timestamp()+interval '1 minute'
+   where startup_id=sid and provider='google';
+  return true;
+ end if;
+ if action in ('rotate','invalid','release') then
+  if mb.refresh_claim is null or mb.refresh_claim is distinct from (payload->>'operation')::uuid
+   or mb.gmail_refresh_cipher is distinct from payload->>'expected_cipher' or mb.refresh_until<=clock_timestamp() then return false; end if;
+  update public.mailbox_connections set refresh_claim=null,refresh_until=null,
+   gmail_refresh_cipher=case when action='rotate' then coalesce(nullif(payload->>'cipher',''),gmail_refresh_cipher) else gmail_refresh_cipher end,
+   reauth_required=action='invalid',connected=action<>'invalid',updated_at=clock_timestamp()
+   where startup_id=sid and provider='google';
+  return true;
+ end if;
+ if action='begin' then
+  if mb.refresh_until>clock_timestamp() then return false; end if;
+  if st.state_hash is not null and st.expires_at>clock_timestamp() then return false; end if;
+  delete from public.gmail_oauth_states where startup_id=sid and provider='google';
+  insert into public.gmail_oauth_states(startup_id,provider,founder_id,session_id,state_hash,origin,expires_at)
+  values(sid,'google',(payload->>'founder_id')::uuid,(payload->>'session_id')::uuid,payload->>'state_hash',payload->>'origin',clock_timestamp()+interval '10 minutes');
+  return true;
+ end if;
+ if st.state_hash is null or st.state_hash is distinct from payload->>'state_hash' then return false; end if;
+ if action='cancel' then
+  delete from public.gmail_oauth_states where startup_id=sid and provider='google'; return true;
+ end if;
+ if st.expires_at<=clock_timestamp() or st.founder_id is distinct from (payload->>'founder_id')::uuid or st.session_id is distinct from (payload->>'session_id')::uuid or st.origin is distinct from payload->>'origin' then return false; end if;
+ if action='consume' then
+  if st.consumed then return false; end if;
+  update public.gmail_oauth_states set consumed=true where startup_id=sid and provider='google'; return true;
+ end if;
+ if action<>'finish' or not st.consumed then return false; end if;
+ perform 1 from public.founder_sessions s join public.users u on u.id=s.user_id and u.startup_id=s.startup_id join public.startups w on w.id=s.startup_id
+ where s.id=st.session_id and s.user_id=st.founder_id and s.startup_id=sid and s.revoked_at is null and s.expires_at>clock_timestamp() and u.role='owner' and w.status='active' for share of s,u;
+ if not found then return false; end if;
+ select * into mb from public.mailbox_connections where startup_id=sid and provider='google' for update;
+ if mb.email is not null and lower(mb.email) is distinct from lower(payload->>'email') then return false; end if;
+ if mb.gmail_refresh_cipher is distinct from payload->>'expected_cipher' then return false; end if;
+ if coalesce(payload->>'cipher','')='' or coalesce(payload->>'email','')='' then return false; end if;
+ insert into public.mailbox_connections(startup_id,provider,email,connected,reauth_required,gmail_refresh_cipher,updated_at)
+ values(sid,'google',payload->>'email',true,false,payload->>'cipher',clock_timestamp())
+ on conflict(startup_id,provider) do update set email=excluded.email,connected=true,reauth_required=false,gmail_refresh_cipher=excluded.gmail_refresh_cipher,updated_at=excluded.updated_at;
+ delete from public.gmail_oauth_states where startup_id=sid and provider='google';
+ return true;
+end $$;
+revoke all on function public.gmail_mailbox_transition(uuid,text,jsonb) from public,anon,authenticated;
+grant execute on function public.gmail_mailbox_transition(uuid,text,jsonb) to service_role;
+-- Operator only. Never clear an uncertain request based on elapsed time.
+create function public.confirm_gmail_removal(sid uuid, op uuid) returns boolean
+language plpgsql security invoker set search_path=pg_catalog,public,pg_temp as $$
+begin
+ perform 1 from public.startups where id=sid for update;
+ update public.mailbox_connections set revocation_id=null,revocation_acknowledged=false
+ where startup_id=sid and provider='google' and not connected and gmail_refresh_cipher is null
+ and revocation_id=op and revocation_acknowledged;
+ return found;
+end $$;
+revoke all on function public.confirm_gmail_removal(uuid,uuid) from public,anon,authenticated,service_role;
+create or replace function public.bluecode_schema_version() returns integer language sql stable security invoker set search_path=pg_catalog,public,pg_temp as $$ select 27 $$;
+commit;
+begin;
+set local search_path=pg_catalog,public,pg_temp;
+do $$ begin if public.bluecode_schema_version() is distinct from 27 then raise exception 'Expected schema 27'; end if; end $$;
+-- Email operations use the central allowance ledger. A dispatch claim is never reclaimed.
+alter table public.usage_events add column email_operation jsonb,
+ add constraint email_operation_kind check(email_operation is null or
+ (allowance_category in ('initial','first','second') and reserved_units=1 and jsonb_typeof(email_operation)='object'));
+create unique index one_email_dispatch on public.usage_events(startup_id)
+ where email_operation ? 'claim' and outcome in ('pending','uncertain');
+create function public.email_accounting(sid uuid, actor uuid, revision_id uuid, action text, details jsonb default '{}')
+returns text language plpgsql security invoker set search_path=pg_catalog,public,pg_temp as $$
+declare
+ op text:='mail:'||revision_id::text;
+ e usage_events; d outreach_draft_revisions; result text; category text;
+begin
+ perform 1 from startups where id=sid for update;
+ if not found or revision_id is null or not exists(select from users where id=actor and startup_id=sid and role='owner')
+ then raise exception 'Denied' using errcode='42501'; end if;
+ select * into e from usage_events where startup_id=sid and operation_key=op and user_id=actor for update;
+ if action='reserve' and e.id is not null then return 'duplicate'; end if;
+ if action in ('reserve','claim') then
+  select * into d from outreach_draft_revisions where startup_id=sid and id=revision_id and approved_by=actor and approved_at is not null for update;
+  if not found or exists(select from outreach_draft_revisions where startup_id=sid and outreach_id=d.outreach_id and stage=d.stage and revision>d.revision)
+   or not exists(select from outreach where startup_id=sid and id=d.outreach_id and draft_provider is not null and lower(draft_provider)<>'mock')
+   then return 'NOT_APPROVED'; end if;
+  category:=(array['initial','first','second'])[d.stage+1];
+  if action='reserve' then
+   if details->>'estimate' is null then return 'COST_BOUND_REQUIRED'; end if;
+   result:=reserve_allowance(sid,actor,op,category,1,(details->>'estimate')::numeric);
+   if result='reserved' then
+    update usage_events set email_operation=jsonb_build_object('revision',revision_id,'hash',d.content_hash,'recipient',d.recipient)
+     where startup_id=sid and operation_key=op;
+   end if;
+   return result;
+  end if;
+  if e.outcome is distinct from 'pending' or e.email_operation is null or e.email_operation ? 'claim'
+    or e.allowance_category<>category or e.email_operation->>'hash' is distinct from d.content_hash
+    or e.email_operation->>'recipient' is distinct from d.recipient then return 'blocked'; end if;
+  perform 1 from subscriptions where startup_id=sid and id=e.subscription_id and status in ('active','trialing')
+   and started_at<=clock_timestamp() and ends_at>clock_timestamp() for update;
+  if not found or not exists(select from startups where id=sid and status='active') then return 'SUBSCRIPTION_REQUIRED'; end if;
+  if exists(select from usage_events where startup_id=sid and email_operation ? 'claim' and outcome in ('pending','uncertain')) then return 'busy'; end if;
+  if details->>'claim' is null then return 'blocked'; end if;
+  update usage_events set email_operation=email_operation||jsonb_build_object('claim',(details->>'claim')::uuid,'dispatch_at',clock_timestamp()) where id=e.id;
+  return 'claimed';
+ end if;
+ if e.email_operation is null or action is null then return 'blocked'; end if;
+ if action='cancel' then
+  if e.email_operation ? 'claim' then return 'blocked'; end if;
+  return settle_allowance(sid,actor,op,'failed',0,0);
+ end if;
+ if e.email_operation->>'claim' is null or e.email_operation->>'claim' is distinct from details->>'claim' then return 'blocked'; end if;
+ if action='uncertain' and e.outcome='uncertain' then return 'duplicate'; end if;
+ if action='confirmed' then
+  if nullif(btrim(details->>'gmail_id'),'') is null or nullif(btrim(details->>'thread_id'),'') is null then return 'blocked'; end if;
+  if e.outcome='confirmed' and (e.email_operation->>'gmail_id',e.email_operation->>'thread_id') is distinct from (details->>'gmail_id',details->>'thread_id') then return 'blocked'; end if;
+ elsif action='failed' then
+  if (details->>'proof') is null or details->>'proof' not in ('before_dispatch','provider_rejection') then return 'blocked'; end if;
+ elsif action<>'uncertain' then return 'blocked'; end if;
+ result:=settle_allowance(sid,actor,op,action,case when action='confirmed' then 1 else 0 end,(details->>'cost')::numeric);
+ if result='settled' then
+  update usage_events set email_operation=email_operation||jsonb_strip_nulls(jsonb_build_object('gmail_id',details->>'gmail_id','thread_id',details->>'thread_id','proof',details->>'proof')) where id=e.id;
+ end if;
+ return result;
+end $$;
+revoke all on function public.email_accounting(uuid,uuid,uuid,text,jsonb) from public,anon,authenticated;
+grant execute on function public.email_accounting(uuid,uuid,uuid,text,jsonb) to service_role;
+create or replace function public.bluecode_schema_version() returns integer language sql stable security invoker set search_path=pg_catalog,public,pg_temp as $$ select 28 $$;
+commit;
+begin;
+set local search_path=pg_catalog,public,pg_temp;
+do $$ begin if public.bluecode_schema_version() is distinct from 28 then raise exception 'Expected schema 28'; end if; end $$;
+create function public.outreach_revision(sid uuid, actor uuid, action text, payload jsonb)
+returns jsonb language plpgsql security invoker set search_path=pg_catalog,public,pg_temp as $$
+declare
+ o outreach; r outreach_draft_revisions; target jsonb; person jsonb;
+ subj text; content text; address text; op text; result text; host text;
+begin
+ perform 1 from startups where id=sid and status='active' for update;
+ if not found or not exists(select from users where id=actor and startup_id=sid and role='owner')
+ then raise exception 'Denied' using errcode='42501'; end if;
+ if action='create' then
+  o.evaluation_id:=(payload->>'evaluation')::uuid;
+  o.decision_maker_id:=(payload->>'contact')::uuid;
+  o.batch_id:=(payload->>'batch')::uuid;
+ else
+  select * into r from outreach_draft_revisions where startup_id=sid and id=(payload->>'revisionId')::uuid for update;
+  if not found or exists(select from outreach_draft_revisions where startup_id=sid and outreach_id=r.outreach_id and stage=r.stage and revision>r.revision)
+   then raise exception 'Stale revision'; end if;
+  select * into strict o from outreach where startup_id=sid and id=r.outreach_id for update;
+  if o.status not in ('draft','approved','queued') then raise exception 'Immutable submission'; end if;
+ end if;
+ if action='revoke' then
+  if o.status='queued' then
+   result:=email_accounting(sid,actor,r.id,'cancel');
+   if result<>'settled' then raise exception 'Already dispatched'; end if;
+   delete from outreach_restrictions where startup_id=sid and outreach_id=o.id and state='reserved';
+  elsif o.status<>'approved' then raise exception 'Approval required'; end if;
+ elsif action='edit' and o.status<>'draft' then raise exception 'Revoke before editing';
+ elsif action is null or action not in ('create','edit','approve','enqueue','check') then raise exception 'Unsupported action'; end if;
+ if action<>'revoke' then
+  target:=read_discovery(sid,actor,jsonb_build_object('view','contacts','evaluationId',o.evaluation_id,
+   'development',coalesce((payload->>'development')::boolean,false),'limit',1,'page',1))#>'{items,0}';
+  select value into person from jsonb_array_elements(target->'contacts') where value->>'id'=o.decision_maker_id::text;
+  host:=lower(target->>'domain');
+  address:=person->>'email';
+  if host is null or host='' or address is null or address~'[[:space:]]' or address is distinct from
+   (case when action='create' then payload->>'recipient' else r.recipient end)
+   or exists(select from outreach_restrictions where startup_id=sid and domain=host and (outreach_id is distinct from o.id or state<>'reserved'))
+   or exists(select from mail_observations x join mail_messages m on m.id=x.message_id where m.startup_id=sid and lower(m.recipient)=lower(address)
+     and (x.kind in ('BOUNCED','ADDRESS_NOT_FOUND') or (x.kind='REPLIED' and x.excerpt~*'(unsubscribe|remove me|stop emailing|do not contact)')))
+   then raise exception 'Ineligible recipient'; end if;
+ end if;
+ if action='create' then
+  o.prospect_id:=(target->>'id')::uuid;
+  op:='outreach:'||o.batch_id||':'||o.prospect_id;
+  if not exists(select from outreach_batches b where b.id=o.batch_id and b.startup_id=sid and b.user_id=actor and b.status='generating'
+    and b.requested_count>(select count(*) from outreach where startup_id=sid and batch_id=b.id))
+   or exists(select from outreach where startup_id=sid and batch_id=o.batch_id and prospect_id=o.prospect_id)
+   or not exists(select from usage_events where startup_id=sid and user_id=actor and operation_key=op and outcome='confirmed'
+     and runtime_ai->>'workflow'='outreach.generate' and runtime_ai->>'model'=payload->>'model')
+   then raise exception 'Generation receipt required'; end if;
+  insert into outreach(startup_id,prospect_id,decision_maker_id,evaluation_id,batch_id,draft_provider,draft_model,draft_generated_at)
+   values(sid,o.prospect_id,o.decision_maker_id,o.evaluation_id,o.batch_id,payload->>'provider',payload->>'model',clock_timestamp()) returning * into o;
+  r.recipient:=address;
+  r.context_snapshot:=jsonb_build_object('evaluation',o.evaluation_id,'icpRevision',target->'icp_revision','domain',host,'promptVersion',payload->>'promptVersion','review',payload->'review');
+  r.settings:=payload->'settings';
+ elsif action<>'revoke' and (host is distinct from r.context_snapshot->>'domain' or o.prospect_id::text is distinct from target->>'id') then raise exception 'Company changed';
+ end if;
+ if action in ('create','edit','revoke') then
+  subj:=coalesce(payload->>'subject',r.subject);
+  content:=coalesce(payload->>'body',r.body);
+  if length(trim(subj)) not between 1 and 200 or subj~'[[:cntrl:]]' or length(trim(content)) not between 1 and 20000 then raise exception 'Invalid draft'; end if;
+  insert into outreach_draft_revisions(startup_id,outreach_id,revision,recipient,subject,body,content_hash,context_snapshot,settings)
+   values(sid,o.id,coalesce(r.revision,0)+1,r.recipient,subj,content,
+    encode(sha256(convert_to(jsonb_build_array(r.recipient,subj,content)::text,'UTF8')),'hex'),r.context_snapshot,r.settings)
+   returning * into r;
+  update outreach set subject=subj,body=content,status='draft',approved_at=null where id=o.id returning * into o;
+ elsif action='approve' then
+  if o.status<>'draft' or r.approved_at is not null then raise exception 'Review required'; end if;
+  update outreach_draft_revisions set approved_by=actor,approved_at=clock_timestamp() where id=r.id returning * into r;
+  update outreach set status='approved',approved_at=r.approved_at where id=o.id returning * into o;
+ elsif action='enqueue' then
+  if o.status<>'approved' or r.approved_by is distinct from actor or payload->'confirm' is distinct from 'true'::jsonb then raise exception 'Approval required'; end if;
+  if not exists(select from mailbox_connections where startup_id=sid and provider='google' and connected and not reauth_required and gmail_refresh_cipher is not null)
+   then raise exception 'Mailbox required'; end if;
+  result:=email_accounting(sid,actor,r.id,'reserve',payload);
+  if result<>'reserved' then raise exception 'Reservation unavailable'; end if;
+  insert into outreach_restrictions(startup_id,domain,outreach_id,state) values(sid,host,o.id,'reserved');
+  update outreach set status='queued' where id=o.id returning * into o;
+ elsif action='check' and (o.status<>'queued' or r.approved_by is distinct from actor or not exists(select from outreach_restrictions where startup_id=sid and outreach_id=o.id and domain=host and state='reserved')) then raise exception 'Not queued';
+ end if;
+ return jsonb_build_object('id',o.id,'revisionId',r.id,'status',o.status);
+end $$;
+revoke all on function public.outreach_revision(uuid,uuid,text,jsonb) from public,anon,authenticated;
+grant execute on function public.outreach_revision(uuid,uuid,text,jsonb) to service_role;
+create function public.outreach_dispatch(sid uuid, actor uuid, rid uuid, action text, payload jsonb)
+returns text language plpgsql security invoker set search_path=pg_catalog,public,pg_temp as $$
+declare d outreach_draft_revisions; m mail_messages; result text; mid uuid; sender_address text;
+begin
+ perform 1 from startups where id=sid for update;
+ select * into strict d from outreach_draft_revisions where id=rid and startup_id=sid and approved_by=actor and stage=0 for update;
+ if action='claim' then
+  perform outreach_revision(sid,actor,'check',payload||jsonb_build_object('revisionId',rid));
+  select email into sender_address from mailbox_connections where startup_id=sid and provider='google' and connected and not reauth_required
+    and gmail_refresh_cipher=payload->>'cipher' and email=payload->>'sender' for update;
+  if not found then return 'blocked'; end if;
+  result:=email_accounting(sid,actor,rid,'claim',payload);
+  if result<>'claimed' then return result; end if;
+  mid:=(payload->>'claim')::uuid;
+  insert into mail_messages(id,startup_id,outreach_id,draft_revision_id,request_key,tracking_token,sender,recipient,subject,body,links,internet_message_id)
+   values(mid,sid,d.outreach_id,rid,'outreach:'||d.outreach_id,(payload->>'token')::uuid,sender_address,d.recipient,d.subject,d.body,payload->'links','<'||mid||'@'||split_part(sender_address,'@',2)||'>');
+  update outreach set status='sending' where id=d.outreach_id;
+  return result;
+ end if;
+ if action is null or action not in ('uncertain','failed','confirmed') then return 'blocked'; end if;
+ select * into strict m from mail_messages where startup_id=sid and id=(payload->>'claim')::uuid and draft_revision_id=rid for update;
+ result:=email_accounting(sid,actor,rid,action,payload);
+ if result<>'settled' then return result; end if;
+ if action='confirmed' then
+  update mail_messages set submission='SUBMITTED',gmail_id=payload->>'gmail_id',thread_id=payload->>'thread_id',accepted_at=clock_timestamp() where id=m.id;
+  update outreach set status='sent',sent_at=clock_timestamp() where id=d.outreach_id;
+  update outreach_restrictions set state='contacted',first_contacted_at=clock_timestamp() where startup_id=sid and outreach_id=d.outreach_id;
+ elsif action='failed' then
+  update mail_messages set submission='SEND_FAILED' where id=m.id;
+  update outreach set status='failed' where id=d.outreach_id;
+  delete from outreach_restrictions where startup_id=sid and outreach_id=d.outreach_id and state in ('reserved','uncertain');
+ else
+  update mail_messages set submission='DELIVERY_UNKNOWN' where id=m.id;
+  update outreach set status='uncertain' where id=d.outreach_id;
+  update outreach_restrictions set state='uncertain' where startup_id=sid and outreach_id=d.outreach_id;
+ end if;
+ return result;
+end $$;
+revoke all on function public.outreach_dispatch(uuid,uuid,uuid,text,jsonb) from public,anon,authenticated;
+grant execute on function public.outreach_dispatch(uuid,uuid,uuid,text,jsonb) to service_role;
+create or replace function public.bluecode_schema_version() returns integer language sql stable security invoker set search_path=pg_catalog,public,pg_temp as $$ select 29 $$;
+commit;
+begin;
+set local search_path=pg_catalog,public,pg_temp;
+do $$ begin if public.bluecode_schema_version() is distinct from 29 then raise exception 'Expected schema 29'; end if; end $$;
+alter table public.usage_events drop constraint usage_events_allowance_category_check,
+ add constraint usage_events_allowance_category_check check(allowance_category in ('prospects','qualified','dm','initial','first','second','reply','ai'));
+create or replace function public.reserve_allowance(sid uuid, actor uuid, op text, category text, amount integer, estimate numeric) returns text
+language plpgsql set search_path=pg_catalog,public,pg_temp as $$
+declare sub subscriptions; p plans; used bigint; emails bigint; costs numeric; unknowns bigint; cap integer; k text;
+begin
+ perform 1 from startups where id=sid and status='active' for update;
+ if not found or not exists(select 1 from users where id=actor and startup_id=sid) then raise exception 'Denied' using errcode='42501'; end if;
+ if op is null or length(btrim(op)) not between 1 and 200 or amount is null or amount<0 or estimate is null or estimate<0 or estimate>99999999.99 or estimate<>round(estimate,2) or category is null or category not in ('prospects','qualified','dm','initial','first','second','reply','ai') or (category='ai' and amount<>0) or (category<>'ai' and amount=0) then raise exception 'Invalid reservation' using errcode='22023'; end if;
+ if exists(select 1 from usage_events where startup_id=sid and operation_key=op) then return 'duplicate'; end if;
+ select * into sub from subscriptions where startup_id=sid and status in ('active','trialing') and started_at<=clock_timestamp() and ends_at>clock_timestamp() for update;
+ if not found then return 'SUBSCRIPTION_REQUIRED'; end if;
+ select * into strict p from plans where code=sub.plan_code;
+ cap:=case category when 'prospects' then p.max_prospects when 'qualified' then p.max_qualified_leads when 'dm' then p.max_dm_searches when 'initial' then p.max_initial_emails when 'first' then p.max_first_follow_ups when 'second' then p.max_second_follow_ups when 'reply' then p.max_emails else 0 end;
+ select coalesce(sum(case when outcome in ('pending','uncertain') then reserved_units else units end) filter(where allowance_category=category),0),
+ coalesce(sum(case when outcome in ('pending','uncertain') then reserved_units else units end) filter(where allowance_category in ('initial','first','second','reply')),0),
+ coalesce(sum(case when outcome in ('pending','uncertain') then greatest(reserved_cost,coalesce(cost_inr,0)) else cost_inr end),0),
+ count(*) filter(where outcome in ('confirmed','failed') and cost_inr is null)
+ into used,emails,costs,unknowns from usage_events where startup_id=sid and subscription_id=sub.id;
+ if used+amount>cap or (category in ('initial','first','second','reply') and emails+amount>p.max_emails) then return 'ALLOWANCE_EXHAUSTED'; end if;
+ if unknowns>0 or costs+estimate>p.api_cost_cap_inr then return 'SERVICE_LIMIT_REACHED'; end if;
+ k:=case category when 'prospects' then 'ai_prospect' when 'qualified' then 'ai_evaluation' when 'dm' then 'dm_search' when 'initial' then 'email_sent' when 'reply' then 'email_sent' when 'ai' then 'email_draft' else 'follow_up' end;
+ insert into usage_events(startup_id,user_id,kind,units,operation_key,outcome,subscription_id,allowance_category,reserved_units,reserved_cost) values(sid,actor,k,0,op,'pending',sub.id,category,amount,estimate);
+ return 'reserved';
+end $$;
+create or replace function public.founder_allowance_usage(sid uuid, actor uuid) returns jsonb
+language plpgsql set search_path=pg_catalog,public,pg_temp as $$
+declare sub subscriptions; p plans; result jsonb;
+begin
+ if not exists(select 1 from users where id=actor and startup_id=sid) then raise exception 'Denied' using errcode='42501'; end if;
+ select * into sub from subscriptions where startup_id=sid and status in ('active','trialing') and started_at<=now() and ends_at>now();
+ if not found then return jsonb_build_object('active',false,'categories','[]'::jsonb); end if;
+ select * into strict p from plans where code=sub.plan_code;
+ select jsonb_agg(jsonb_build_object('category',c.name,'limit',c.cap,'consumed',u.used,'reserved',u.held,'remaining',greatest(0,c.cap-u.used-u.held)) order by c.name) into result
+ from (values ('prospects',p.max_prospects),('qualified',p.max_qualified_leads),('dm',p.max_dm_searches),('initial',p.max_initial_emails),('first',p.max_first_follow_ups),('second',p.max_second_follow_ups),('emails',p.max_emails)) c(name,cap)
+ cross join lateral (select coalesce(sum(units),0) used,coalesce(sum(reserved_units) filter(where outcome in ('pending','uncertain')),0) held from usage_events where startup_id=sid and subscription_id=sub.id and (allowance_category=c.name or (c.name='emails' and allowance_category in ('initial','first','second','reply')))) u;
+ return jsonb_build_object('active',true,'periodStart',sub.started_at,'periodEnd',sub.ends_at,'categories',result);
+end $$;
+revoke all on function public.reserve_allowance(uuid,uuid,text,text,integer,numeric),public.settle_allowance(uuid,uuid,text,text,integer,numeric),public.founder_allowance_usage(uuid,uuid) from public,anon,authenticated;
+grant execute on function public.reserve_allowance(uuid,uuid,text,text,integer,numeric),public.settle_allowance(uuid,uuid,text,text,integer,numeric),public.founder_allowance_usage(uuid,uuid) to service_role;
+create function public.conversation_dispatch(sid uuid, actor uuid, mid uuid, action text, payload jsonb)
+returns text language plpgsql security invoker set search_path=pg_catalog,public,pg_temp as $$
+declare parent mail_messages; msg mail_messages; op text:='reply:'||mid; result text;
+begin
+ perform 1 from startups where id=sid for update;
+ if not found or not exists(select from users where id=actor and startup_id=sid and role='owner') then raise exception 'Denied'; end if;
+ if action='claim' then
+  select * into strict parent from mail_messages where startup_id=sid and id=(payload->>'parent')::uuid and submission='SUBMITTED' and thread_id is not null for update;
+  if payload->'confirm' is distinct from 'true'::jsonb or coalesce(length(trim(payload->>'body')),0) not between 1 and 20000
+   or parent.recipient is distinct from payload->>'recipient' or parent.sender is distinct from payload->>'sender'
+   or not exists(select from mail_observations where message_id=parent.id and event_key=payload->>'eventKey' and kind='REPLIED' and reply_header=payload->>'header')
+   or exists(select from hunter_suppressions where domain=lower(split_part(parent.recipient,'@',2)))
+   or exists(select from mail_observations x join mail_messages m on m.id=x.message_id where m.startup_id=sid and lower(m.recipient)=lower(parent.recipient)
+    and (x.kind in ('BOUNCED','ADDRESS_NOT_FOUND') or (x.kind='REPLIED' and x.excerpt~*'(unsubscribe|remove me|stop emailing|do not contact)')))
+   then return 'blocked'; end if;
+  perform 1 from mailbox_connections where startup_id=sid and provider='google' and connected and not reauth_required and email=parent.sender and gmail_refresh_cipher=payload->>'cipher' for update;
+  if not found then return 'blocked'; end if;
+  -- A reload can issue a fresh request ID. Serialize under the workspace lock
+  -- and require reconciliation before a second reply in this thread.
+  if exists(select from mail_messages x where x.startup_id=sid and x.thread_id=parent.thread_id
+    and x.id<>mid and x.submission in ('SENDING','DELIVERY_UNKNOWN')) then return 'blocked'; end if;
+  result:=reserve_allowance(sid,actor,op,'reply',1,(payload->>'estimate')::numeric);
+  if result<>'reserved' then return result; end if;
+  insert into mail_messages(id,startup_id,outreach_id,request_key,tracking_token,sender,recipient,subject,body,links,thread_id,in_reply_to,internet_message_id)
+   values(mid,sid,parent.outreach_id,op,(payload->>'token')::uuid,parent.sender,parent.recipient,payload->>'subject',payload->>'body',payload->'links',parent.thread_id,payload->>'header','<'||mid||'@'||split_part(parent.sender,'@',2)||'>');
+  return 'claimed';
+ end if;
+ select * into strict msg from mail_messages where startup_id=sid and request_key=op and id=mid for update;
+ if action='confirmed' then
+  if nullif(trim(payload->>'gmail_id'),'') is null or payload->>'thread_id' is distinct from msg.thread_id or
+    (msg.gmail_id is not null and msg.gmail_id<>payload->>'gmail_id') then return 'blocked'; end if;
+ elsif action='failed' then
+  if coalesce(payload->>'proof','') not in ('before_dispatch','provider_rejection') then return 'blocked'; end if;
+ elsif action is distinct from 'uncertain' then return 'blocked'; end if;
+ result:=settle_allowance(sid,actor,op,action,case when action='confirmed' then 1 else 0 end,(payload->>'cost')::numeric);
+ if result='settled' then
+  update mail_messages set submission=case action when 'confirmed' then 'SUBMITTED' when 'failed' then 'SEND_FAILED' else 'DELIVERY_UNKNOWN' end,
+   gmail_id=case when action='confirmed' then payload->>'gmail_id' end,accepted_at=case when action='confirmed' then clock_timestamp() end where id=mid;
+ end if;
+ return result;
+end $$;
+revoke all on function public.conversation_dispatch(uuid,uuid,uuid,text,jsonb) from public,anon,authenticated;
+grant execute on function public.conversation_dispatch(uuid,uuid,uuid,text,jsonb) to service_role;
+create or replace function public.bluecode_schema_version() returns integer language sql stable security invoker set search_path=pg_catalog,public,pg_temp as $$ select 30 $$;
+commit;
+begin;
+set local search_path=pg_catalog,public,pg_temp;
+do $$ begin if public.bluecode_schema_version() is distinct from 30 then raise exception 'Expected schema 30'; end if; end $$;
+alter table public.followup_sequences add column revision_id uuid,
+ add column send_revision uuid,add column sync_blocked boolean not null default false,
+ add foreign key(revision_id,startup_id) references outreach_draft_revisions(id,startup_id),
+ add foreign key(send_revision,startup_id) references outreach_draft_revisions(id,startup_id);
+
+create function public.claim_due_followup() returns setof public.followup_sequences language sql security invoker
+set search_path=pg_catalog,public,pg_temp as $$
+ update followup_sequences set lease_id=gen_random_uuid(),lease_until=clock_timestamp()+interval '2 minutes'
+ where id=(select id from followup_sequences where status in ('new','waiting','due') and next_at is not null
+ and available_at<=clock_timestamp() order by available_at,id for update skip locked limit 1)
+ returning *;
+$$;
+
+create function public.followup_action(sid uuid,actor uuid,seq uuid,action text,payload jsonb)
+returns text language plpgsql security invoker set search_path=pg_catalog,public,pg_temp as $$
+declare s followup_sequences; m mail_messages; d outreach_draft_revisions; content text; result text;
+begin
+ perform 1 from startups where id=sid and status='active' for update;
+ if not found or not exists(select from users where startup_id=sid and id=actor and role='owner') then raise exception 'Denied'; end if;
+ select * into strict s from followup_sequences where startup_id=sid and id=seq for update;
+ if s.stage is distinct from (payload->>'stage')::integer or s.revision_id is distinct from (payload->>'revisionId')::uuid
+  or s.status not in ('new','waiting','due','paused') or s.lease_until>clock_timestamp() then return 'blocked'; end if;
+ if action in ('pause','cancel') then
+  if s.send_revision is not null and email_accounting(sid,actor,s.send_revision,'cancel')<>'settled' then return 'blocked'; end if;
+  update followup_sequences set status=case action when 'pause' then 'paused' else 'cancelled' end,
+    approved=false,send_revision=null,revision_id=null,lease_id=null,lease_until=null where id=seq;
+  return action;
+ end if;
+ if action='resume' and s.status='paused' then
+  update followup_sequences set status='waiting',next_at=greatest(next_at,clock_timestamp()),retry_at=null where id=seq;
+  return action;
+ end if;
+ if s.stage>2 or s.status<>'due' or s.send_revision is not null or s.sync_blocked then return 'blocked'; end if;
+ select * into strict m from mail_messages where id=s.original_id and startup_id=sid and submission='SUBMITTED';
+ if action in ('edit','generate') then
+  content:=trim(payload->>'body');
+  if coalesce(length(content),0) not between 1 and 10000 then return 'blocked'; end if;
+  if action='generate' and not exists(select from usage_events where startup_id=sid and user_id=actor and outcome='confirmed' and
+    operation_key=payload->>'operationKey' and runtime_ai->>'workflow'='outreach.generate') then return 'blocked'; end if;
+  insert into outreach_draft_revisions(startup_id,outreach_id,stage,revision,subject,recipient,body,content_hash,context_snapshot)
+   select sid,s.outreach_id,s.stage,coalesce(max(revision),0)+1,m.subject,m.recipient,content,
+    encode(sha256(convert_to(jsonb_build_array(m.subject,m.recipient,content)::text,'UTF8')),'hex'),
+    jsonb_build_object('original',m.id,'operation',payload->>'operationKey')
+   from outreach_draft_revisions where outreach_id=s.outreach_id and stage=s.stage returning * into d;
+  update followup_sequences set revision_id=d.id,approved=false,first_body=case when stage=1 then content else first_body end,
+   final_body=case when stage=2 then content else final_body end where id=seq;
+  return action;
+ end if;
+ if s.revision_id is null then return 'blocked'; end if;
+ if action='approve' and not s.approved then
+  update outreach_draft_revisions set approved_by=actor,approved_at=clock_timestamp()
+   where id=s.revision_id and stage=s.stage and outreach_id=s.outreach_id and approved_at is null;
+  if not found then return 'blocked'; end if;
+  update followup_sequences set approved=true where id=seq;
+  return action;
+ end if;
+ if action='send' and s.approved and payload->'confirm'='true'::jsonb then
+  result:=email_accounting(sid,actor,s.revision_id,'reserve',payload);
+  if result<>'reserved' then return result; end if;
+  update followup_sequences set send_revision=revision_id,next_at=clock_timestamp(),retry_at=null where id=seq;
+  return action;
+ end if;
+ return 'blocked';
+end $$;
+revoke all on function public.claim_due_followup(),public.followup_action(uuid,uuid,uuid,text,jsonb) from public,anon,authenticated;
+grant execute on function public.claim_due_followup(),public.followup_action(uuid,uuid,uuid,text,jsonb) to service_role;
+create function public.followup_dispatch(sid uuid,actor uuid,seq uuid,action text,payload jsonb)
+returns text language plpgsql security invoker set search_path=pg_catalog,public,pg_temp as $$
+declare s followup_sequences; d outreach_draft_revisions; m mail_messages; result text; mid uuid:=(payload->>'claim')::uuid;
+begin
+ perform 1 from startups where id=sid for update;
+ select * into strict s from followup_sequences where id=seq and startup_id=sid for update;
+ select * into strict m from mail_messages where id=s.original_id and startup_id=sid and submission='SUBMITTED';
+ select * into strict d from outreach_draft_revisions where id=s.send_revision and startup_id=sid and outreach_id=s.outreach_id and stage=s.stage and approved_by=actor;
+ if action='claim' then
+  if s.status<>'due' or not s.approved or s.stage>2 or s.sync_blocked or s.lease_id is null or s.lease_id is distinct from (payload->>'lease')::uuid or s.lease_until<=clock_timestamp()
+   or d.id is distinct from (payload->>'revision')::uuid or d.body is distinct from payload->>'body' or d.recipient<>m.recipient
+   or m.thread_id is distinct from payload->>'thread' or m.sender is distinct from payload->>'sender'
+   or exists(select from mail_messages x join mail_observations e on x.id=e.message_id where x.startup_id=sid and x.outreach_id=s.outreach_id and e.kind in ('REPLIED','ADDRESS_NOT_FOUND','BOUNCED'))
+   or exists(select from hunter_suppressions where domain=lower(split_part(m.recipient,'@',2)))
+   then return 'blocked'; end if;
+  perform 1 from mailbox_connections where startup_id=sid and provider='google' and connected and not reauth_required and email=m.sender and gmail_refresh_cipher=payload->>'cipher' for update;
+  if not found then return 'blocked'; end if;
+  result:=email_accounting(sid,actor,d.id,'claim',payload);
+  if result<>'claimed' then return result; end if;
+  insert into mail_messages(id,startup_id,outreach_id,draft_revision_id,request_key,tracking_token,sender,recipient,subject,body,links,thread_id,in_reply_to,internet_message_id)
+   values(mid,sid,s.outreach_id,d.id,'followup:'||s.outreach_id||':'||s.stage,(payload->>'token')::uuid,m.sender,m.recipient,m.subject,d.body,payload->'links',m.thread_id,payload->>'header','<'||mid||'@'||split_part(m.sender,'@',2)||'>');
+  return result;
+ end if;
+ if action is null or action not in ('confirmed','uncertain','failed') or not exists(select from mail_messages where id=mid and draft_revision_id=d.id and startup_id=sid)
+  or (action='confirmed' and payload->>'thread_id' is distinct from m.thread_id) then return 'blocked'; end if;
+ result:=email_accounting(sid,actor,d.id,action,payload);
+ if result='settled' then
+  update mail_messages set submission=case action when 'confirmed' then 'SUBMITTED' when 'failed' then 'SEND_FAILED' else 'DELIVERY_UNKNOWN' end,
+   gmail_id=case when action='confirmed' then payload->>'gmail_id' end,accepted_at=case when action='confirmed' then clock_timestamp() end where id=mid;
+ end if;
+ return result;
+end $$;
+revoke all on function public.followup_dispatch(uuid,uuid,uuid,text,jsonb) from public,anon,authenticated;
+grant execute on function public.followup_dispatch(uuid,uuid,uuid,text,jsonb) to service_role;
+create or replace function public.bluecode_schema_version() returns integer language sql stable security invoker set search_path=pg_catalog,public,pg_temp as $$ select 31 $$;
+commit;
+begin;
+set local search_path=pg_catalog,public,pg_temp;
+do $$ begin if public.bluecode_schema_version() is distinct from 31 then raise exception 'Expected schema 31'; end if; end $$;
+-- Use message receipts and verified evaluation status instead of UI flags.
+create or replace view public.founder_pipeline_rows with (security_invoker=true) as
+select c.startup_id,c.id,c.company,c.industry,c.person,c.score,c.status,r.intent,
+ null::boolean as "meetingBooked", evidence.booking as "bookingLinkSent",evidence.due as "followUpDue",
+ case when r.intent='negative' or evidence.stopped then 'Not interested'
+ when evidence.booking then 'Booking link sent' when r.intent='positive' then 'Interested'
+ when evidence.sent then 'Contacted' else 'Ready to contact' end as stage
+from founder_prospect_cards c join startups w on w.id=c.startup_id
+left join lateral (
+ select rr.intent from outreach o join outreach_replies rr on rr.startup_id=o.startup_id and rr.outreach_id=o.id
+ where o.startup_id=c.startup_id and o.prospect_id=c.id order by rr.received_at desc,rr.id limit 1
+) r on true
+cross join lateral (
+ select exists(select from outreach o join mail_messages m on m.startup_id=o.startup_id and m.outreach_id=o.id
+  where o.startup_id=c.startup_id and o.prospect_id=c.id and m.submission='SUBMITTED' and m.request_key='outreach:'||o.id) sent,
+ exists(select from outreach o join mail_messages m on m.startup_id=o.startup_id and m.outreach_id=o.id
+  where o.startup_id=c.startup_id and o.prospect_id=c.id and m.submission='SUBMITTED' and w.booking_url is not null
+   and (m.links ? w.booking_url or w.booking_url=any(regexp_split_to_array(m.body,'[[:space:]]+')))) booking,
+ exists(select from outreach o join followup_sequences f on f.startup_id=o.startup_id and f.outreach_id=o.id
+  where o.startup_id=c.startup_id and o.prospect_id=c.id and f.status='due' and f.send_revision is null and f.stage in (1,2)) due,
+ exists(select from hunter_suppressions where domain=lower(c.domain)) stopped
+) evidence
+where evidence.sent or (not evidence.stopped and not exists(select from outreach_restrictions where startup_id=c.startup_id and domain=lower(c.domain))
+ and exists(select from prospect_evaluations e join icps i on i.id=e.icp_id and i.startup_id=e.startup_id
+ join discovery_items di on di.job_id=e.discovery_job_id and di.prospect_id=e.prospect_id
+ join decision_makers dm on dm.startup_id=e.startup_id and dm.prospect_id=e.prospect_id and dm.id=any(di.contact_ids)
+ where e.startup_id=c.startup_id and e.prospect_id=c.id and e.status='qualified' and e.qualification_blocked_reason is null
+ and i.is_approved and i.approved_at=i.updated_at and e.icp_revision=i.approved_at
+ and di.observed_at+interval '30 days'>now() and di.observation->>'domain'=lower(c.domain)
+ and dm.email is not null and (dm.data_expires_at is null or dm.data_expires_at>now())
+ and exists(select from unnest(i.roles) role where lower(trim(role))=lower(trim(dm.position)))));
+
+create or replace function public.founder_report(p_startup uuid,p_from timestamptz,p_to timestamptz) returns jsonb
+language sql stable security invoker set search_path=pg_catalog,public,pg_temp as $$
+ with companies as (select id from prospects where startup_id=p_startup and source not ilike 'Illustrative mock record%'),
+ o as (select * from outreach where startup_id=p_startup and prospect_id in (select id from companies)),
+ sent as (select m.*,o.prospect_id from mail_messages m join o on m.outreach_id=o.id where m.startup_id=p_startup and m.submission='SUBMITTED' and m.accepted_at>=p_from and m.accepted_at<p_to),
+ replies as (select distinct on(o.prospect_id) o.prospect_id,r.intent from o join outreach_replies r on r.outreach_id=o.id and r.startup_id=p_startup
+ where r.received_at>=p_from and r.received_at<p_to order by o.prospect_id,r.received_at desc,r.id),
+ evaluated as (select distinct on(prospect_id) prospect_id,status,exact_fit_score from prospect_evaluations
+ where startup_id=p_startup and created_at>=p_from and created_at<p_to and exact_fit_score is not null and status not in ('failed','fit_processing')
+ order by prospect_id,created_at desc,id),
+ observations as (select x.* from mail_observations x join mail_messages m on m.id=x.message_id where m.startup_id=p_startup and m.submission='SUBMITTED' and x.observed_at>=p_from and x.observed_at<p_to)
+ select jsonb_build_object(
+ 'total',(select count(distinct prospect_id) from discovery_items where startup_id=p_startup and observed_at>=p_from and observed_at<p_to),
+ 'qualified',(select count(*) from evaluated where status='qualified'),
+ 'fitRate',(select round(100.0*count(*) filter(where exact_fit_score>=70)/nullif(count(*),0),1) from evaluated),
+ 'decisionMakers',(select count(*) from decision_makers where startup_id=p_startup and created_at>=p_from and created_at<p_to),
+ 'drafts',(select count(distinct prospect_id) from o where draft_generated_at>=p_from and draft_generated_at<p_to and draft_provider<>'mock'),
+ 'queued',(select count(*) from usage_events where startup_id=p_startup and email_operation is not null and created_at>=p_from and created_at<p_to),
+ 'submitted',(select count(*) from sent),'contacted',(select count(distinct prospect_id) from sent where request_key='outreach:'||outreach_id),
+ 'opened',(select count(distinct message_id) from observations where kind='OPENED'),
+ 'clicked',(select count(distinct message_id) from observations where kind='CLICKED'),
+ 'replies',count(*),'positive',count(*) filter(where intent='positive'),'negative',count(*) filter(where intent='negative'),
+ 'neutral',count(*) filter(where intent='neutral'),'unknown',count(*) filter(where intent='unknown'),'requested',null,'booked',null)
+ from replies
+$$;
+create function public.email_overview(sid uuid,actor uuid,kind text)
+returns jsonb language plpgsql stable security invoker set search_path=pg_catalog,public,pg_temp as $$
+declare sub subscriptions; pilot subscriptions; p plans; eligibility jsonb; usage jsonb; summary jsonb;
+begin
+ if not exists(select from users where id=actor and startup_id=sid and role='owner') then raise exception 'Denied'; end if;
+ select * into pilot from subscriptions where startup_id=sid and plan_code='trial';
+ if kind='dashboard' then
+  return jsonb_build_object('counts',jsonb_build_object(
+   'total',(select count(*) from founder_prospect_cards where startup_id=sid),
+   'qualified',(select count(distinct e.prospect_id) from prospect_evaluations e join icps i on i.id=e.icp_id and i.startup_id=sid where e.startup_id=sid and e.status='qualified' and e.qualification_blocked_reason is null and i.is_approved and i.updated_at=i.approved_at and e.icp_revision=i.approved_at),
+   'contactedStage',(select count(distinct o.prospect_id) from outreach o join mail_messages m on m.startup_id=sid and m.outreach_id=o.id where o.startup_id=sid and m.submission='SUBMITTED' and m.request_key='outreach:'||o.id),
+   'followUpsDue',(select count(*) from founder_pipeline_rows where startup_id=sid and "followUpDue")),
+   'pilot',case when pilot.id is not null then founder_report(sid,pilot.started_at,least(now(),pilot.ends_at)) end,
+   'messages',(select jsonb_build_object('accepted',count(*) filter(where submission='SUBMITTED'),'failed',count(*) filter(where submission='SEND_FAILED'),
+    'uncertain',count(*) filter(where submission='DELIVERY_UNKNOWN'),'pending',count(*) filter(where submission='SENDING')) from mail_messages where startup_id=sid),
+   'usage',founder_allowance_usage(sid,actor));
+ end if;
+ eligibility:=jsonb_build_object('pilotReportReady',coalesce(pilot.status<>'cancelled' and pilot.cancelled_at is null and pilot.ends_at<=now() and pilot.ends_at=pilot.started_at+interval '360 hours',false),
+  'monthlyReportReady',false,'monthlyReason','Verified completed paid cycle required.');
+ if kind='pilot' and (eligibility->>'pilotReportReady')::boolean then sub:=pilot; end if;
+ if sub.id is null then return jsonb_build_object('eligibility',eligibility,'period','{}'::jsonb); end if;
+ select * into strict p from plans where code=sub.plan_code;
+ select jsonb_build_object('users',(select count(*) from users where startup_id=sid),
+ 'prospects',coalesce(sum(units) filter(where allowance_category='prospects'),0),
+ 'qualifiedLeads',coalesce(sum(units) filter(where allowance_category='qualified'),0),
+ 'decisionMakers',coalesce(sum(units) filter(where allowance_category='dm'),0),
+ 'initialEmails',coalesce(sum(units) filter(where allowance_category='initial'),0),
+ 'firstFollowUps',coalesce(sum(units) filter(where allowance_category='first'),0),
+ 'secondFollowUps',coalesce(sum(units) filter(where allowance_category='second'),0),
+ 'emails',coalesce(sum(units) filter(where allowance_category in ('initial','first','second','reply')),0)) into usage
+ from usage_events where startup_id=sid and subscription_id=sub.id and outcome='confirmed';
+ return jsonb_build_object('eligibility',eligibility,'selectedPlan',sub.plan_code,'usage',usage,'period',jsonb_build_object('from',sub.started_at,'to',sub.ends_at),
+ 'summary',founder_report(sid,sub.started_at,sub.ends_at),'quota',jsonb_build_object('name',p.name,'users',p.max_users,'prospects',p.max_prospects,
+ 'qualifiedLeads',p.max_qualified_leads,'decisionMakers',p.max_dm_searches,'initialEmails',p.max_initial_emails,
+ 'firstFollowUps',p.max_first_follow_ups,'secondFollowUps',p.max_second_follow_ups,'emails',p.max_emails));
+end $$;
+revoke all on function public.email_overview(uuid,uuid,text) from public,anon,authenticated;
+grant execute on function public.email_overview(uuid,uuid,text) to service_role;
+-- Only a never-claimed follow-up can be released by a stop event.
+create function public.release_stopped_followup() returns trigger
+language plpgsql security invoker set search_path=pg_catalog,public,pg_temp as $$
+declare e usage_events;
+begin
+ select * into e from usage_events where startup_id=new.startup_id and operation_key='mail:'||old.send_revision
+  and outcome='pending' and email_operation is not null and not (email_operation ? 'claim') for update;
+ if found then
+  perform settle_allowance(e.startup_id,e.user_id,e.operation_key,'failed',0,0);
+  new.send_revision:=null;
+  new.approved:=false;
+ end if;
+ return new;
+end $$;
+revoke all on function public.release_stopped_followup() from public,anon,authenticated;
+create trigger release_stopped_followup before update of status on public.followup_sequences
+ for each row when (old.send_revision is not null and new.status in ('cancelled','replied'))
+ execute function public.release_stopped_followup();
+create or replace function public.bluecode_schema_version() returns integer language sql stable security invoker set search_path=pg_catalog,public,pg_temp as $$ select 32 $$;
+commit;

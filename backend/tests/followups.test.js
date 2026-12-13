@@ -24,12 +24,17 @@ test('original submission waits, requires review, sends once and finishes after 
   f.wait(1); await f.tick();
   assert.equal(f.row.status,'due');
   assert.deepEqual(f.sent,[]);
-  f.row.approved=true; f.row.next_at=new Date(0).toISOString(); await f.tick();
+  f.row.approved=true;f.row.revision_id='one';f.row.next_at=new Date(0).toISOString();await f.tick();
+  assert.deepEqual(f.sent,[]);
+  f.row.send_revision='one'; f.row.next_at=new Date(0).toISOString(); await f.tick();
   assert.equal(f.row.stage,2);
   await f.tick(); assert.deepEqual(f.sent,[1]);
   f.wait(config.delays[1]*1000); await f.tick();
-  assert.equal(f.row.status,'completed_no_reply');
-  assert.deepEqual(f.sent,[1]);
+  assert.equal(f.row.status,'due');assert.deepEqual(f.sent,[1]);
+  Object.assign(f.row,{revision_id:'two',send_revision:'two',approved:true,next_at:new Date(0).toISOString()});
+  await f.tick();assert.deepEqual(f.sent,[1,2]);
+  f.wait(config.delays[1]*1000);await f.tick();
+  assert.equal(f.row.status,'completed_no_reply');assert.deepEqual(f.sent,[1,2]);
 });
 for (const stage of [1,2,3]) {
   test('a reply stops stage '+stage,async()=>{
@@ -52,7 +57,7 @@ test('a failed Gmail check leaves the persisted stage retryable',async()=>{
   f.io.inspect=async()=>{throw new Error('Mailbox unavailable');};
   await assert.rejects(f.tick,/Mailbox unavailable/);
   assert.equal(f.row.stage,1);assert.deepEqual(f.sent,[]);
-  const restarted=fixture(structuredClone(f.row));
+  const restarted=fixture({...structuredClone(f.row),send_revision:'one',revision_id:'one'});
   await restarted.tick();assert.deepEqual(restarted.sent,[1]);
 });
 test('permanent ineligibility cancels a scheduled send',async()=>{
@@ -61,11 +66,11 @@ test('permanent ineligibility cancels a scheduled send',async()=>{
   await f.tick();assert.equal(f.row.status,'cancelled');assert.deepEqual(f.sent,[]);
 });
 
-test('unapproved draft expires at the final deadline after exactly two checks',async()=>{
+test('unapproved draft remains due after two checks',async()=>{
   const f=fixture(); let reads=0;
   f.io.inspect=async()=>{reads++; return {};};
   await f.tick(); f.wait(config.delays[0]*1000); await f.tick();
   await f.tick(); assert.equal(reads,1);
   f.wait(config.delays[1]*1000); await f.tick(); await f.tick();
-  assert.equal(reads,2); assert.equal(f.row.status,'completed_no_reply'); assert.deepEqual(f.sent,[]);
+  assert.equal(reads,2); assert.equal(f.row.status,'due'); assert.deepEqual(f.sent,[]);
 });

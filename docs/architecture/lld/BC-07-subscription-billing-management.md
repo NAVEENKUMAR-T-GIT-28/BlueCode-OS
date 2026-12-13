@@ -1,5 +1,11 @@
 # BC-07 — Subscription & Billing Management
 
+## Approved email accounting policy — 13 December 2026
+
+Each outgoing submission requires explicit Founder authorization and active entitlement. Reserve one total email unit. Initial, F1 and F2 also reserve their own category. A manual reply in an existing conversation consumes only the total. Receiving a reply consumes nothing. Settle once on Gmail acceptance. Retain uncertain reservations. A newly authorized follow-up uses the current period after renewal. Reconcile earlier reservations against their original period.
+
+Only the server may apply a verified Gmail direct incremental cost of ₹0 for the configured project. Block live dispatch if pricing is unknown. Account separately for AI and infrastructure. The plan catalog is unchanged.
+
 **Project:** BlueCode OS  
 **Document:** Low-Level Design (LLD)  
 **Status:** Design baseline; implementation pending  

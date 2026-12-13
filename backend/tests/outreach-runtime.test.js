@@ -1,0 +1,29 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {randomUUID} from 'node:crypto';
+import {draftEngine,generationRequest} from '../src/ai/runtime/outreach.js';
+test('strict outreach batch and server context',()=>{
+ const item={evaluationId:randomUUID(),contactId:randomUUID()};
+ for(const n of [0,1,10,11])assert.equal(generationRequest.safeParse({requestKey:randomUUID(),selections:Array(n).fill(item)}).success,n===1||n===10);
+ assert.equal(generationRequest.safeParse({requestKey:randomUUID(),selections:[item],tenant:'override'}).success,false);
+});
+test('draft runtime reserves and records tokens, rejects unknown evidence, header injection and extra fields',async()=>{
+ const context={company:'Fixture',position:'CEO',product:'Test',settings:{callToAction:'reply'},evidence:{company:'Fixture'}};
+ const content={subject:'Hello',body:'Text',personalizationReason:'Test',evidenceReferences:['company'],callToAction:'reply',warnings:[]};
+ const calls=[];
+ const db={rpc:async(name,args)=>{calls.push(args);return {data:name==='reserve_ai_execution'?'reserved':'settled'};}};
+ const provider={model:'mock',generate:async()=>({provider:'mock',model:'mock',content,usage:{inputTokens:2,outputTokens:3}})};
+ const engine=draftEngine(db,context,{provider,observability:{record:async()=>true}});
+ const execute=(input=context)=>engine.execute({user:{id:'a',startupId:'s'},operationKey:randomUUID(),workflowId:'outreach.generate',input});
+ await assert.rejects(execute({...context}),/AI_INVALID_INPUT/);
+ assert.equal(calls.length,0);
+ assert.equal((await execute()).output.subject,'Hello');
+ assert.equal(calls[1].receipt.totalTokens,5);
+ for(const change of [{subject:'Hi\r\nCc: x'},{evidenceReferences:['unknown']},{send:true},{body:'https://bad.invalid'}]){
+  const original={...content};Object.assign(content,change);
+  await assert.rejects(execute(),/AI_INVALID_RESPONSE/);
+  assert.equal(calls.at(-1).final_state,'failed');
+  for(const key of Object.keys(change))delete content[key];
+  Object.assign(content,original);
+ }
+});

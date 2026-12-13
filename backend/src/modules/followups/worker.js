@@ -1,7 +1,8 @@
 import { db } from '../../infrastructure/database/supabase.js';
 import { findOwned, ok } from '../../shared/helpers.js';
-import { activeUser } from '../../core/middleware/auth.js';
-import { send, syncThread } from '../outreach/services/delivery.js';
+import { submit } from '../outreach/services/submission.js';
+import {matchesReceipt,receiptCost} from '../outreach/services/reconcile.js';
+import { syncThread } from '../outreach/services/delivery.js';
 import { requireGmail } from '../../infrastructure/providers/gmail/client.js';
 import { classifyIncoming } from '../outreach/services/message.js';
 import { scheduleChanges } from './signals.js';
@@ -23,7 +24,12 @@ async function inspectSequence(s) {
   const person = p.decision_makers.find(c => c.email?.toLowerCase() === row.original.recipient.toLowerCase());
   if (!person) return { stop:'cancelled' };
   const user = ok(await db.from('users').select('id').eq('startup_id',sid).single());
-  await activeUser({sid,sub:user.id});
+  const workspace=ok(await db.from('startups').select('status').eq('id',sid).single());
+  if(workspace.status!=='active')throw Error('Workspace unavailable');
+  const optOut=ok(await db.from('mail_observations').select('event_key,mail_messages!inner(startup_id,recipient)')
+   .eq('mail_messages.startup_id',sid).eq('mail_messages.recipient',row.original.recipient).eq('kind','REPLIED')
+   .or('excerpt.ilike.*unsubscribe*,excerpt.ilike.*remove me*,excerpt.ilike.*stop emailing*').limit(1));
+  if(optOut.length)return {stop:'cancelled'};
   const blocked = ok(await db.from('hunter_suppressions').select('domain')
     .in('domain',[p.domain,row.original.recipient.split('@').pop()].filter(Boolean).map(d=>d.toLowerCase())).limit(1));
   if (blocked.length) return { stop:'cancelled' };
@@ -37,13 +43,7 @@ async function inspectSequence(s) {
   const previous = s.stage === 1 ? original : ok(await db.from('mail_messages').select('*').eq('startup_id',sid)
     .eq('request_key','followup:'+s.outreach_id+':'+(s.stage-1)).single());
   requireGmail();
-  // Approval can reuse the thread header captured at the first deadline.
-  // A retry still reads Gmail to reconcile an uncertain submission.
-  if (s.status === 'due' && s.approved && s.stage === 1 && s.parent_message_header &&
-      !s.retry_at && Date.parse(s.review_until) > Date.now()) {
-    return {original, previous:{...previous,reply_header:s.parent_message_header}, thread:[]};
-  }
-  const thread = await syncThread(sid,previous);
+  const thread = await syncThread(sid,original);
   const anchor = thread.findIndex(m => m.id === original.gmail_id);
   if (anchor < 0) throw new Error('Original message is missing from the Gmail thread.');
   for (const mail of thread.slice(anchor+1)) {
@@ -53,24 +53,30 @@ async function inspectSequence(s) {
   const parent = thread.find(m => m.id === previous.gmail_id);
   const header = parent?.payload?.headers?.find(h => h.name.toLowerCase()==='message-id')?.value;
   if (!header) throw new Error('Gmail message header is unavailable.');
-  return { original, previous:{...previous,reply_header:header}, thread };
+  return { user:{id:user.id,startupId:sid}, original, previous:{...previous,reply_header:header}, thread };
 }
 
-async function deliverStage(s, {original, previous, thread}) {
-  const sid = s.startup_id;
-  const key = 'followup:' + s.outreach_id + ':' + s.stage;
-  const body = s.first_body.trim();
-  if (!body || !original.subject.trim()) throw new Error('Review the follow-up content.');
-  const result = await send(sid,{to:original.recipient,subject:original.subject,body},key,previous,s.outreach_id,s);
-  const stored = await findOwned('mail_messages',result.id,sid);
-  const header = '<'+stored.id+'@'+original.sender.split('@').pop()+'>';
-  const receipt = thread.find(m => m.labelIds?.includes('SENT') && m.payload?.headers?.some(h => h.name.toLowerCase()==='message-id' && h.value===header));
-  if (stored.submission === 'SEND_FAILED') throw new Error('Gmail rejected the follow-up. Review this sequence.');
-  if (stored.submission !== 'SUBMITTED') {
-    if (!receipt) throw new Error('Submission requires reconciliation. Check Gmail Sent before further delivery.');
-    ok(await db.from('mail_messages').update({submission:'SUBMITTED',gmail_id:receipt.id,thread_id:original.thread_id}).eq('startup_id',sid).eq('id',stored.id));
+async function deliverStage(s,{user,original,previous,thread}){
+  const key='followup:'+s.outreach_id+':'+s.stage;
+  const stored=ok(await db.from('mail_messages').select('*').eq('startup_id',s.startup_id).eq('request_key',key).maybeSingle());
+  if(stored){
+    if(stored.draft_revision_id!==s.send_revision)throw Error('Different revision reserved.');
+    if(stored.submission==='SUBMITTED')return stored.accepted_at;
+    const matches=thread.filter(m=>matchesReceipt(stored,m));
+    const receipt=matches.length===1?matches[0]:null;
+    if(!receipt||!receipt.id)throw Error('Reconciliation required.');
+    const cost=await receiptCost(user,'mail:'+stored.draft_revision_id);
+    const result=ok(await db.rpc('followup_dispatch',{sid:s.startup_id,actor:user.id,seq:s.id,action:'confirmed',
+      payload:{claim:stored.id,gmail_id:receipt.id,thread_id:original.thread_id,cost}}));
+    if(!['duplicate','settled'].includes(result))throw Error('Reconciliation required.');
+    return new Date(Number(receipt.internalDate)).toISOString();
   }
-  return receipt ? new Date(Number(receipt.internalDate)).toISOString() : new Date().toISOString();
+  const body=s.stage===1?s.first_body:s.final_body;
+  if(!body?.trim()||previous.thread_id!==original.thread_id||previous.sender!==original.sender||previous.recipient!==original.recipient)
+   throw Error('Original mailbox and thread required.');
+  const saved=await submit(user,{recipient:original.recipient,subject:original.subject,body},
+    {sequence:s,parent:original,header:previous.reply_header});
+  return saved.accepted_at;
 }
 
 export async function processClaim(s) {
@@ -82,7 +88,7 @@ export async function processClaim(s) {
   } catch (e) {
     if (e.message === 'Gmail rejected the follow-up. Review this sequence.') return save({status:'paused', last_error:e.message});
     if (e.message === 'Outreach to this recipient is suppressed.') return save({status:'cancelled',next_at:null});
-    await save({last_error:e.message, retry_at:new Date(Date.now()+60000).toISOString()});
+    await save({last_error:'Gmail check or settlement incomplete.', retry_at:new Date(Date.now()+60000).toISOString()});
   }
 }
 
