@@ -6,6 +6,7 @@ import { ok, parse, uuid, wrap, findOwned, HttpError } from '../../shared/helper
 import { scheduleChanges } from './signals.js';
 import { config } from './config.js';
 import { queueFields } from './fields.js';
+import { validManualBody } from './validation.js';
 
 const r=Router();
 r.use(requireAuth,requireRole('owner'),(req,res,next)=>{
@@ -63,7 +64,7 @@ r.patch('/:id',wrap(async(req,res)=>{
  const {action,stage,revisionId,body,requestId,confirm}=parse(z.object({
   action:z.enum(['generate','edit','approve','send','pause','resume','cancel']),
   stage:z.number().int().min(1).max(2),revisionId:uuid.nullable(),
-  body:z.string().trim().min(1).max(10000).optional(),requestId:uuid.optional(),confirm:z.literal(true).optional()
+  body:z.string().refine(validManualBody).transform(value=>value.trim()).optional(),requestId:uuid.optional(),confirm:z.literal(true).optional()
  }).strict(),req.body);
  const payload={stage,revisionId};
  if(action==='edit')payload.body=body;

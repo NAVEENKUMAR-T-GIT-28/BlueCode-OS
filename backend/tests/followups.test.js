@@ -74,3 +74,12 @@ test('unapproved draft remains due after two checks',async()=>{
   f.wait(config.delays[1]*1000); await f.tick(); await f.tick();
   assert.equal(reads,2); assert.equal(f.row.status,'due'); assert.deepEqual(f.sent,[]);
 });
+
+test('invalid schedules and stages fail closed before inspection or delivery',async()=>{
+  for(const overrides of [{next_at:null},{next_at:'invalid'},{stage:0},{stage:4},{stage:'1'}]){
+    const f=fixture({status:'due',approved:true,revision_id:'one',send_revision:'one',next_at:new Date(0).toISOString(),...overrides});
+    f.io.inspect=()=>assert.fail('invalid claim inspected');
+    await assert.rejects(f.tick,/Invalid follow-up/);
+    assert.deepEqual(f.sent,[]);
+  }
+});

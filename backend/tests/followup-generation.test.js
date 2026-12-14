@@ -93,3 +93,28 @@ test('Founder retries across reload preserve the exact request, isolate identity
  await retry(row);
  assert.notEqual(ids.at(-1),ids[0]);
 });
+
+ test('stale follow-up acknowledgement cannot erase a newer recovery identity',async()=>{
+ const map=new Map(),storage={getItem:k=>map.get(k),setItem:(k,v)=>map.set(k,v),removeItem:k=>map.delete(k)};
+ const row={id:target.sequenceId,stage:2,revision_id:null,generation_epoch:0,generationScope:{workspace:user.startupId,founder:user.id}};
+ for(const terminal of ['success','FOLLOWUP_FAILED','FOLLOWUP_INVALIDATED']){
+   map.clear();
+   let newer;
+   const pending=generateFollowup(row,2,async()=>{
+     const key=[...map.keys()][0];
+     newer=crypto.randomUUID();map.set(key,newer);
+     if(terminal!=='success')throw Object.assign(Error(terminal),{code:terminal});
+     return {action:'generate'};
+   },storage);
+   if(terminal==='success')await pending;else await assert.rejects(pending);
+   await assert.rejects(generateFollowup(row,2,async payload=>{assert.equal(payload.requestId,newer);throw Error('offline');},storage),/offline/);
+ }
+});
+
+test('manual follow-up body validates raw length and Unicode before trimming',async()=>{
+ const {validManualBody}=await import('../src/modules/followups/validation.js');
+ for(const value of ['', ' \t\n', ' '.repeat(10000)+'x', 'a\x00b', 'a\x0bb', 'a\x85b', 'a\ud800b', '😀'.repeat(5001), undefined])
+   assert.equal(validManualBody(value),false);
+ for(const value of [' hello ', 'hello\r\n\tworld', '😀'.repeat(5000), 'x'.repeat(10000)])
+   assert.equal(validManualBody(value),true);
+});

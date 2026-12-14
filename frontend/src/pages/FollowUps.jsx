@@ -1,6 +1,6 @@
 import {generateFollowup} from "../lib/followupRequest";
 import { CalendarClock, CheckCircle2, ArrowRight, Clock, Mail } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../api";
 import { PageHeader, Pill } from "../components/UI";
@@ -33,7 +33,7 @@ async function loadStage(stage, isActive) {
   return [...rows.values()];
 }
 
-function Sequence({ row, stage, changed }) {
+function Sequence({ row, stage, changed, actionLock, locked, setLocked }) {
   const [expanded,setExpanded]=useState(false);
   const [first,setFirst]=useState(row.first_body);
   const [second,setSecond]=useState(row.final_body||"");
@@ -44,7 +44,9 @@ function Sequence({ row, stage, changed }) {
   const active=isActiveStage(row,stage);
   const dirty=stage===1?first!==row.first_body:second!==row.final_body;
   async function update(action) {
+    if(actionLock.current)return;
     if(action==='send'&&!window.confirm('Send this approved follow-up to '+row.original.recipient+'?'))return;
+    actionLock.current=true;setLocked(true);
     setBusy(true);setError("");
     try {
       const submit=payload=>api('/follow-ups/'+row.id,{method:'PATCH',body:JSON.stringify(payload)});
@@ -52,7 +54,7 @@ function Sequence({ row, stage, changed }) {
       else await submit({action,stage,revisionId:row.revision_id,body:action==='edit'?(stage===1?first:second):undefined,
         confirm:action==='send'?true:undefined});
       changed(action==='approve'?'Follow-up approved. No email sent.':'Sequence updated.');
-    } catch(e){setError(e.message);} finally {setBusy(false);}
+    } catch(e){setError(e.message);} finally {actionLock.current=false;setLocked(false);setBusy(false);}
   }
   return <article className="panel bc-follow-card" style={{padding:18}}><div className="followup-row" style={{padding:0,border:0,boxShadow:'none',flexWrap:'wrap'}}><div className="followup-status-icon"><Clock size={20}/></div><div className="followup-main"><div className="followup-title"><strong>{prospect.company}</strong><Pill tone={stageStatus(row,stage)==='Replied'?'green':stageStatus(row,stage)==='Queued'?'high':stageStatus(row,stage)==='Cancelled'?'low':'blue'}>{stageStatus(row,stage)}</Pill></div><p>{stageStatus(row,stage)==='Queued'?`Follow-up ${stage} · Scheduled ${date(row.next_at)}`:`Follow-up ${stage} · ${stageStatus(row,stage)}`}</p><div className="followup-sub"><span><Mail size={15}/>{row.original.subject}</span><span>{person?.name || row.original.recipient}</span></div></div><Link className="button button-secondary" to={'/outreach?id='+encodeURIComponent(row.outreach_id)+'&review=1'}><ArrowRight size={16}/> View prospect</Link><button className="button button-secondary" aria-expanded={expanded} onClick={()=>setExpanded(v=>!v)}>{expanded?'Hide details':active?'Manage':'View details'}</button></div>{expanded&&<div style={{borderTop:'1px solid #cbd5e1',marginTop:16,paddingTop:16}}>
     <p>{person?.name} · {row.original.recipient}</p>
@@ -60,32 +62,35 @@ function Sequence({ row, stage, changed }) {
     <p>Original sent {date(row.original_sent_at)} · Scheduled {date(row.next_at)}</p>
     {row.first_sent_at && <p>Follow-up 1 sent {date(row.first_sent_at)}</p>}
     {row.second_sent_at && <p>Follow-up 2 sent {date(row.second_sent_at)}</p>}
-    {stage === 2 && <label>Follow-up 2<textarea className="input" disabled={!active||busy} value={second} onChange={e=>setSecond(e.target.value)}/></label>}
-    {stage === 1 && <label>Follow-up 1<textarea className="input" value={first} disabled={!active || row.stage!==1 || busy} onChange={e=>setFirst(e.target.value)}/></label>}
+    {stage === 2 && <label>Follow-up 2<textarea className="input" disabled={locked||!active||busy} value={second} onChange={e=>setSecond(e.target.value)}/></label>}
+    {stage === 1 && <label>Follow-up 1<textarea className="input" value={first} disabled={locked||!active || row.stage!==1 || busy} onChange={e=>setFirst(e.target.value)}/></label>}
     {active && <div className="email-editor-actions">
       {row.status==='due'&&!row.send_revision&&<>
-       <button className="button button-secondary" disabled={busy||dirty} onClick={()=>update('generate')}>Generate draft</button>
-       <button className="button button-secondary" disabled={busy||!dirty||!(stage===1?first:second).trim()} onClick={()=>update('edit')}>Save changes</button>
-       <button className="button button-primary" disabled={busy||dirty||!row.revision_id} onClick={()=>update(row.approved?'send':'approve')}>{row.approved?'Send follow-up':'Approve follow-up'}</button>
+       <button className="button button-secondary" disabled={locked||busy||dirty} onClick={()=>update('generate')}>Generate draft</button>
+       <button className="button button-secondary" disabled={locked||busy||!dirty||!(stage===1?first:second).trim()} onClick={()=>update('edit')}>Save changes</button>
+       <button className="button button-primary" disabled={locked||busy||dirty||!row.revision_id} onClick={()=>update(row.approved?'send':'approve')}>{row.approved?'Send follow-up':'Approve follow-up'}</button>
       </>}
       {row.send_revision&&<p>Send requested. Refresh for the latest status.</p>}
-      <button className="button button-secondary" disabled={busy} onClick={()=>update(row.status==='paused'?'resume':'pause')}>{row.status==='paused'?'Resume':'Pause'}</button>
-      <button className="button button-secondary" disabled={busy} onClick={()=>update('cancel')}>Cancel sequence</button></div>}
+      <button className="button button-secondary" disabled={locked||busy} onClick={()=>update(row.status==='paused'?'resume':'pause')}>{row.status==='paused'?'Resume':'Pause'}</button>
+      <button className="button button-secondary" disabled={locked||busy} onClick={()=>update('cancel')}>Cancel sequence</button></div>}
     {(error || row.last_error) && <p role="alert">{error || row.last_error}</p>}
   </div>}</article>;
 }
 export default function FollowUps() {
   const [stage,setStage]=useState(1),[filter,setFilter]=useState('All'),[offset,setOffset]=useState(0);
+  const actionLock=useRef(false);
+  const [locked,setLocked]=useState(false);
   const filters = ['All', 'Queued', 'Paused', 'History'];
   const [version,reload]=useState(0),[data,setData]=useState(null),[error,setError]=useState(''),[notice,setNotice]=useState('');
   useEffect(()=>{
     let active=true;setData(null);setError('');
     Promise.all([loadStage(stage, () => active), api('/follow-ups/automation/status')])
       .then(([rows,status])=>{if(!status.delays) throw new Error('Follow-up automation requires the connected backend.');
-        if(active)setData({rows,status,stage});}).catch(e=>{if(active)setError(e.message);});
+        if(active)setData({rows,status,stage,version});}).catch(e=>{if(active)setError(e.message);});
     return ()=>{active=false;};
   },[stage,version]);
-  const visible = data?.stage === stage ? data.rows.filter(row => filter === 'History' ? !isActiveStage(row,stage) && (stage===1 || Number(row.stage)>=2) : isActiveStage(row,stage) && (filter === 'All' || stageStatus(row,stage)===filter)) : [];
+  const ready = data?.stage === stage && data?.version === version;
+  const visible = ready ? data.rows.filter(row => filter === 'History' ? !isActiveStage(row,stage) && (stage===1 || Number(row.stage)>=2) : isActiveStage(row,stage) && (filter === 'All' || stageStatus(row,stage)===filter)) : [];
   return <div><PageHeader eyebrow="PENDING QUEUES" title="Follow-ups" description="Manage two follow-up stages, review replies and stop sequences when appropriate."
     action={<button className="button button-secondary" onClick={()=>{setOffset(0);reload(v=>v+1);}}>Refresh queues</button>}/>
     <div className="bc-follow-note"><p>Review each reminder when due. Approval alone never sends it.</p><p>Only prospects without replies enter the active queue. Sequences stop after a reply, booking or opt-out.</p></div>
@@ -99,9 +104,9 @@ export default function FollowUps() {
           onClick={() => {setFilter(value); setOffset(0);}}>{value}</button>)}
       </div>
     </section>
-    {error && <p role="alert">{error}</p>}{notice && <p role="status">{notice}</p>}{!data && !error && <p>Loading follow-ups…</p>}
-    {data?.stage === stage && <section className="followup-list">{!visible.length && <div className="panel"><CheckCircle2/><p>{filter === "History" ? "No historical follow-ups." : "No active follow-ups for this stage."}</p></div>}
-      {visible.slice(offset, offset+20).map(row=><Sequence key={row.id+":"+stage+":"+filter} stage={stage} row={row} changed={message=>{setNotice(message);setOffset(0);reload(v=>v+1);}}/>)}
+    {error && <p role="alert">{error}</p>}{notice && <p role="status">{notice}</p>}{!ready && !error && <p>Loading follow-ups…</p>}
+    {ready && <section className="followup-list">{!visible.length && <div className="panel"><CheckCircle2/><p>{filter === "History" ? "No historical follow-ups." : "No active follow-ups for this stage."}</p></div>}
+      {visible.slice(offset, offset+20).map(row=><Sequence key={row.id+":"+stage+":"+filter} stage={stage} row={row} actionLock={actionLock} locked={locked} setLocked={setLocked} changed={message=>{setNotice(message);setOffset(0);reload(v=>v+1);}}/>)}
       {offset>0 && <button onClick={()=>setOffset(offset-20)}>Previous</button>}{offset+20<visible.length && <button onClick={()=>setOffset(offset+20)}>Next</button>}</section>}
   </div>;
 }

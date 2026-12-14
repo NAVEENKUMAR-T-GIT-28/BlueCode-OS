@@ -36,7 +36,7 @@ export async function submit(user,draft,reply=null){
  let receipt,action='uncertain',details={};
  try{
   receipt=await gmail(access,'messages/send',{raw:message.raw,...(reply?{threadId:reply.parent.thread_id}:{})});
-  if(receipt?.id&&receipt.threadId&&(!reply||receipt.threadId===reply.parent.thread_id)){
+  if(typeof receipt?.id==='string'&&receipt.id.trim()&&typeof receipt.threadId==='string'&&receipt.threadId.trim()&&(!reply||receipt.threadId===reply.parent.thread_id)){
    action='confirmed';details={gmail_id:receipt.id,thread_id:receipt.threadId,cost};
   }
  }catch(error){

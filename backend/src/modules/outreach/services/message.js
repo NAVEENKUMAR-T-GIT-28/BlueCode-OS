@@ -46,7 +46,16 @@ export function classifyIntent(text) {
 
 export function classifyIncoming(message, original) {
   if (message.id === original.gmail_id || message.labelIds?.some(label => ['SENT','DRAFT'].includes(label))) return null;
-  const headers = Object.fromEntries((message.payload?.headers || []).map(h => [h.name.toLowerCase(), h.value]));
+  const entries = message.payload?.headers;
+  if (!Array.isArray(entries) || entries.some(h => typeof h?.name !== 'string' || typeof h.value !== 'string'))
+    throw new Error('Ambiguous Gmail message headers');
+  const headers = Object.create(null);
+  for (const {name,value} of entries) {
+    const key = name.toLowerCase();
+    if (['from','auto-submitted','x-autoreply','subject','message-id'].includes(key) && Object.hasOwn(headers,key))
+      throw new Error('Ambiguous duplicate Gmail message header');
+    headers[key] = value;
+  }
   const from = (headers.from?.match(/<([^>]+)>/)?.[1] || headers.from || '').trim().toLowerCase();
   const text = [message.snippet || ''];
   function collect(part) {
@@ -61,7 +70,7 @@ export function classifyIncoming(message, original) {
   if (/^(mailer-daemon|postmaster)@/i.test(from) && /(?:\b5\.\d\.\d\b|undeliverable|delivery failed|address not found)/i.test(content + ' ' + headers.subject)) {
     kind = /5\.1\.1|address not found/i.test(content) ? 'ADDRESS_NOT_FOUND' : 'BOUNCED';
   } else if (from === original.recipient.toLowerCase()) {
-    if (/^auto-(submitted|generated|replied)/i.test(headers['auto-submitted']||'')||headers['x-autoreply']) return null;
+    if (/^auto-(submitted|generated|replied)(?:\s*;|\s*$)/i.test(headers['auto-submitted']||'')||headers['x-autoreply']) return null;
     if (/out of office|automatic reply|auto.reply/i.test(headers.subject||'')||
         (headers['auto-submitted']&&!/^no$/i.test(headers['auto-submitted']))) throw new Error('Ambiguous automatic reply');
     kind = 'REPLIED';

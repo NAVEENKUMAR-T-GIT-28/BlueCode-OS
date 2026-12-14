@@ -136,3 +136,7 @@ See the BC04 acceptance entry in BLUECODE_DEVELOPMENT_HISTORY.md for evidence
 and unresolved limitations. Next implementation package: BC05 follow-up automation.
 Checkpoint tag planned: checkpoint/bc04-complete-schema-40 (owner approval required).
 Stable promotion, hosted migration and production activation remain separate gates.
+
+### BC05 local acceptance checkpoint
+
+FUP01–09 owner verification passed; FUP10 records the local checkpoint. Next implementation package: BC06 tracking and analytics. Production and hosted schema promotion remain separately gated. See [development history](BLUECODE_DEVELOPMENT_HISTORY.md#bc05-local-acceptance--2026-12-14).

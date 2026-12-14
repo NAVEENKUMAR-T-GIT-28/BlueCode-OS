@@ -174,3 +174,7 @@ Reply, bounce, opt-out, suppression and mailbox eligibility are rechecked. Direc
 The original request and lifecycle fences still control recovery. A synthetic paid execution with one cached input token survived a lost settlement acknowledgement and reload with a single applied revision. Recovery creates no new AI charge or send permission. Suppression, reply, mailbox and current entitlement checks remain in force. See [BC-03 provider contracts](BC-03-ai-intelligence.md#17-schema-39-provider-contracts).
 
 Stage 1 uses the submitted original message. Stage 2 also requires the submitted first follow-up with the same thread, sender and recipient. Replaying a committed request returns its revision without a provider call. A later manual edit requires separate exact-revision approval and explicit send authorization. See [consumer integration](BC-03-ai-intelligence.md#18-local-mvp-consumer-integration).
+
+## Local acceptance (2026-12-14)
+
+Owner verification covers durable same-request generation recovery, exact revision review, explicit send, pause/resume, reply termination, malformed incoming headers and uncertain Gmail acknowledgement recovery. Both disposable schema 40 installation paths passed stage-specific authorization and original-period accounting. Rendered browser fixtures passed ten scenarios; they simulate API persistence and do not prove live delivery. Page action locking is local to the mounted page; cross-tab and ambiguous mutation refresh remain integration review items. No schedule, allowance or schema changes were introduced.

@@ -1010,3 +1010,9 @@ Existing chunk-size and line-ending warnings remain. Hosted schema last confirme
 No real email submission, paid inference or hosted writes in this acceptance.
 Planned tag: checkpoint/bc04-complete-schema-40; actual commit recorded by owner.
 Next: BC05.
+
+## BC05 local acceptance — 2026-12-14
+
+FUP01–06 hardened request recovery, page action fencing, manual text validation, schedule validation, incoming classification and uncertain Gmail acknowledgements. FUP07–08 owner logs report 37 accounting tests, 99 AI tests, 226 of 227 backend tests passing (one intentional tenant repository skip), 145 syntax checks, OpenAPI and both disposable PostgreSQL 18.6 schema 40 installation paths passing. Six ordered shared-budget races passed on each path. FUP09 rendered fixtures passed 10 follow-up and 8 Outreach scenarios; frontend unit tests passed 9/9. Schema and dependencies unchanged.
+
+Local acceptance only: live Gmail, hosted privileges, paid inference, cross-module Founder acceptance and production activation remain open. Ambiguous mutation refresh and cross-tab behaviour require further integration review. Legacy standalone frontend assertions and intermittent bundle size variation remain unresolved.

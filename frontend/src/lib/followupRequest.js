@@ -8,12 +8,13 @@ export async function generateFollowup(row,stage,submit,storage=sessionStorage) 
  const key='bluecode:followup:'+Array.from(new Uint8Array(digest)).join('.');
  const requestId=storage.getItem(key)||crypto.randomUUID();
  storage.setItem(key,requestId);
+ const complete=()=>{if(storage.getItem(key)===requestId)storage.removeItem(key);};
  try{
    const result=await submit({action:'generate',stage,revisionId:row.revision_id,requestId});
    if(result?.action!=='generate')throw Error('Unconfirmed draft. Retry this request.');
-   storage.removeItem(key);
+   complete();
  }catch(error){
-   if(['FOLLOWUP_FAILED','FOLLOWUP_INVALIDATED'].includes(error.code))storage.removeItem(key);
+   if(['FOLLOWUP_FAILED','FOLLOWUP_INVALIDATED'].includes(error.code))complete();
    throw error;
  }
 }

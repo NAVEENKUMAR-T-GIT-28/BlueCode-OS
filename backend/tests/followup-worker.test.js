@@ -58,7 +58,7 @@ function setup(t,scenario) {
       thread.push({id:'sent-followup',threadId:'thread',labelIds:['SENT'],internalDate:String(Date.now()),payload:{headers:[
         {name:'From',value:original.sender},{name:'To',value:original.recipient},{name:'Subject',value:original.subject},
         {name:'Message-ID',value:'<'+stored.id+'@example.org>'}]}});
-      return response({id:'sent-followup',threadId:'thread'});
+      return response(scenario==='malformed receipt'?{id:123,threadId:'thread'}:{id:'sent-followup',threadId:'thread'});
     }
     const name=url.pathname.split('/').pop(),q=url.searchParams;
     const body=init.body && JSON.parse(init.body);
@@ -93,6 +93,9 @@ function setup(t,scenario) {
           return response('claimed');
         }
         if(failReceipt){failReceipt=false;return responseError();}
+        if(scenario==='malformed receipt'&&body.action==='uncertain'){
+          stored.submission='DELIVERY_UNKNOWN';return response('settled');
+        }
         assert.equal(body.action,'confirmed');
         assert.equal(body.payload.cost,0);
         Object.assign(stored,{gmail_id:'sent-followup',submission:'SUBMITTED',accepted_at:new Date().toISOString()});
@@ -145,4 +148,11 @@ test('approval alone never sends, explicit send rechecks Gmail and the next stag
   Object.assign(f.row,{lease_id:lease,stage:3,next_at:new Date(0).toISOString()});
   await f.run();assert.equal(f.reads(),5);
   assert.equal(f.row.status, 'completed_no_reply');
+});
+
+test('malformed Gmail acknowledgement remains uncertain and recovers without resending',async t=>{
+  const f=setup(t,'malformed receipt');const lease=f.row.lease_id;await f.run();
+  assert.equal(f.row.stage,1);assert.equal(f.sends(),1);assert.ok(f.row.retry_at);
+  f.row.lease_id=lease;await f.run();
+  assert.equal(f.row.stage,2);assert.equal(f.sends(),1);
 });
