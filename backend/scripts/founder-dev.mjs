@@ -48,7 +48,7 @@ if(hosted){
   const {checkReadiness}=await import('../src/core/readiness.js');
   try { await checkReadiness(db); }
   catch(error) {
-    console.error('Hosted RC startup blocked. Check schema 45 and plans.',error.code);
+    console.error('Hosted RC startup blocked. Check schema 46 and plans.',error.code);
     process.exitCode=1;
   }
 }

@@ -1,4 +1,4 @@
-export const SCHEMA_VERSION = 45;
+export const SCHEMA_VERSION = 46;
 const expected = { trial: [0,3,400,600,200], starter: [5000,1,200,300,100], growth: [10000,3,400,600,200], pro: [15000,10,800,1200,400] };
 export async function checkReadiness(db) {
   const [version, plans] = await Promise.all([

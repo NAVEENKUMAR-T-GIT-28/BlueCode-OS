@@ -54,6 +54,16 @@ export async function verifyControlledDM({run,query,database}){
    if(scenario==='stale')await query(`update prospects set data_expires_at=now()-interval '1 hour' where id='${pid}';`);
    if(scenario==='suppressed')await query(`insert into hunter_suppressions(domain) values('${domain}');`);
    if(scenario==='confirmed'){
+     for(const [source,credits,returned,items] of [['unmetered',null,3,receipt.items],['empty','0',0,[]],['header','0',3,receipt.items]]){
+       const payload={...receipt,billingSource:source,credits,returned,available:returned?42:0,items};
+       const output=await query(`begin;set role service_role;${call(ticket,payload)}reset role;
+         select outcome||'/'||state from usage_events join hunter_credit_reservations using(startup_id,operation_key)
+         where startup_id='${sid}' and operation_key='${op}';rollback;`);
+       const [answer,ledger]=output.split(/\r?\n/);
+       const row=JSON.parse(answer);
+       assert.deepEqual([row.returned,row.available,row.count],[returned,payload.available,returned?1:0]);
+       assert.equal(ledger,credits===null?'uncertain/held':'confirmed/released');
+     }
      await assert.rejects(run(`select settle_allowance('${sid}','${actor}','${op}','confirmed',1,0);`),/Controlled Hunter receipt required/);
      await assert.rejects(run(`delete from hunter_requests where dm_evaluation='${eid}';`),/Controlled Hunter receipt required|permission denied/);
      await assert.rejects(run(`begin;${call(ticket,receipt)}select 1/0;commit;`),/division by zero/);
@@ -77,6 +87,26 @@ export async function verifyControlledDM({run,query,database}){
    }
    assert.equal(await query(`select state from hunter_credit_reservations where startup_id='${sid}' and operation_key='${op}';`),
      state==='uncertain'?'held':state==='failed'?'released':'spent');
+   if(scenario==='unknown'){
+     const requested=await query(`select requested_at from hunter_requests where dm_evaluation='${eid}';`);
+     const reconcile=`select reconcile_hunter_dm_debit('${sid}','${op}','${domain}','${requested}','dashboard-fixture',50,49);`;
+     for(const role of ['anon','authenticated','service_role'])
+       await assert.rejects(query(`set role ${role};${reconcile}`),/permission denied/);
+     await assert.rejects(query(reconcile.replace(sid,randomUUID())),/no rows/);
+     await assert.rejects(query(reconcile.replace('50,49','50,48')),/Invalid debit/);
+     await assert.rejects(query(`begin;${reconcile}select 1/0;commit;`),/division by zero/);
+     assert.equal((await lookup()).status,'uncertain');
+     assert.deepEqual((await Promise.all([query(reconcile),query(reconcile)])).sort(),['duplicate','reconciled']);
+     await assert.rejects(query(reconcile.replace('dashboard-fixture','other-source')),/evidence conflict/);
+     assert.equal(await query(`select count(*) from hunter_dm_reconciliations a join usage_events u using(startup_id,operation_key)
+       join hunter_credit_reservations c using(startup_id,operation_key)
+       where a.operation_key='${op}' and a.previous_result->>'status'='uncertain' and c.state='spent'
+         and u.outcome='confirmed' and u.units=1 and u.cost_inr=1.25 and a.provider_period=c.period_id;`),'1');
+     await assert.rejects(query('delete from hunter_dm_reconciliations;'),/immutable/);
+     assert.equal((await lookup(ticket,receipt)).issue,'RESPONSE_UNAVAILABLE');
+     assert.equal(await query(`select count(*) from decision_makers where prospect_id='${pid}';`),'0');
+     console.log('PASS',database,'owner-only debit reconciliation, rollback, parallel replay, no contact reconstruction');
+   }
    console.log('PASS',database,'controlled DM',scenario);
  }
 

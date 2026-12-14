@@ -76,7 +76,7 @@ function Wait-LocalService($process,$url,$isApi) {
         } catch {}
         Start-Sleep -Milliseconds 500
     }
-    throw "Timeout waiting for $url ($reason). Verify PostgREST, schema 45 and the four seeded plans."
+    throw "Timeout waiting for $url ($reason). Verify PostgREST, schema 46 and the four seeded plans."
 }
 function Stop-DevNodes {
     foreach($child in $script:children){
@@ -142,13 +142,13 @@ try{
         }
         if($LASTEXITCODE){throw 'Local PostgreSQL did not start.'}
         if($fresh){
-            Write-Host 'Initializing new local development database with schema 45 and reference catalog.'
+            Write-Host 'Initializing new local development database with schema 46 and reference catalog.'
             Invoke-DatabaseSql 'create role anon; create role authenticated; create role service_role bypassrls; create role founder_rest login noinherit; grant service_role to founder_rest; create schema extensions; create extension pgcrypto schema extensions; grant usage on schema extensions to service_role;' | Out-Null
             foreach($file in '01_schema.sql','02_seed.sql'){
                 Invoke-DatabaseSql (Get-Content -Raw (Join-Path $PSScriptRoot "backend/supabase/$file")) | Out-Null
             }
         }
-        if((Invoke-DatabaseSql 'select public.bluecode_schema_version();') -ne '45'){throw 'Local database must be schema 45. No automatic upgrades.'}
+        if((Invoke-DatabaseSql 'select public.bluecode_schema_version();') -ne '46'){throw 'Local database must be schema 46. No automatic upgrades.'}
         $pass=New-DevSecret
         Invoke-DatabaseSql "alter role founder_rest password '$pass';" | Out-Null
         $env:PGRST_DB_URI="postgres://founder_rest:$pass@$database/founder"

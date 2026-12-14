@@ -19,7 +19,7 @@ export async function findDecisionMakers({db,user,pid,eid,control,fetcher=fetch}
   if(!claim.ticket||claim.op!=='hunter:dm:'+eid||claim.domain!==control.domain||!Array.isArray(claim.roles))
     throw new HttpError(503,'Invalid lookup reservation.');
   control.arm();
-  const task={kind:'domain-search',controlled:true,domain:control.domain,limit:control.limit,op:claim.op};
+  const task={kind:'domain-search',controlled:true,creditUnit:control.policy.unit,domain:control.domain,limit:control.limit,op:claim.op};
   // BC07 computes actual INR from the locked tariff and measured provider unit in SQL.
   const receipt=await receive(task,null,{roles:claim.roles},hunterTransport({key:control.key,fetcher}),null,false);
   return rpc({ticket:claim.ticket,payload:receipt});

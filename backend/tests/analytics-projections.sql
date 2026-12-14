@@ -9,7 +9,7 @@ set local role service_role;
 do $$
 declare a uuid:=gen_random_uuid(); b uuid:=gen_random_uuid(); ua uuid:=gen_random_uuid(); ub uuid:=gen_random_uuid(); r jsonb;
 begin
- assert bluecode_schema_version()=45;
+ assert bluecode_schema_version()=46;
  assert has_function_privilege('service_role','public.followup_actionable(public.followup_sequences)','EXECUTE');
  assert not has_function_privilege('anon','public.followup_actionable(public.followup_sequences)','EXECUTE');
  assert not has_function_privilege('authenticated','public.followup_actionable(public.followup_sequences)','EXECUTE');

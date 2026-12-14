@@ -70,3 +70,49 @@ test('shared capacity exhaustion cannot dispatch or disclose commercial values',
  assert.deepEqual(result,{status:'SERVICE_LIMIT_REACHED'});
  assert.equal(controlledHunter(env,{...config,HUNTER_DM_INR_PER_CREDIT:'2.50',HUNTER_DM_MAX_INR:'2.50',HUNTER_DM_PRICING_APPROVED:'false'},{}),undefined);
 });
+
+// Hunter v2 Domain Search fixtures. No network and no stored customer data.
+const domain='example.org';
+const page=(n,total=n)=>({
+ data:{domain,organization:'Example',emails:Array.from({length:n},(_,i)=>({
+   value:'person'+i+'@'+domain,type:'personal',first_name:'Person',last_name:String(i),
+   position:['CEO','Founder','HR Manager','Founder','Chief Executive Officer'][i]??'Developer',
+   confidence:98-i,seniority:'executive',sources:[],verification:{status:'valid'}}))},
+ meta:{results:total,results_approximate:false,limit:10,offset:0,params:{domain,type:'personal'}}
+});
+async function readPage(body,headers={}){
+ const {receive}=await import('../src/modules/prospects/services/discovery-worker.js');
+ return receive({kind:'domain-search',controlled:true,domain,limit:10,creditUnit:'credit'},
+   null,{roles:['CEO','Founder','HR Manager']},async()=>Response.json(body,{headers}),null,false);
+}
+test('headerless Domain Search keeps the returned page, total and exact ranked subset separate',async()=>{
+ const body=page(10,10000);body.meta.results_approximate=true;
+ const r=await readPage(body);
+ assert.deepEqual([r.state,r.returned,r.available,r.approximate,r.credits,r.billingSource],['confirmed',10,10000,true,null,'unmetered']);
+ assert.deepEqual(r.items.map(i=>i.position),['CEO','Founder','HR Manager']);
+ const unmatched=page(1);unmatched.data.emails[0].position='Acting CEO';
+ const noRole=await readPage(unmatched);
+ assert.equal(noRole.items.length,0);assert.equal(noRole.credits,null);
+});
+test('documented empty page and unsupported domain are zero only with evidence',async()=>{
+ for(const d of [domain,null]){
+   const body=page(0);body.data.domain=d;
+   const r=await readPage(body);
+   assert.deepEqual([r.state,r.credits,r.billingSource,r.returned,r.available],['confirmed','0','empty',0,0]);
+ }
+});
+test('malformed or conflicting Domain Search responses remain uncertain',async()=>{
+ const wrong=page(1);wrong.meta.params.domain='wrong.example';
+ const fake=page(1);fake.data.emails=[{}];
+ const ambiguous=page(1);ambiguous.meta.credits_used=1;
+ for(const body of [wrong,fake,ambiguous,page(0,2),page(2,1),page(11),{data:{domain,emails:[]}},null]){
+   const r=await readPage(body);assert.equal(r.state,'uncertain');assert.equal(r.credits,null);
+ }
+ assert.equal((await readPage(page(1),{'X-Credits-Used':'1','X-Credits-Unit':'verification'})).state,'uncertain');
+});
+test('measured zero repeat and measured one are independent of eligible contacts',async()=>{
+ for(const used of ['0','1']){
+   const r=await readPage(page(1),{'X-Credits-Used':used,'X-Credits-Unit':'credit'});
+   assert.deepEqual([r.billingSource,r.credits,r.unit],['header',used,'credit']);
+ }
+});

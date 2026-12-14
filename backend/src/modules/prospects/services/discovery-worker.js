@@ -54,7 +54,8 @@ export async function receive(task,criteria,icp,send,pricing,paginate){
    const response=await send(task,criteria);
    receipt.http=response.status;
    const body=await response.json().catch(()=>null);
-   const raw=response.headers.get('X-Credits-Used')??body?.meta?.credits_used;
+   const header=response.headers.get('X-Credits-Used');
+   const raw=header??(task.controlled?null:body?.meta?.credits_used);
    const measured=(typeof raw==='number'||typeof raw==='string')&&/^\d+(\.\d+)?$/.test(String(raw))&&Number(raw)<=Number.MAX_SAFE_INTEGER;
    receipt.credits=measured?(task.controlled?String(raw):Number(raw)):null;
    receipt.unit=response.headers.get('X-Credits-Unit');
@@ -79,9 +80,38 @@ export async function receive(task,criteria,icp,send,pricing,paginate){
      });
      receipt.more=paginate&&body.data.length===task.limit&&Number.isSafeInteger(body.meta?.results)&&body.meta.results>task.offset+task.limit;
    }else{
-     if(!Array.isArray(body?.data?.emails)||clean(body.data.domain)?.toLowerCase()!==task.domain)return receipt;
-     if(task.controlled && body.data.emails.length>task.limit)return receipt;
-     if(task.controlled)receipt.returned=body.data.emails.length;
+     if(!Array.isArray(body?.data?.emails))return receipt;
+     const {data,meta}=body;
+     const n=data.emails.length;
+     const empty=task.controlled && n===0 && meta?.results===0 && !meta.results_approximate;
+     if(clean(data.domain)?.toLowerCase()!==task.domain && !(empty && data.domain===null))return receipt;
+     if(task.controlled){
+       // A page, its search total and the subset passing role checks are separate facts.
+       if(response.status!==200 || n>10 || n>task.limit || body.error ||
+          (body.errors!=null && !Array.isArray(body.errors)) ||
+          data.emails.some(e=>!emailFormat.safeParse(clean(e?.value)).success || !['personal','generic'].includes(e.type)))return receipt;
+       if(meta!==undefined && (!Number.isSafeInteger(meta?.results) || meta.results<n ||
+          (n===0 && !empty) || (meta.offset!==undefined && meta.offset!==0) ||
+          (meta.limit!==undefined && meta.limit!==task.limit) ||
+          (meta.results_approximate!==undefined && typeof meta.results_approximate!=='boolean') ||
+          (meta.params?.domain!==undefined && clean(meta.params.domain)?.toLowerCase()!==task.domain)))return receipt;
+       receipt.returned=n;
+       receipt.available=meta?.results??null;
+       receipt.approximate=meta?.results_approximate??null;
+       // Hunter v2: repeat queries can be free. Never infer one credit from a nonempty page.
+       if(meta?.credits_used!==undefined && (header===null || String(meta.credits_used)!==header))return receipt;
+       if(receipt.unit!==null && receipt.unit!==task.creditUnit)return receipt;
+       if(header!==null){
+         if(!/^[01](?:\.0{1,8})?$/.test(header) || (empty && Number(header)!==0))return receipt;
+         receipt.billingSource='header';
+       }else if(empty){
+         receipt.credits='0';
+         receipt.billingSource='empty';
+       }else if(n>0){
+         receipt.billingSource='unmetered';
+       }else return receipt;
+       receipt.unit=receipt.unit??task.creditUnit;
+     }
      const emails=task.controlled?body.data.emails.filter(e=>clean(e?.value)?.toLowerCase().endsWith('@'+task.domain)):body.data.emails;
      Object.assign(receipt,rankContacts(emails,icp.roles));
    }

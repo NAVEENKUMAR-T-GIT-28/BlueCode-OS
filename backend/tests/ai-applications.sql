@@ -4,7 +4,7 @@ set local plpgsql.check_asserts=on;
 do $$
 declare p text;
 begin
- assert public.bluecode_schema_version()=45;
+ assert public.bluecode_schema_version()=46;
  assert public.fit_label(U&'\FEFF\0009\FF29\FF34\00A0')='it';
  assert public.fit_label(U&'\00C9COLE\2003')=U&'\00E9cole';
  assert public.fit_label(' A  B ')='a  b';

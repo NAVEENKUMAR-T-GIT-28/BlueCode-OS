@@ -266,3 +266,20 @@ select p.period_id, p.starts_at, p.expires_at, p.capacity, p.opening_consumed,
 from public.hunter_credit_pool b
 left join public.hunter_credit_periods p on p.period_id = b.current_period;
 ```
+
+### RC1 controlled Domain Search — schema 46
+
+Apply [45 → 46](../backend/supabase/upgrade_45_to_46.sql) separately after review. Installation never settles an existing hold. The ticket, exact approved roles, domain, tenant, suppression checks and one-dispatch limit remain in force.
+
+[Hunter v2](https://hunter.io/api-documentation/v2) distinguishes the returned `data.emails.length` from `meta.results` (possibly a lower bound). `dm_result` records `returned`, `available`, `approximate` and eligible linked `count` (up to three). The [1–10 email tariff](https://help.hunter.io/en/articles/1970956-hunter-api) bounds a page at one credit. A repeat can be free. A measured compatible debit or zero settles using the reserved tariff. An exact empty page with zero total, including unsupported domains, establishes zero provider credits. A successful search still consumes one customer DM unit. Missing usage on a valid nonempty page preserves the filtered contacts under the original locks and leaves billing uncertain with both holds intact. Malformed or contradictory pages never create contacts. Do not retry.
+
+**Operator procedure for a verified single debit only.** Independently match the dashboard entry, provider account, domain, timestamp, balance change and exact tenant operation. Preserve a unique non-secret evidence reference. As migration owner, bind the following parameters in a transaction. Check the resulting usage, provider reservation, and `hunter_dm_reconciliations` row before commit. Roll back discrepancies. Never invoke via an API role.
+
+```sql
+select public.reconcile_hunter_dm_debit(
+  $1::uuid, $2::text, $3::text, $4::timestamptz,
+  $5::text, $6::integer, $7::integer
+); -- workspace, operation key, domain, exact requested_at, evidence reference, before, after
+```
+
+Identical evidence returns `duplicate`. Conflicts abort. The operation moves held → spent in its original provider period and settles the existing BC07 row at its locked internal valuation. Incremental subscription expenditure is separate. The operator record preserves the original result and hash. Prior responses have no recoverable contact payload in these tables. `RESPONSE_UNAVAILABLE` means billing alone was recovered. Unverified or zero-debit historical cases stay held pending independent review.
