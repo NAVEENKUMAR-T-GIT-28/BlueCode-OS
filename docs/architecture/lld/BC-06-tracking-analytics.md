@@ -199,3 +199,7 @@ Definition of done: existing three pages display authoritative data, unsupported
 ## 11. Decisions and limitations
 
 Approved: existing UI only; reuse existing tracking; simplified six implementation areas; hybrid direction only as necessary; no new frontend features. Proposed implementation details: canonical click index, latest reply classification per company within report period, nullable unavailable metrics, compatible pilot progress response extension. Verify these against current checkout and existing consumers. Pending: BC-03 production qualification, BC-05 timing/automation, BC-07 paid activation/renewal/cancellation and historical report access, provider retention permissions and historical evidence gaps. Static archive review only; no runtime tests, code modifications or database migrations performed. This LLD does not authorize new analytics storage or a worker.
+
+### Schema 41 final review clarification
+
+Booking-link counts are distinct prospects with submitted messages matching the current configured URL, not a complete historical count. URL changes can remove earlier matches. Draft and queued historical counts, meeting requests and confirmed bookings remain unavailable; monthly reports remain locked. Report projections are reconstructed from retained records, not immutable historical snapshots. The PDF uses rasterized sections; structural browser acceptance does not establish visual readability. No new storage or historical backfill is authorized.

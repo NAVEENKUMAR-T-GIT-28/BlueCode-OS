@@ -5,6 +5,8 @@ import { wrap,parse,ok,HttpError } from '../../shared/helpers.js';
 import { requireAuth } from '../../core/middleware/auth.js';
 import { UUID,prospectToUi } from '../workspace/shared/workspaceMap.js';
 import { subscription } from './profile.js';
+import { dashboardDiscoveryOptions, dashboardPriority } from './dashboard.js';
+import { pipelineSummary, applyPipelineFilter } from './pipeline.js';
 
 const paging=z.object({page:z.coerce.number().int().min(1).max(100000).default(1),
   limit:z.coerce.number().int().min(1).max(100).default(25),q:z.string().trim().max(200).default('')});
@@ -40,11 +42,11 @@ export function mountReads(router,projection){
     const actor=req.user.id;
     const [overview,leads,activities,subscription]=await Promise.all([
       db.rpc('email_overview',{sid,actor,kind:'dashboard'}).then(ok),
-      db.rpc('read_discovery',{sid,actor,options:{development:['development','test'].includes(process.env.NODE_ENV??'development'),view:'leads',page:1,limit:3}}).then(ok),
-      scoped('activities','id,title,detail,created_at',sid).order('created_at',{ascending:false}).limit(4).then(ok),
-      scoped('subscriptions','plan_code,status,ends_at',sid).order('started_at',{ascending:false}).limit(1).maybeSingle().then(ok)
+      db.rpc('read_discovery',{sid,actor,options:dashboardDiscoveryOptions(process.env.NODE_ENV)}).then(ok),
+      scoped('activities','id,title,detail,created_at',sid).order('created_at',{ascending:false}).order('id').limit(4).then(ok),
+      scoped('subscriptions','plan_code,status,ends_at',sid).order('started_at',{ascending:false}).order('id').limit(1).maybeSingle().then(ok)
     ]);
-    return {...overview,subscription,activities,priorityProspects:leads.items.map(l=>({id:l.id,company:l.company,score:l.final_score??l.exact_fit_score,person:l.contacts[0]?.name,role:l.contacts[0]?.position}))};
+    return {...overview,subscription,activities,priorityProspects:dashboardPriority(leads.items)};
   });
   for(const [path,leads] of [['/prospects',false],['/leads',true]]){
     get(path,async(sid,req)=>{
@@ -88,19 +90,19 @@ export function mountReads(router,projection){
 
   get('/pipeline',async(sid,req)=>{
     const d=parse(paging.extend({filter:z.enum(['all','positive','booking','booked','contacted','followup']).default('all')}),req.query);
+    const summaryPromise=db.rpc('founder_pipeline_counts',{p_startup:sid}).then(ok).then(pipelineSummary);
+    if(d.filter==='booked')return {data:[],pagination:{page:d.page,limit:d.limit,total:0},summary:await summaryPromise};
     let query=scoped('founder_pipeline_rows','id,company,industry,person,score,status,intent,stage,meetingBooked,bookingLinkSent,followUpDue',sid,{count:'exact'});
-    const byFilter={positive:['intent','positive'],booked:['meetingBooked',true],booking:['bookingLinkSent',true],
-      contacted:['stage','Contacted'],followup:['followUpDue',true]};
-    if(byFilter[d.filter])query=query.eq(...byFilter[d.filter]);
-    query=search(query,['company','industry','person'],d.q).order('meetingBooked',{ascending:false})
-      .order('bookingLinkSent',{ascending:false}).order('score',{ascending:false,nullsFirst:false}).order('id');
-    const [list,summary]=await Promise.all([page(query,d),db.rpc('founder_pipeline_counts',{p_startup:sid}).then(ok)]);
+    query=applyPipelineFilter(query,d.filter);
+    query=search(query,['company','industry','person'],d.q).order('bookingLinkSent',{ascending:false})
+      .order('score',{ascending:false,nullsFirst:false}).order('id');
+    const [list,summary]=await Promise.all([page(query,d),summaryPromise]);
     return {...list,summary};
   });
   get('/next-best-action',async sid=>{
     const [summary,featured,positive,pipeline]=await Promise.all([counts(sid),
       scoped('founder_prospect_cards','id,company,industry,score',sid).gte('score',50).order('score',{ascending:false}).order('id').limit(1).maybeSingle().then(ok),
-      scoped('founder_pipeline_rows','id',sid).eq('intent','positive').eq('bookingLinkSent',false).eq('meetingBooked',false).order('id').limit(1).maybeSingle().then(ok),
+      scoped('founder_pipeline_rows','id',sid).eq('stage','Interested').eq('bookingLinkSent',false).order('id').limit(1).maybeSingle().then(ok),
       db.rpc('founder_pipeline_counts',{p_startup:sid}).then(ok)]);
     return {eligible:summary.qualified+summary.medium,priority:summary.qualified,featured,
       positiveProspectId:positive?.id??null,followUpsDue:pipeline.followUpsNeeded,approvalAvailable:false,pendingApprovals:null};

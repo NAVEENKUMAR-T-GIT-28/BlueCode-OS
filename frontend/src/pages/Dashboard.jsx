@@ -1,4 +1,5 @@
 import {useState} from "react";
+import {dashboardView} from "./dashboardView.js";
 import {post} from "../api";
 import {useFounderRead,RequestState} from "../context/FounderContext";
 import { Activity, ArrowRight, ArrowUpRight, Building2, CheckCircle2, Clock3, Compass, Mail, Sparkles, Target, Users } from "lucide-react";
@@ -17,18 +18,12 @@ export default function Dashboard() {
   }
   const request=useFounderRead('/dashboard?view=founder');
   if(request.loading||request.error)return <RequestState request={request}/>;
-  const {pilot,messages,usage}=request.data;
-  const {account,icp,outreach=[]}=state;
-  const counts=request.data?.counts;
-  const prospects=request.data?.priorityProspects??state.prospects??[];
-  const activities=request.data?.activities??state.activities??[];
-  const high = counts?.qualified ?? prospects.filter(p => p.score >= 70).length;
-  const qualified = counts?.qualified ?? prospects.filter(p => p.score >= 70).length;
-  const selectedOutreach=pilot?.drafts??0;
-  const due = counts?.followUpsDue ?? prospects.filter(p => p.status.toLowerCase().includes("follow-up")).length;
-  const contacted = counts?.contactedStage ?? prospects.filter(p => ["Contacted", "Interested", "Follow-up due", "Meeting requested", "Meeting booked"].includes(p.status) || String(p.status).toLowerCase().includes("follow-up")).length;
+  const {messages,usage}=request.data;
+  const {account,icp}=state;
+  const {total,high,qualified,due,contacted,prospects,activities,pilot}=dashboardView(request.data);
+  const selectedOutreach=pilot?.drafts;
   const steps = [
-    { label: "Define your ICP", detail: "Target the right companies and roles", done: true, to: "/icp-builder", icon: Target },
+    { label: "Define your ICP", detail: "Target the right companies and roles", done: Boolean(icp?.id && state.icpApproved), to: "/icp-builder", icon: Target },
     { label: "Review priority prospects", detail: "Understand fit and available context", done: false, to: "/prospects", icon: Building2 },
     { label: "Approve outreach drafts", detail: "Review before any real sending", done: false, to: "/outreach", icon: Mail }
   ];
@@ -42,8 +37,8 @@ export default function Dashboard() {
     </section>}
     <div className="welcome-panel"><div className="welcome-content"><div className="welcome-chip"><Sparkles size={14} /> YOUR SALES INTELLIGENCE BRIEF</div><h2>Turn your ICP into your next best conversation.</h2><p>{icp?.name || "Primary ICP"} is the current profile. Review the highest-fit accounts first, validate the context, then approve relevant outreach.</p><div className="welcome-actions"><Link to="/next-best-action" className="button button-white">View next best action <ArrowRight size={16} /></Link><Link to="/icp-builder" className="welcome-text-link">Review ICP <ArrowUpRight size={15} /></Link></div></div><div className="welcome-graphic"><div className="graphic-ring ring-a" /><div className="graphic-ring ring-b" /><div className="graphic-core"><Sparkles size={31} /></div><div className="graphic-node node-a"><Target size={16} /></div><div className="graphic-node node-b"><Users size={16} /></div><div className="graphic-node node-c"><Mail size={16} /></div></div></div>
     <div className="stats-grid">
-      <StatCard label="Prospects in workspace" value={(counts?.total ?? prospects.length)} note="Researched accounts" icon={Building2} />
-      <StatCard label="Qualified accounts" value={high} note="Includes provisional fit in development" icon={Target} tone="violet" />
+      <StatCard label="Prospects in workspace" value={total} note="Researched accounts" icon={Building2} />
+      <StatCard label="Hot + High fit" value={high} note={`Qualified accounts: ${qualified} · development fit may be provisional`} icon={Target} tone="violet" />
       <StatCard label="Contacted / in conversation" value={contacted} note="Initial messages accepted by Gmail" icon={Mail} tone="green" />
       <StatCard label="Follow-ups due" value={due} note="Review before taking action" icon={Clock3} tone="orange" />
     </div>
@@ -52,7 +47,7 @@ export default function Dashboard() {
      <p>Acceptance does not confirm inbox delivery. Pixel loads and link requests can be automated.</p>
      <div className="email-editor-actions">{usage.categories.filter(c=>['initial','first','second','emails'].includes(c.category)).map(c=><Pill key={c.category}>{({initial:'Initial',first:'Follow-up 1',second:'Follow-up 2',emails:'Total'})[c.category]} · {c.remaining} remaining of {c.limit}</Pill>)}</div>
     </section>
-    {pilot&&<section className="panel pilot-progress-panel"><div className="panel-heading"><div><h2>15-day pilot progress</h2><p>Workspace progress against the pilot targets.</p></div><Pill tone="blue">Pilot targets</Pill></div><div className="pilot-progress-grid"><div><div className="pilot-progress-label"><span>Accounts researched</span><strong>{pilot.total}/50</strong></div><div className="pilot-progress-track"><span style={{width:`${Math.min(100,pilot.total/50*100)}%`}}/></div></div><div><div className="pilot-progress-label"><span>Qualified accounts (score 70+)</span><strong>{pilot.qualified}/25</strong></div><div className="pilot-progress-track"><span style={{width:`${Math.min(100,pilot.qualified/25*100)}%`}}/></div></div><div><div className="pilot-progress-label"><span>Prospects with outreach drafts</span><strong>{selectedOutreach}/15</strong></div><div className="pilot-progress-track"><span style={{width:`${Math.min(100,selectedOutreach/15*100)}%`}}/></div></div></div><p className="analytics-footnote">Targets are not guarantees. Draft totals count distinct prospects.</p></section>}
+    {pilot&&<section className="panel pilot-progress-panel"><div className="panel-heading"><div><h2>15-day pilot progress</h2><p>Recorded trial-period progress against the pilot targets.</p></div><Pill tone="blue">Pilot targets</Pill></div><div className="pilot-progress-grid"><div><div className="pilot-progress-label"><span>Accounts researched</span><strong>{pilot.total??"Unavailable"}/50</strong></div><div className="pilot-progress-track"><span style={{width:`${pilot.total===null?0:Math.min(100,pilot.total/50*100)}%`}}/></div></div><div><div className="pilot-progress-label"><span>Qualified accounts</span><strong>{pilot.qualified??"Unavailable"}/25</strong></div><div className="pilot-progress-track"><span style={{width:`${pilot.qualified===null?0:Math.min(100,pilot.qualified/25*100)}%`}}/></div></div><div><div className="pilot-progress-label"><span>Prospects with outreach drafts</span><strong>{selectedOutreach??"Unavailable"}/15</strong></div><div className="pilot-progress-track"><span style={{width:`${selectedOutreach===null?0:Math.min(100,selectedOutreach/15*100)}%`}}/></div></div></div><p className="analytics-footnote">Targets are not guarantees. Draft totals count distinct prospects.</p></section>}
     <div className="dashboard-grid">
       <section className="panel">
         <div className="panel-heading"><div><h2>Recommended next steps</h2><p>Move from setup to founder-approved action.</p></div><Pill tone="blue">3 steps</Pill></div>
@@ -60,7 +55,7 @@ export default function Dashboard() {
       </section>
       <section className="panel">
         <div className="panel-heading"><div><h2>Priority prospects</h2><p>High-fit accounts in your workspace.</p></div><Link to="/leads" className="inline-link">View all <ArrowRight size={15} /></Link></div>
-        <div className="priority-list">{!prospects.length && <p>No priority prospects yet.</p>}{prospects.filter(p => p.score >= 90).slice(0, 3).map(p => <Link to={`/prospects/${p.id}`} className="priority-row" key={p.id}><div className="company-avatar">{p.company.slice(0, 1)}</div><div className="priority-copy"><strong>{p.company}</strong><span>{p.person} · {p.role}</span></div><div className="score-mini"><strong>{p.score}</strong><span>fit</span></div></Link>)}</div>
+        <div className="priority-list">{!prospects.length && <p>No priority prospects yet.</p>}{prospects.map(p => <Link to={`/prospects/${p.id}`} className="priority-row" key={p.id}><div className="company-avatar">{p.company.slice(0, 1)}</div><div className="priority-copy"><strong>{p.company}</strong><span>{[p.person,p.role].filter(Boolean).join(" · ") || "Contact unavailable"}</span></div><div className="score-mini"><strong>{p.score}</strong><span>fit</span></div></Link>)}</div>
       </section>
     </div>
     <div className="dashboard-grid lower-grid">

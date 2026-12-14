@@ -1,3 +1,4 @@
+import {livePipelineRow,livePipelineMetrics} from "./pipelineView.js";
 import {useFounderList,ListControls} from "../components/FounderList";
 import {live} from "../context/FounderContext";
 
@@ -300,7 +301,7 @@ export default function Pipeline() {
   const prospects=live?list.rows:mockProspects;
   const enrichedProspects = useMemo(
     () =>
-      prospects.map((prospect, index) => ({
+      prospects.map((prospect, index) => live ? livePipelineRow(prospect) : ({
         ...prospect,
         id: prospect.id ?? prospect._id ?? index,
         pipelineStage: prospect.stage ?? getPipelineStage(prospect),
@@ -330,12 +331,12 @@ export default function Pipeline() {
     [enrichedProspects]
   );
 
-  const metrics=list.data?.summary??mockMetrics;
+  const metrics=live?livePipelineMetrics(list.data?.summary):mockMetrics;
   const stageCounts = useMemo(
     () =>
       pipelineStages.map((stage) => ({
         ...stage,
-        count: metrics.stages?.[stage.label] ?? enrichedProspects.filter(
+        count: live ? metrics.stages[stage.label] : metrics.stages?.[stage.label] ?? enrichedProspects.filter(
           (prospect) => prospect.pipelineStage === stage.label
         ).length,
       })),
@@ -394,7 +395,7 @@ export default function Pipeline() {
       });
   }, [enrichedProspects, search, filter]);
 
-  const total=metrics.stages?Object.values(metrics.stages).reduce((a,b)=>a+b,0):enrichedProspects.length;
+  const total=metrics.stages?Object.values(metrics.stages).reduce((a,b)=>a+(typeof b === "number" ? b : 0),0):enrichedProspects.length;
   return (
     <main className="meeting-page">
       <ListControls list={list}/><header className="meeting-page-header">
@@ -466,7 +467,7 @@ export default function Pipeline() {
             icon={Send}
             label="Booking links sent"
             value={metrics.bookingLinksSent}
-            description="Awaiting booking confirmation"
+            description={live ? "Submitted messages matching the current booking URL; older links may be missing" : "Awaiting booking confirmation"}
             tone="blue"
           />
 
@@ -520,7 +521,7 @@ export default function Pipeline() {
                   className={`meeting-pipeline-fill stage-${index}`}
                   style={{
                     width: `${
-                      total
+                      total && typeof stage.count === "number"
                         ? (stage.count / total) * 100
                         : 0
                     }%`,
@@ -594,9 +595,9 @@ export default function Pipeline() {
           {visibleProspects.length > 0 ? (
             visibleProspects.slice(0, 10).map((prospect) => {
               const action = prospect.nextAction;
-              const booked = isBooked(prospect);
-              const declined = isNotInterested(prospect);
-              const intentLabel = getIntentLabel(prospect);
+              const booked = live ? prospect.pipelineStage === "Meeting booked" : isBooked(prospect);
+              const declined = live ? prospect.pipelineStage === "Not interested" : isNotInterested(prospect);
+              const intentLabel = live ? prospect.intentLabel : getIntentLabel(prospect);
               const company = (
                 prospect.company || "Unnamed company"
               ).trim();
@@ -663,6 +664,8 @@ export default function Pipeline() {
                         <XCircle size={15} />
                         Stopped
                       </span>
+                     ) : !action.to ? (
+                      <span className="meeting-action-muted">{action.label}</span>
                     ) : (
                       <Link
                         to={["/outreach","/follow-ups"].includes(action.to) ? `/outreach?prospectId=${encodeURIComponent(prospect.id)}&review=1` : (action.to || "/pipeline")}

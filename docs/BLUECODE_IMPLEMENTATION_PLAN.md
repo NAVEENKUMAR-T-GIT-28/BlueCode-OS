@@ -30,7 +30,7 @@ Work in `C:\Users\navee\Downloads\Bluecode-OS` on main. Inspect Git status and a
 | 06 | BC-02 discovery | Local fixture integration implemented; live Hunter open | checkpoint/bc-02 |
 | 07 | BC-04 outreach | Local email implementation accepted; live gates open | checkpoint/bc-04 |
 | 08 | BC-05 follow-ups/replies | Local implementation accepted; live worker gates open | checkpoint/bc-05 |
-| 09 | BC-06 analytics | Local projections and empty states verified; populated acceptance open | checkpoint/bc-06 |
+| 09 | BC-06 analytics | TRK06A–D owner acceptance reported; final regression and visual PDF review pending | checkpoint/bc-06 |
 | 10 | Founder integration | Full end-to-end and release gate open | checkpoint/founder-final |
 | 11 | Admin | HOLD | Not assigned |
 
@@ -140,3 +140,7 @@ Stable promotion, hosted migration and production activation remain separate gat
 ### BC05 local acceptance checkpoint
 
 FUP01–09 owner verification passed; FUP10 records the local checkpoint. Next implementation package: BC06 tracking and analytics. Production and hosted schema promotion remain separately gated. See [development history](BLUECODE_DEVELOPMENT_HISTORY.md#bc05-local-acceptance--2026-12-14).
+
+### BC06 final review handoff
+
+TRK06A–D owner-reported acceptance includes seven rendered scenarios and actual PDF download. Final review clarifies current-URL booking evidence, retains unavailable historical metrics and requires cumulative local regression plus visual PDF inspection before checkpoint. Next: independent BC02/BC04/BC05/BC06 integration audit, then Founder release work. No production promotion authorized.

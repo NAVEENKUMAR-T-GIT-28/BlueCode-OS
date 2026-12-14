@@ -1,3 +1,4 @@
+import {reportWindow, reportAvailable, reportStats, reportValue} from "./reportView.js";
 import {useFounderRead,RequestState,live} from "../context/FounderContext";
 
 import { useMemo, useState, useRef } from "react";
@@ -57,13 +58,13 @@ export default function Reports() {
    * These flags must eventually come from the backend.
    * Do not use frontend flags as the final billing security check.
    */
-  const pilotReportReady = live ? request.data?.eligibility.pilotReportReady : demo || startup?.trialCompleted === true;
+  const pilotReportReady = live ? reportAvailable(request.data, "pilot") : demo || startup?.trialCompleted === true;
 
   const completedBillingMonths = Number(
     startup?.completedBillingMonths || 0
   );
 
-  const monthlyReportReady = live ? request.data?.eligibility.monthlyReportReady : demo || completedBillingMonths > 0;
+  const monthlyReportReady = live ? reportAvailable(request.data, "monthly") : demo || completedBillingMonths > 0;
 
   const reportReady =
     reportType === "pilot"
@@ -137,7 +138,7 @@ export default function Reports() {
     };
   }, [prospects, outreach]);
 
-  const stats=live ? request.data?.summary : mockStats;
+  const stats=live ? reportStats(request.data?.summary) : mockStats;
   const quota = live ? request.data?.quota : (reportType === "pilot" ? SUBSCRIPTION_PLANS.Trial : (SUBSCRIPTION_PLANS[selectedPlan] || SUBSCRIPTION_PLANS.Starter));
 
   const allowance = key => live
@@ -149,12 +150,11 @@ export default function Reports() {
       ? "15-Day Founder Pilot Report"
       : "Monthly Client Report";
 
-  const reportPeriod = live && request.data?.period.from ? new Date(request.data.period.from).toLocaleDateString()+" – "+new Date(request.data.period.to).toLocaleDateString() :
-    reportType === "pilot"
-      ? "Pilot period · First 15 days"
-      : `Monthly reporting period · ${period} days`;
+  const window = reportWindow(request.data);
+  const reportPeriod = live ? (window ? `${window.from} – ${window.to} (UTC)` : "Period unavailable") :
+    reportType === "pilot" ? "Pilot period · First 15 days" : `Monthly reporting period · ${period} days`;
 
-  const availabilityMessage = live && reportType==="monthly" ? request.data?.eligibility.monthlyReason :
+  const availabilityMessage = live && reportType==="monthly" ? request.data?.eligibility?.monthlyReason ?? "Verified completed paid cycle required." :
     reportType === "pilot"
       ? pilotReportReady
         ? "15-day pilot report is available."
@@ -228,6 +228,8 @@ function normalizeCaptureColors(doc) {
     exportLock.current = true;
     setIsExporting(true);
     setExportError("");
+    const snapshot = reportRef.current.cloneNode(true);
+    const filename = `BlueCode-OS-${reportType}-${live ? `${window.from}-${window.to}-` : reportType === "monthly" ? `${period}-days-` : ""}report.pdf`;
     let exportContainer;
     try {
       const { jsPDF } = await import("jspdf");
@@ -236,7 +238,7 @@ function normalizeCaptureColors(doc) {
       exportContainer = document.createElement("div");
       exportContainer.className = "report-pdf-export";
       exportContainer.setAttribute("aria-hidden", "true");
-      exportContainer.appendChild(reportRef.current.cloneNode(true));
+      exportContainer.appendChild(snapshot);
       // Correct the rasterized PDF header only; leave the live report untouched.
       const exportLogo = exportContainer.querySelector(".report-brand-logo");
       if (exportLogo) exportLogo.style.transform = "translateY(7px)";
@@ -253,7 +255,7 @@ function normalizeCaptureColors(doc) {
         pdf.addImage(canvas.toDataURL("image/jpeg",0.96),"JPEG",8,y,w,h);
         y+=h;
       }
-      pdf.save(`BlueCode-OS-${reportType}-${reportType === "monthly" ? `${period}-days-` : ""}report.pdf`);
+      pdf.save(filename);
     } catch (error) {
       console.error("Report PDF export failed:", error);
       setExportError("The report could not be downloaded. Please try again.");
@@ -299,7 +301,7 @@ function normalizeCaptureColors(doc) {
           </p>
         </div>
 
-        <Pill tone="blue">Demo data</Pill>
+        <Pill tone="blue">{live ? "Workspace records" : "Demo data"}</Pill>
       </div>
 
       <div className="reports-controls no-print">
@@ -437,9 +439,7 @@ function normalizeCaptureColors(doc) {
             <span>
               ICP:{" "}
               <strong>
-                {icp?.name ||
-                  icp?.title ||
-                  "Saved target profile"}
+                {live ? "Historical profile unavailable" : icp?.name || icp?.title || "Saved target profile"}
               </strong>
             </span>
           </div>
@@ -460,26 +460,26 @@ function normalizeCaptureColors(doc) {
           <div className="report-kpis">
             <div>
               <span>Prospects recorded</span>
-              <strong>{stats.total}</strong>
+              <strong>{reportValue(stats.total)}</strong>
               <small>{live ? "Discovered in report period" : "Illustrative records"}</small>
             </div>
 
             <div>
               <span>Qualified prospects</span>
-              <strong>{stats.qualified}</strong>
-              <small>ICP score ≥ 70</small>
+              <strong>{reportValue(stats.qualified)}</strong>
+              <small>{live ? "Recorded qualification" : "ICP score ≥ 70"}</small>
             </div>
 
             <div>
               <span>Replies classified</span>
-              <strong>{stats.replies}</strong>
+              <strong>{reportValue(stats.replies)}</strong>
               <small>Recorded intent labels</small>
             </div>
 
             <div>
               <span>Meetings booked</span>
               <strong>{stats.booked??"Unavailable"}</strong>
-              <small>Recorded pipeline stage</small>
+              <small>{live ? "Meeting integration unavailable" : "Recorded pipeline stage"}</small>
             </div>
           </div>
 
@@ -508,14 +508,14 @@ function normalizeCaptureColors(doc) {
               <span>ICP fit rate</span>
               <strong>{live?(stats.fitRate==null?'Unavailable':stats.fitRate+'%'):pct(stats.qualified,stats.total)}</strong>
               <small>
-                Prospects scoring 70+ / all recorded prospects
+                {live ? "Historical fit evidence" : "Prospects scoring 70+ / all recorded prospects"}
               </small>
             </div>
 
             <div className="report-detail-card">
               <span>Target profile</span>
               <strong>
-                {icp?.name || icp?.title || "Saved ICP"}
+                {live ? "Historical profile unavailable" : icp?.name || icp?.title || "Saved ICP"}
               </strong>
               <small>
                 Review industry, geography, company size and roles
@@ -552,7 +552,7 @@ function normalizeCaptureColors(doc) {
                 <Users size={16} />
                 Companies researched
               </span>
-              <strong>{stats.total}</strong>
+              <strong>{reportValue(stats.total)}</strong>
             </div>
 
             <div>
@@ -560,7 +560,7 @@ function normalizeCaptureColors(doc) {
                 <Target size={16} />
                 Qualified prospects
               </span>
-              <strong>{stats.qualified}</strong>
+              <strong>{reportValue(stats.qualified)}</strong>
             </div>
 
             <div>
@@ -568,7 +568,7 @@ function normalizeCaptureColors(doc) {
                 <Users size={16} />
                 Records with a decision-maker and role
               </span>
-              <strong>{stats.decisionMakers}</strong>
+              <strong>{reportValue(stats.decisionMakers)}</strong>
             </div>
           </div>
 
@@ -598,13 +598,13 @@ function normalizeCaptureColors(doc) {
           <div className="report-detail-grid">
             <div className="report-detail-card">
               <span>Companies with generated drafts</span>
-              <strong>{stats.drafts}</strong>
+              <strong>{reportValue(stats.drafts)}</strong>
               <small>Drafts are not counted as sent</small>
             </div>
 
             <div className="report-detail-card">
               <span>Email reservations</span>
-              <strong>{stats.queued}</strong>
+              <strong>{reportValue(stats.queued)}</strong>
               <small>
                 Not evidence of a real email send
               </small>
@@ -612,30 +612,30 @@ function normalizeCaptureColors(doc) {
 
             <div className="report-detail-card">
               <span>Replies classified</span>
-              <strong>{stats.replies}</strong>
-              <small>Demo intent labels only</small>
+              <strong>{reportValue(stats.replies)}</strong>
+              <small>{live ? "Recorded reply classifications" : "Demo intent labels only"}</small>
             </div>
           </div>
 
           <div className="report-intent-grid">
             <div>
               <span className="intent-dot positive" />
-              Positive <strong>{stats.positive}</strong>
+              Positive <strong>{reportValue(stats.positive)}</strong>
             </div>
 
             <div>
               <span className="intent-dot neutral" />
-              Neutral <strong>{stats.neutral}</strong>
+              Neutral <strong>{reportValue(stats.neutral)}</strong>
             </div>
 
             <div>
               <span className="intent-dot negative" />
-              Negative <strong>{stats.negative}</strong>
+              Negative <strong>{reportValue(stats.negative)}</strong>
             </div>
           </div>
 
           <p className="report-small-note">
-            {live&&<>Gmail accepted {stats.submitted} messages including initial outreach to {stats.contacted} companies. {stats.opened} messages registered pixel loads and {stats.clicked} registered link requests. These may be automated. </>}
+            {live&&<>Gmail accepted {reportValue(stats.submitted)} messages including initial outreach to {reportValue(stats.contacted)} companies. {reportValue(stats.opened)} messages registered pixel loads and {reportValue(stats.clicked)} registered link requests. These may be automated. </>}
             Email delivery, bounce rate, reply rate and positive
             reply rate should be calculated only from verified
             provider events. Submission alone does not verify delivery.
@@ -685,7 +685,7 @@ function normalizeCaptureColors(doc) {
           <div className="report-section-title">
             <span>06</span>
             <div>
-              <h3>AI Recommendations & Next Steps</h3>
+              <h3>Recommendations & Next Steps</h3>
               <p>
                 Practical actions to improve the chances of arranging
                 a qualified meeting.
