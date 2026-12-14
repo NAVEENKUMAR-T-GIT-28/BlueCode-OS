@@ -97,3 +97,25 @@ test('missing completion acknowledgement is uncertain and never replayed',async(
  await assert.rejects(qualifyProspect({...base,db}),/EVALUATION_RPC_UNCERTAIN/);
  assert.equal(calls,2);
 });
+
+test('job-linked mandatory description is held before inference even with an observed legal type',async()=>{
+ const token='11111111-1111-4111-8111-111111111111',pid='22222222-2222-4222-8222-222222222222';
+ for(const blockedReason of [null,'UNMAPPED_EVIDENCE']){
+  const snapshot=structuredClone(input);
+  snapshot.criteria.type=['Growing companies actively looking for new business customers.'.repeat(blockedReason?5:1)];
+  snapshot.company.type='privately held';
+  const calls=[];
+  const db={rpc:async(name,args)=>{
+    calls.push(name);
+    if(name==='begin_fit_evaluation')return {data:{evaluationId:'eid',input:snapshot,blockedReason}};
+    assert.equal(args.result.workerToken,token);
+    assert.equal(args.result.fitScore,null);
+    assert.equal(args.result.confidence,null);
+    assert.equal(args.result.status,'insufficient_data');
+    assert.match(args.result.reason,/mandatory target company description/);
+    return {data:'insufficient_data'};
+  }};
+  await qualifyProspect({...base,db,prospectId:pid,jobId:token,requestKey:token+':'+pid});
+  assert.deepEqual(calls,['begin_fit_evaluation','finish_fit_evaluation']);
+ }
+});

@@ -11,6 +11,30 @@ export function discoveryProfiles(items = []) {
   }));
 }
 
+// Schema 42 stores the accounting ceiling, which can exceed a local provider grant.
+export function searchQuantity(job,limit){
+  const capped=Number.isSafeInteger(limit)&&limit>0&&job.effectiveCount>limit&&job.discovered<=limit;
+  return {maximum:capped?limit:job.effectiveCount,capped};
+}
+
+// Only the Founder click may retire a pre-dispatch mapping failure. Never retry
+// a job that has provider work or whose outcome needs reconciliation.
+export function mappingPause(job,profile){
+  return Boolean(job?.jobId && job.status==='paused' && job.reason==='UNMAPPED_CRITERIA' &&
+    job.icpId===profile?.id && job.revision===profile.approved_at &&
+    [job.discovered,job.evaluated,job.qualified,job.searched].every(n=>n===0));
+}
+
+export async function retireMappingPause(job,profile,read,cancel){
+  if(!mappingPause(job,profile))return;
+  const current=await read(job.jobId);
+  if(current?.jobId!==job.jobId||!mappingPause(current,profile))
+    throw Error('Search status changed. Refresh before starting a new search.');
+  const result=await cancel(job.jobId);
+  if(result?.jobId!==job.jobId||result.status!=='cancelled')
+    throw Error('Cancellation was not confirmed. Refresh to check progress.');
+}
+
 // A reload can lose the POST acknowledgement. Only an explicit click calls
 // this helper. Retain the request UUID, never the criteria or provider data.
 export async function submitSearch(account,profile,batchSize,submit,storage=sessionStorage){
@@ -26,4 +50,18 @@ export async function submitSearch(account,profile,batchSize,submit,storage=sess
     throw Error('Search status is unconfirmed. Refresh to check progress.');
   storage.removeItem(key);
   return job;
+}
+
+// Report only saved observations. Search filters do not establish company facts.
+export function companyFitFields(row) {
+  const labels = {industry:'Industry', location:'Location', company_size:'Employee range',
+    company_type:'Company type', description:'Company description'};
+  return Object.entries(labels).map(([key,label]) => ({
+    label, value: String(row[key] ?? '').trim() || null
+  }));
+}
+
+export function canFindDecisionMakers(row,providers){
+ return Boolean(row?.current_revision && row.status==='qualified' && row.evaluation_id &&
+   providers?.domainSearch==='ready' && providers.dmDomain && providers.dmDomain===row.domain?.toLowerCase());
 }

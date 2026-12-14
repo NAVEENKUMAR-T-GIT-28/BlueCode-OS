@@ -4,7 +4,7 @@ set local plpgsql.check_asserts=on;
 do $$
 declare p text;
 begin
- assert public.bluecode_schema_version()=42;
+ assert public.bluecode_schema_version()=45;
  assert public.fit_label(U&'\FEFF\0009\FF29\FF34\00A0')='it';
  assert public.fit_label(U&'\00C9COLE\2003')=U&'\00E9cole';
  assert public.fit_label(' A  B ')='a  b';
@@ -20,10 +20,10 @@ begin
      from pg_proc where pronamespace='public'::regnamespace and proname in
       ('outreach_generation','apply_outreach_application','guard_initial_draft','outreach_input','review_initial_revision','refresh_initial_batch'));
    assert not has_table_privilege(p,'public.prospect_evaluations','insert,update,delete,truncate,trigger');
-   assert (select count(*)=6 and bool_and(has_function_privilege(p,oid,'execute')=
-      (p='service_role' and proname in ('apply_fit_application','recover_discovery_fit')))
+   assert (select count(*)=8 and bool_and(has_function_privilege(p,oid,'execute')=
+      (p='service_role' and proname in ('apply_fit_application','recover_discovery_fit','begin_founder_fit')))
      from pg_proc where pronamespace='public'::regnamespace and proname in
-      ('apply_fit_application','recover_discovery_fit','write_fit_evaluation','derive_fit_result','reserve_fit_snapshot','guard_fit_allowance'));
+      ('apply_fit_application','recover_discovery_fit','write_fit_evaluation','derive_fit_result','reserve_fit_snapshot','guard_fit_allowance','begin_founder_fit'));
    assert not has_table_privilege(p,'public.ai_business_applications','select,insert,update,delete,truncate,trigger,references');
    assert (select count(*)=6 and bool_and(proconfig @> array['search_path=pg_catalog, pg_temp']
       and has_function_privilege(p,oid,'execute')=(p='service_role' and proname in ('prepare_ai_application','read_ai_application')))

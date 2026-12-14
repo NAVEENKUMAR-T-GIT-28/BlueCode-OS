@@ -9,7 +9,7 @@ let config;
 try { config = loadConfig(); }
 catch (error) { console.error(`[startup] ${error.message}`); process.exit(1); }
 
-const app = createApp(config);
+export const app = createApp(config);
 const server = app.listen(config.port, config.host, () => {
   printStartupSummary(app, config);
   if (!config.supabaseConfigured) console.warn('[startup] Supabase settings are template values; API routes that use the database will return 503 until backend/.env has the real project URL and service_role key.');

@@ -668,7 +668,7 @@ export default function Pipeline() {
                       <span className="meeting-action-muted">{action.label}</span>
                     ) : (
                       <Link
-                        to={["/outreach","/follow-ups"].includes(action.to) ? `/outreach?prospectId=${encodeURIComponent(prospect.id)}&review=1` : (action.to || "/pipeline")}
+                        to={action.to==="/outreach" ? `/outreach?prospectId=${encodeURIComponent(prospect.id)}&review=1` : (action.to || "/pipeline")}
                         className="meeting-row-action"
                       >
                         {action.label}

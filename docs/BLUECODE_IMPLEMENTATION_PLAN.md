@@ -152,3 +152,117 @@ TRK06A–D owner-reported acceptance includes seven rendered scenarios and actua
 - AUD-01 replaces message-string matching with settled provider rejection handling. A verified SEND_FAILED pauses review and releases the stage key. Resume requires a new revision, approval and explicit send.
 - AUD-02 uses the same database predicate for due queue filtering, Founder controls, dashboard and pipeline. A future inspection alone cannot hide an actionable reminder.
 - Local cumulative verification passed 297 tests with one intentional integration skip. See [verification evidence](BLUECODE_DEVELOPMENT_HISTORY.md#aud-01-and-aud-02-local-verification). AUD-03 URL parsing, AUD-04 integrated workflow evidence and AUD-05 bundle size remain open. No hosted or production approval.
+
+## Phase 10A.1 — Founder integration readiness
+
+2026-12-14 · Local readiness verified on schema 42. The owner will exercise the real Founder application before production preparation. Use synthetic information only. From the repository root run the following with PowerShell 7.4+, Node 25.9.0, npm 11.12.1, existing dependencies and Docker Desktop in Linux container mode (desktop-linux context).
+
+```powershell
+pwsh -NoProfile -File .\Start-BlueCode-Dev.ps1
+# When finished
+pwsh -NoProfile -File .\Start-BlueCode-Dev.ps1 -Stop
+```
+
+The launcher checks for postgres:17 and postgrest/postgrest:v12.2.12 locally. If missing, use the image-specific pull command displayed by the script. It initializes only its own newly created database using the canonical SQL and reference plans. Existing databases must already be schema 42. No hosted migration or automatic upgrade. Keep the bluecode-founder-pg42 container and its Docker storage to preserve accounts. The stop command targets the recorded Node process IDs and start times and the labeled development containers. Restarting rotates local keys. Sign in again if needed.
+
+Open http://127.0.0.1:5180/login in the separate Chrome profile. Choose Create account, use a disposable address and a unique test password, review the four agreements, then complete setup, ICP review and a test HTTPS booking link. Use the trial only in the synthetic workspace. Express health and readiness are at http://127.0.0.1:4100/api/health and http://127.0.0.1:4100/api/ready. Use 127.0.0.1 consistently for cookies and CORS. Use -NoBrowser to start without opening Chrome.
+
+VITE_USE_MOCK=false. Local PostgREST serves the database without a hosted gateway. Express owns authentication and sessions. Gmail, SMTP, Hunter, observability and workers are disabled. No fabricated successes. The BC03 mock requires injected test fixtures, so AI is disabled by default. To opt into the existing local Ollama runtime after stopping, add -Ollama (127.0.0.1:11400, qwen3:4b). This does not enable delivery or discovery.
+
+**Next, Phase 10A.2** — verify the complete registration, validation, logout, refresh, onboarding, ICP approval, edit and stale-revision workflows through the forms. Check interrupted onboarding, returning sessions and cross-workspace isolation. Progressively close AUD-04. Keep AUD-03, AUD-05, multi-sequence count consistency, hosted PostgREST compatibility, real Gmail verification, hardening, deployment and Admin deferred.
+
+
+## Founder MVP · 14 December 2026 · local acceptance
+
+**Implemented** on the schema 42 checkpoint, preserving Phase 10A.1 and 10A.2. BC01 validates product plus newline plus problem against BC03's 600-character input on edits. Settings supports both fields. Unrelated patches remain independent. BC02 displays the stored observation, missing fields and provisional fit status, and links Leads to saved current-role contacts. Outreach rechecks the exact contact and evaluation from the scoped projection before prefilling. Navigation never authorizes generation or submission. BC04 and BC05 retain existing revision approvals, recovery keys and explicit send controls. BC06 dashboard counts drive Next Best Action. BC07 remains the authority for allowance usage. No new endpoint, database change or price change.
+
+**Verified locally** on the existing development database. Schema 42, no research table, 10 prospect units consumed, zero reserved, 390 remaining, no lease or pending operation on the partial job. The local Hunter grant is spent. The founder-facing provider cap is separate from the 25-unit reservation ceiling. Browser fixture checks and build evidence are recorded in development history.
+
+**Blocked for live verification**. All ten immutable observations lack industry, location, headcount, company type and description. The saved offering is 773 characters. The 317-character mandatory narrative exceeds the 200-character label contract, and the current rubric cannot prove a free-text company restriction or score a combined size label. Search filters do not establish company facts. Keep insufficient_data and null final scores. Fit-only threshold remains 70. Editing the offering is a Founder decision and does not replace saved snapshots. A trustworthy observation source and a supported evaluation contract are needed before reconsidering these records. Do not rerun discovery or authorize contact credits to repair missing evidence.
+
+**Next manual steps**. In Settings review the combined length and connect Gmail personally. In Prospects inspect Evidence and score. Once eligible data and an authorized contact are available, verify Leads → Decision Makers → Prepare outreach → Generate drafts → preview, edit, approve. Check stored usage, trace and restored revision. Keep delivery blocked until verified cost and explicit test recipient approval. Only then verify delivery, sequence timing, replies and analytics. Restarting the managed stack regenerates local service credentials, so leave restart to the owner. The current Vite session uses the new UI. The new server-side profile check loads on the next backend start.
+
+**Deferred**. Standalone paid lookups, campaign scheduling without a live Founder contract, research, advanced intelligence, production scoring, Admin, PayU and release work remain outside this acceptance.
+
+
+### Phase 10A.6 Patch 2 release notes - KI-001
+
+Development only. Prospects > Evidence and score > Re-evaluate ICP Fit posts saved evidence identity, prior evaluation and current approved ICP revision to POST /prospects/:id/re-evaluate. Schema 43 begin_founder_fit appends a jobless evaluation with a reference to the original observation and unverified Founder citation. Existing BC03 execution and BC07 settlement apply. Threshold 70, provisional results only, no production final score. Retry the same saved input after an interruption. Unsupported targeting remains blocked. Live migration and manual acceptance pending.
+
+#### Internal RC1 cutover (KI-001)
+
+1. Require successful populated and fresh disposable verification. Pause hosted writes. Hosted preflight on December 14 found version 39, four expected plans and zero prospects, evaluations and usage events. No confirmed restore point. The owner accepted that risk for internal data only. The ten local prospects stay on the separate local database.
+2. In the configured Supabase project's SQL Editor check `select public.bluecode_schema_version();` before and after each file. Run each complete transaction separately in order. Stop on any error or unexpected version and inspect the last committed version before resuming. Never replay committed steps, initialize, seed or reset this project.
+   1. [39 → 40](../backend/supabase/upgrade_39_to_40.sql)
+   2. [40 → 41](../backend/supabase/upgrade_40_to_41.sql)
+   3. [41 → 42](../backend/supabase/upgrade_41_to_42.sql)
+   4. [42 → 43](../backend/supabase/upgrade_42_to_43.sql)
+3. Expect version 43, unchanged counts, execute permission only for service_role among the three API roles, and no direct snapshot permission for any of them.
+
+```sql
+select public.bluecode_schema_version(), (select count(*) from public.prospects) prospects,
+  (select count(*) from public.prospect_evaluations) evaluations,
+  (select count(*) from public.usage_events) usage_events;
+select r, has_function_privilege(r,'public.begin_founder_fit(uuid,uuid,uuid,uuid,uuid,timestamptz,text,boolean)','EXECUTE') as recovery,
+  has_function_privilege(r,'public.reserve_fit_snapshot(uuid,uuid,uuid,uuid,uuid,text,uuid,timestamptz,text)','EXECUTE') as direct_snapshot
+from unnest(array['anon','authenticated','service_role']) as roles(r);
+```
+
+4. From the repository root run `pwsh -NoProfile -File .\Start-BlueCode-Dev.ps1 -HostedRC`. This uses the existing Founder UI with a separate Chrome profile, server-only hosted credentials and local Ollama and Langfuse. Keep the profile separate because cookies can span ports. Check http://127.0.0.1:4101/api/ready for schema, plans, available Ollama and configured Langfuse. Hunter, Gmail, delivery and background workers stay off. Sign in at http://127.0.0.1:5190/login using a hosted test account. Verify navigation, saved profile, ICP, allowance and actual lists after refresh. Empty data cannot demonstrate re-evaluation. Do not seed or generate records to claim acceptance.
+5. Stop only RC1 with `pwsh -NoProfile -File .\Start-BlueCode-Dev.ps1 -HostedRC -Stop`. If blocked, keep the already-running local schema 42 session on port 5180 for restricted review without Patch 2. Do not restart it from schema 43 source. A code rollback cannot undo a committed database migration.
+
+### Phase 10A.8 — Controlled decision-maker discovery (offline acceptance)
+
+The [43 to 44 migration](../backend/supabase/upgrade_43_to_44.sql) extends Hunter audit rows and reuses BC07 reservations, the original discovery item and BC03 qualification history. The canonical schema includes it once. Development source now requires 44. Do not restart schema 43 RC1 from this source or migrate without release approval.
+
+- HostedRC defaults to locked. The separate `-AllowHunterDM` switch excludes company search, Gmail connect and delivery. Only a Founder click on **Leads → Find Decision Makers** submits `POST /api/prospects/{id}/decision-makers` with `evaluationId`. No standalone legacy lookup.
+- The controlled grant covers one personal Domain Search on podiumsys.com, limit 10, one provider credit maximum. The existing ranker persists at most three eligible contacts. Only exact approved Founder, CEO and HR Manager roles qualify. No Finder, Verification, enrichment, pagination, automatic retry or sending.
+- Activation requires a valid backend Hunter key, the existing Hunter lock set to false and explicit approval of all four server-only fields. Set `HUNTER_DM_CREDIT_UNIT` to the measured provider unit, `HUNTER_DM_INR_PER_CREDIT` to the verified positive INR rate, `HUNTER_DM_MAX_INR` to the approved positive one-credit INR ceiling (two decimal places maximum), and `HUNTER_DM_PRICING_APPROVED` to true only after approval. No rate or ceiling has been approved. A free-plan balance supplies neither.
+- The reservation is the durable dispatch boundary. Losing its acknowledgment holds the operation. Never delete it, reissue a ticket or rerun the provider request. Settlement requires the original ticket. Missing credit measurements or unit, excess credits, an unrepresentable INR amount or ambiguous response hold the reservation for reconciliation. Preserve provider evidence. A confirmed response settles one DM unit in its original period even if eligibility subsequently expires, without storing stale contacts. HTTP 451 suppresses the reserved domain.
+- No live acceptance yet. After approval verify the exact credit receipt and one BC07 settlement, the contact projection and an unchanged prospect balance before moving to Outreach.
+
+**Phase 10A.8 file inventory** (excludes previously pending RC1 edits)
+
+- New: `backend/supabase/upgrade_43_to_44.sql`, `backend/src/modules/prospects/services/controlled-dm.js`, `backend/tests/controlled-dm-db.mjs`, `backend/tests/controlled-dm.test.js`.
+- Launcher and database: `Start-BlueCode-Dev.ps1`, `backend/scripts/founder-dev.mjs`, `backend/scripts/founder-providers.mjs`, `backend/scripts/verify-qualification.ps1`, `backend/supabase/01_schema.sql`, `backend/src/core/readiness.js`.
+- API and tests: `backend/src/modules/prospects/routes/discovery.js`, `backend/src/modules/prospects/services/discovery-worker.js`, `backend/docs/openapi.json`, `backend/tests/core-readiness.test.js`, `backend/tests/openapi.test.js`.
+- Schema assertions and disposable runner: `backend/tests/ai-applications.sql`, `backend/tests/ai-execution-results.sql`, `backend/tests/analytics-projections.sql`, `backend/tests/discovery-db.mjs`, `backend/tests/qualification-concurrency.mjs`, `backend/tests/qualification-e2e.mjs`, `backend/tests/qualification-integrity.sql`, `backend/tests/qualification-tenants.sql`, `backend/tests/subscription-lifecycle.sql`.
+- Founder and documentation: `frontend/src/pages/Discovery.jsx`, `frontend/src/lib/discoveryProfiles.mjs`, `frontend/tests/discovery.test.mjs`, `docs/BLUECODE_IMPLEMENTATION_PLAN.md`.
+
+Offline evidence: 20 focused tests passed. Both disposable installation paths passed all six DM cases each, including concurrent reserve and receipt, and cleaned up. Historical accounting and catalog checks passed. Backend cumulative run had 274 passes, one inventory mismatch and one skip. The updated inventory test passed individually with cookie, CSRF and strict request assertions. Frontend 22 passed, build and OpenAPI structural checks passed. No live requests or deployment.
+
+### Phase 10A.8 shared Hunter capacity — schema 45
+
+[Upgrade 44 → 45](../backend/supabase/upgrade_44_to_45.sql) installs one account-wide pool independent of BC07 billing periods. The customer limits remain Trial 200, Starter 100, Growth 200 and Pro 400 DM searches. Trial receives Growth resources at the existing trial price. Discover does not draw a credit.
+
+- Schema 45 starts **closed**. The owner opens a period only after checking the actual account statement. No dates, verified balance or automatic reset are inferred from the free plan, environment, server time, application startup or a customer renewal. A period is valid from its inclusive start until its exclusive expiry. An expired or absent period blocks new Domain Search reservations and leaves old receipts settleable.
+- Available credits equal the greater of zero and the current capacity minus verified opening consumption, spending attributed to this period and **all** unresolved holds. Previously settled periods do not consume new credits. Late settlement updates the original reservation and BC07 period. Do not count a pending charge twice in the opening figure. Resolve any uncertainty in the statement before renewal.
+- BC07 reserves one DM unit and the INR bound against the eligible plan, and one global credit in the same transaction. No provider dispatch on exhaustion. Zero-credit definitive failure releases the slot. A verified charged response spends its credit even on failure. Unknown or conflicting receipts remain held for owner reconciliation. Preserve the original operation, measured receipt and subscription period. Do not retry dispatch or clear holds based on elapsed time.
+- Proposed internal valuation only: `HUNTER_DM_INR_PER_CREDIT=2.50`, `HUNTER_DM_MAX_INR=2.50`. Keep `HUNTER_DM_PRICING_APPROVED=false`, the provider credit unit unset and the provider locked until verified. The one-request Podium permission is still separate. No customer plan price or allowance changes.
+
+#### Provider period configuration and renewal
+
+Run only as the owning SQL role. Before each opening, drain new lookups and verify the exact provider timestamps with timezone, allocated integer credits (50 only if confirmed), integer credits already consumed including outside activity and a non-secret statement reference. Include pre-migration spending within the opening interval. Do not enter a remaining balance as capacity. There is no automatic refill if the period expires while an operator is offline.
+
+Use bound parameters in this order. Keep one UUID and the exact inputs for retries of the same opening.
+
+```sql
+select public.renew_hunter_period(
+  $1::uuid, $2::timestamptz, $3::timestamptz,
+  $4::integer, $5::integer, $6::text
+);
+```
+
+The function returns `opened` or `duplicate`. New openings must cover the database clock and may not overlap prior periods. A replay of an old UUID never moves the active pointer. Changed terms for the same UUID fail. The immutable `hunter_credit_periods` rows record terms, evidence reference, time, effective role and login role. Audit the opening and confirm headroom before authorizing dispatch. Never edit period history, move the pointer manually or delete a pending reservation.
+
+```sql
+select p.period_id, p.starts_at, p.expires_at, p.capacity, p.opening_consumed,
+       p.verification_ref, p.recorded_by, p.login_role, p.recorded_at,
+       case when clock_timestamp() >= p.starts_at and clock_timestamp() < p.expires_at
+         then greatest(0, p.capacity - p.opening_consumed -
+           (select count(*) from public.hunter_credit_reservations r
+             where r.state = 'held' or (r.state = 'spent' and r.period_id = p.period_id)))
+         else 0 end as available
+from public.hunter_credit_pool b
+left join public.hunter_credit_periods p on p.period_id = b.current_period;
+```

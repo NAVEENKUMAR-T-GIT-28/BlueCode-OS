@@ -11,7 +11,9 @@ export function createOllama({config = runtimeConfig(), fetcher = fetch} = {}) {
     if (typeof prompt !== 'string' || !prompt.trim() || !schema || typeof schema !== 'object') throw new Error('AI_INVALID_INPUT');
     busy = true;
     try {
-      const response = await fetcher(new URL('/api/generate',config.base), {method:'POST',redirect:'error',headers:{'Content-Type':'application/json'},signal:AbortSignal.timeout(config.timeout),body:JSON.stringify({model:config.model,prompt,format:schema,stream:false,think:false,keep_alive:config.keepAlive,options:{num_ctx:config.context,num_predict:config.output,temperature:config.temperature}})});
+      const options={num_ctx:config.context,num_predict:config.output,temperature:config.temperature};
+      if(config.cpuOnly) options.num_gpu=0;
+      const response = await fetcher(new URL('/api/generate',config.base), {method:'POST',redirect:'error',headers:{'Content-Type':'application/json'},signal:AbortSignal.timeout(config.timeout),body:JSON.stringify({model:config.model,prompt,format:schema,stream:false,think:false,keep_alive:config.keepAlive,options})});
       let r;
       try { r = await response.json(); }
       catch (error) {

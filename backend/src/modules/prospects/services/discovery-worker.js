@@ -1,34 +1,11 @@
 import {z} from 'zod';
+import {country,filters} from '../../../infrastructure/providers/hunter/criteria.js';
+export {filters};
 import {normalizeDiscoveryCandidate} from './discovery-contract.js';
 import {qualifyProspect} from '../../../ai/runtime/qualification.js';
 
 const emailFormat=z.string().email();
 const clean=x=>typeof x==='string'&&x.isWellFormed()&&!x.includes('\0')&&x.trim()?x.trim():null;
-const sizes=['1-10','11-50','51-200','201-500','501-1000','1001-5000','5001-10000','10001+'];
-const types=['educational','educational institution','government agency','non profit','partnership','privately held','public company','self employed','self owned','sole proprietorship'];
-const names=new Intl.DisplayNames(['en'],{type:'region',fallback:'none'});
-function country(label){
- if(!clean(label))return;
- for(let i=0;i<676;i++){
-   const code=String.fromCharCode(65+Math.floor(i/26),65+i%26);
-   const name=names.of(code);
-   // Intl also recognizes aliases, supranational groups and pseudo-regions.
-   if(name && !['EU','EZ','UN','ZZ','XA','XB','XK','AC','CP','DG','EA','IC','QO','TA'].includes(code)
-     && new Intl.Locale('en-'+code).region===code && [code,name].some(s=>s.toLowerCase()===label.trim().toLowerCase()))return code;
- }
-}
-export function filters(icp){
- const list=values=>Array.isArray(values)&&values.length&&values.every(value=>!!clean(value));
- if(!list(icp?.industries)||!list(icp.roles)||(icp.target_company_types!=null&&typeof icp.target_company_types!=='string')||
-    (icp.exclusions!=null&&typeof icp.exclusions!=='string'))throw Error('UNMAPPED_CRITERIA');
- const code=country(icp.geography);
- const type=clean(icp.target_company_types)?.toLowerCase();
- if(!code||!sizes.includes(icp.company_size)||
-   (type&&!types.includes(type))||clean(icp.exclusions))throw Error('UNMAPPED_CRITERIA');
- return {industry:{include:icp.industries},headquarters_location:{include:[{country:code}]},
-   headcount:[icp.company_size],...(type?{company_type:{include:[type]}}:{})};
-}
-
 // Only order candidates when the evidence supports it. Never resolve ties by API order.
 export function rankContacts(emails,roles){
  const byEmail=new Map();
@@ -65,13 +42,13 @@ export function hunterTransport({key,fetcher=fetch}){
  return async(task,criteria)=>{
    const discover=task.kind==='discover';
    const url=new URL('https://api.hunter.io/v2/'+task.kind);
-   if(!discover)url.search=new URLSearchParams({domain:task.domain,type:'personal'});
+   if(!discover)url.search=new URLSearchParams({domain:task.domain,type:'personal',...(task.controlled?{limit:String(task.limit)}:{})});
    return fetcher(url,{method:discover?'POST':'GET',redirect:'error',signal:AbortSignal.timeout(15000),
      headers:{'X-API-Key':key,'Content-Type':'application/json'},
      body:discover?JSON.stringify({...criteria,limit:task.limit,...(task.offset?{offset:task.offset}:{})}):undefined});
  };
 }
-async function receive(task,criteria,icp,send,pricing,paginate){
+export async function receive(task,criteria,icp,send,pricing,paginate){
  const receipt={op:task.op,state:'uncertain'};
  try{
    const response=await send(task,criteria);
@@ -79,10 +56,10 @@ async function receive(task,criteria,icp,send,pricing,paginate){
    const body=await response.json().catch(()=>null);
    const raw=response.headers.get('X-Credits-Used')??body?.meta?.credits_used;
    const measured=(typeof raw==='number'||typeof raw==='string')&&/^\d+(\.\d+)?$/.test(String(raw))&&Number(raw)<=Number.MAX_SAFE_INTEGER;
-   receipt.credits=measured?Number(raw):null;
+   receipt.credits=measured?(task.controlled?String(raw):Number(raw)):null;
    receipt.unit=response.headers.get('X-Credits-Unit');
    // Discover is documented free. Domain Search needs an actual measurement.
-   const cost=task.kind==='discover'?0:measured?pricing?.actual(receipt.credits,receipt.unit):null;
+   const cost=task.kind==='discover'?0:measured?pricing?.actual?.(receipt.credits,receipt.unit):null;
    receipt.cost=Number.isFinite(cost)&&cost>=0?cost:null;
    if(!response.ok){
      const retry=response.headers.get('Retry-After');
@@ -103,16 +80,23 @@ async function receive(task,criteria,icp,send,pricing,paginate){
      receipt.more=paginate&&body.data.length===task.limit&&Number.isSafeInteger(body.meta?.results)&&body.meta.results>task.offset+task.limit;
    }else{
      if(!Array.isArray(body?.data?.emails)||clean(body.data.domain)?.toLowerCase()!==task.domain)return receipt;
-     Object.assign(receipt,rankContacts(body.data.emails,icp.roles));
+     if(task.controlled && body.data.emails.length>task.limit)return receipt;
+     if(task.controlled)receipt.returned=body.data.emails.length;
+     const emails=task.controlled?body.data.emails.filter(e=>clean(e?.value)?.toLowerCase().endsWith('@'+task.domain)):body.data.emails;
+     Object.assign(receipt,rankContacts(emails,icp.roles));
    }
    receipt.state='confirmed';
  }catch{ /* Response or transport ambiguity must retain the reservation. */ }
  return receipt;
 }
 
-export async function processDiscovery({db,engine,send,pricing,paginate=false}){
+export async function processDiscovery({db,engine,send,pricing,paginate=false,control,mapIndustries=control?.mapIndustries}){
  async function rpc(name,args){
    const {data,error}=await db.rpc(name,args);
+   if(error?.code==='P0045'&&args.action==='next'){
+     await step('pause',{reason:'SERVICE_LIMIT_REACHED'});
+     return null;
+   }
    if(error)throw Error('DISCOVERY_RPC_FAILED');
    return data;
  }
@@ -125,7 +109,12 @@ export async function processDiscovery({db,engine,send,pricing,paginate=false}){
  const heartbeat=setInterval(()=>step('renew').catch(()=>{lost=true;}),25000);
  try{
    let criteria;
-   try{criteria=filters(icp);}catch{await step('pause',{reason:'UNMAPPED_CRITERIA'});return true;}
+   if(control&&!control.permits(j)){await step('pause',{reason:'LOCAL_APPROVAL_REQUIRED'});return true;}
+   try{criteria=filters(icp,mapIndustries);}
+   catch(error){
+     await step('pause',{reason:error.guidance??'Hunter filters unavailable. Review the approved ICP before retrying.'});
+     return true;
+   }
    // A replacement lease can apply a confirmed fit without the old AI token.
    if(j.status==='qualifying')await rpc('recover_discovery_fit',{
      sid:user.startupId,actor:user.id,jid:j.id,token:j.lease_token
@@ -138,7 +127,9 @@ export async function processDiscovery({db,engine,send,pricing,paginate=false}){
          requestKey:j.lease_token+':'+task.pid});
      }else{
        if(lost)break;
-       const receipt=await receive(task,criteria,icp,send,pricing,paginate);
+       // Cap both the outbound page and the receipt parser, even on an oversized response.
+       const page=control ? {...task,limit:Math.min(task.limit,control.limit)} : task;
+       const receipt=await receive(page,criteria,icp,send,pricing,!control&&paginate);
        // Retry only a transport failure writing the receipt. The RPC fences
        // both operation and lease. A committed receipt cannot settle twice.
        try{await step('receipt',receipt);}

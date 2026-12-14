@@ -28,3 +28,12 @@ test('send requires the current initial revision approval, not just an approved 
  assert.equal(hasExactApproval({...record,status:'draft'},revision),false);
  assert.equal(hasExactApproval({...record,approved_at:null},revision),false);
 });
+
+import {selectedRecipient} from '../src/lib/outreachRequest.mjs';
+test('contact navigation requires the current exact projection and a deliverable address',()=>{
+ const params=new URLSearchParams({contactId:'c',prospectId:'p',icpId:'i',evaluationId:'e'});
+ const row={id:'p',icp_id:'i',evaluation_id:'e',current_revision:true,status:'qualified',contacts:[{id:'c',email:'owner@example.invalid'}]};
+ assert.deepEqual(selectedRecipient(row,params),{contactId:'c',evaluationId:'e'});
+ for(const change of [{id:'other'},{icp_id:'other'},{evaluation_id:'other'},{status:'insufficient_data'},{current_revision:false},{contacts:[]},{contacts:[{id:'c'}]}])
+   assert.equal(selectedRecipient({...row,...change},params),null);
+});

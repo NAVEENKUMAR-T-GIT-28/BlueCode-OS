@@ -24,7 +24,7 @@ export function createApp(config, database = db) {
   app.use(express.json({limit:'3mb',strict:true}));
   app.get('/api/health', (_req,res)=>res.json({success:true,status:'ok',service:'bluecode-os-api'}));
   app.get('/api/ready', async (_req,res,next)=>{
-    try { await checkReadiness(database); res.json({success:true,status:'ready',dependencies:{supabase:'connected',schema:'current',plans:'verified'}}); }
+    try { await checkReadiness(database); res.json({success:true,status:'ready',...(app.locals.founderProviders ? {localProviders:app.locals.founderProviders.status} : {}),dependencies:{supabase:'connected',schema:'current',plans:'verified'}}); }
     catch(error) { next(Object.assign(new Error('Database readiness check failed'),{status:503,code:error.code || 'DEPENDENCY_UNAVAILABLE'})); }
   });
   app.get('/openapi.json', (_req,res)=>res.json(openApiSpec));

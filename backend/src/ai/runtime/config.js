@@ -19,7 +19,9 @@ export function runtimeConfig(env = process.env) {
   const temperature = Number(env.OLLAMA_TEMPERATURE ?? '0');
   const keepAlive = env.OLLAMA_KEEP_ALIVE ?? '5m';
   if (output >= context || !Number.isFinite(temperature) || temperature < 0 || temperature > 2 || !/^\d+[smh]$/.test(keepAlive)) fail();
-  return Object.freeze({base:base.origin,model,context,output,temperature,keepAlive,think:false,concurrency:integer('AI_MAX_CONCURRENCY',1,1,1),timeout:integer('AI_TIMEOUT_MS',60000,1000,300000)});
+  // RC1's local CUDA runner crashes during warm-up. Select CPU before dispatch, never retry a generation.
+  const cpuOnly=env.BC_HOSTED_RC==='1';
+  return Object.freeze({base:base.origin,model,context,output,temperature,keepAlive,think:false,cpuOnly,concurrency:integer('AI_MAX_CONCURRENCY',1,1,1),timeout:integer('AI_TIMEOUT_MS',cpuOnly?180000:60000,1000,300000)});
 }
 
 // Only explicit in-process test transports may exercise the paid contract.

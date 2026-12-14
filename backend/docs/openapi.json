@@ -5097,6 +5097,100 @@
       }
     },
     "/api/prospects/{id}/decision-makers": {
+      "post": {
+        "summary": "Request one evaluation-bound Hunter Domain Search",
+        "tags": [
+          "Discovery"
+        ],
+        "security": [
+          {
+            "accessCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "evaluationId"
+                ],
+                "properties": {
+                  "evaluationId": {
+                    "type": "string",
+                    "format": "uuid"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Lookup status. Uncertain results require reconciliation and must not be redispatched.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "status"
+                  ],
+                  "properties": {
+                    "status": {
+                      "type": "string"
+                    },
+                    "count": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 3
+                    },
+                    "issue": {
+                      "type": "string",
+                      "nullable": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid identifiers"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Founder owner and CSRF required"
+          },
+          "423": {
+            "description": "Missing grant or verified pricing"
+          },
+          "503": {
+            "description": "Lookup unconfirmed"
+          }
+        }
+      },
       "get": {
         "summary": "Eligible company contacts",
         "tags": [

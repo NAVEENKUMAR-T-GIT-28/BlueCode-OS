@@ -9,6 +9,7 @@ import {setTimeout as sleep} from 'node:timers/promises';
 const chrome=process.env.BC_CHROME || 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe';
 const dist=resolve('dist'); await readFile(join(dist,'index.html'));
 const profile=await mkdtemp(join(tmpdir(),'bc-dis08-'));
+let grantUsed=false;
 const calls=[],unexpected=[]; let remaining=100,job=null,lose=true,primary=false;
 const rev='2026-01-01T00:00:00Z', approved={id:'approved',name:'Approved fixture',is_approved:true,approved_at:rev,updated_at:rev};
 const row={id:'company',evaluation_id:'evaluation',icp_id:'approved',company:'Fixture Company',domain:'fixture.invalid',status:'qualified',current_revision:true,exact_fit_score:85,priority:'High',industry:'Software',source:'Synthetic evidence',contacts:[{id:'contact',name:'Fixture Contact',position:'CEO',email:'contact@fixture.invalid',primary:false}]};
@@ -20,7 +21,12 @@ const server=createServer(async(req,res)=>{
  const payload=body?JSON.parse(body):null; calls.push({path,method,payload,query:u.search});
  let data;
  if(method==='GET'&&path==='/auth/me')data={user:{id:'founder',startupId:'workspace',name:'Fixture Founder'},navigation:{onboardingComplete:true,setupComplete:true,startup:{}}};
+ else if(method==='GET'&&path==='/ready')data={localProviders:{delivery:'blocked',hunter:grantUsed?'used':'ready',searchLimit:10}};
+ else if(method==='GET'&&path==='/icp')data={startup:{product:grantUsed?'x'.repeat(600):'Product',problemSolved:'y'}};
  else if(method==='GET'&&path==='/icp/profiles')data={items:[approved,{...approved,id:'historical',name:'Historical fixture',updated_at:'2026-02-01T00:00:00Z'}]};
+ else if(method==='GET'&&path==='/prospects/company/decision-makers'&&u.searchParams.get('icpId')==='approved')data={items:[row],total:1,limit:25};
+ else if(method==='GET'&&path==='/mail/auth/status')data={configured:false,connected:false};
+ else if(method==='GET'&&path==='/outreach'&&u.searchParams.get('prospect_id')==='company')data={outreach:[],total:0};
  else if(method==='GET'&&path==='/subscriptions/usage')data={categories:[{category:'prospects',remaining}]};
  else if(method==='GET'&&['/prospects','/leads','/decision-makers'].includes(path))data={items:[{...row,contacts:[{...row.contacts[0],primary}]}],limit:25,total:26,latestJob:u.searchParams.get('icpId')==='approved'?job:null};
  else if(method==='POST'&&path==='/prospects/discover'){
@@ -80,8 +86,38 @@ try{
  const priorPolls=calls.filter(c=>c.path==='/prospects/discovery-jobs/job').length;await navigate('/prospects?icpId=approved');await wait(()=>evaluate(`!!document.querySelector('.discovery-job')`),'restored job');await wait(()=>calls.filter(c=>c.path==='/prospects/discovery-jobs/job').length>priorPolls,'poll after reload');assert.equal(posts().length,2);pass('B07');
  assert(!calls.some(c=>c.path.endsWith('/cancel')));await click('Cancel remaining work');await wait(()=>evaluate(`document.querySelector('.discovery-job')?.textContent.includes('cancelled')`),'cancelled');pass('B08');
  await click('Next');await wait(()=>calls.some(c=>c.path==='/prospects'&&new URLSearchParams(c.query).get('page')==='2'),'page 2');await evaluate(`(()=>{const e=document.querySelector('[aria-label="Search saved companies or domains"]');Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(e,'fixture');e.dispatchEvent(new Event('input',{bubbles:true}))})()`);await wait(()=>calls.some(c=>new URLSearchParams(c.query).get('q')==='fixture'),'filter');assert.equal(posts().length,2);pass('B09');
+ await navigate('/leads');
+ await wait(()=>evaluate(`!!document.querySelector('.discovery-lead-row .lead-right')`),'lead row rendered');
+ for(const width of [1440,1024,768,390]){
+   await send('Emulation.setDeviceMetricsOverride',{width,height:948,deviceScaleFactor:1,mobile:false});
+   await evaluate(`new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve(true))))`);
+   const layout=await evaluate(`(()=>{const row=document.querySelector('.discovery-lead-row'),main=row.querySelector('.lead-main'),actions=row.querySelector('.lead-right');const r=row.getBoundingClientRect(),m=main.getBoundingClientRect(),a=actions.getBoundingClientRect();return {width:r.width,main:m.width,below:a.top>=m.bottom-1,overflow:row.scrollWidth>row.clientWidth+1,actionOverflow:actions.scrollWidth>actions.clientWidth+1,find:!![...actions.querySelectorAll('button')].find(b=>b.textContent==='Find Decision Makers')};})()`);
+   assert(layout.main>=layout.width-80,JSON.stringify({width,layout}));
+   assert(layout.below&&!layout.overflow&&!layout.actionOverflow,JSON.stringify({width,layout}));
+   if(process.env.BC_TEST_LOCAL==='1')assert(layout.find,'Local contact action missing');
+ }
+ await send('Emulation.clearDeviceMetricsOverride');pass('responsive lead content and actions');
  await navigate('/leads');assert(await evaluate(`document.body.innerText.includes('Fixture Company')`));await navigate('/decision-makers');assert(await evaluate(`document.body.innerText.includes('Fixture Contact')`));pass('B10');
  await click('Make primary');await wait(()=>calls.some(c=>c.method==='PATCH'),'primary');assert.deepEqual(calls.find(c=>c.method==='PATCH').payload,{primary:true,evaluationId:'evaluation'});await wait(()=>evaluate(`document.body.innerText.includes('Primary contact')`),'primary rendered');pass('B11');
  assert.deepEqual(unexpected,[]);assert.equal(posts().length,2);assert.equal(calls.filter(c=>c.method!=='GET').length,4);pass('B12');
+ await navigate('/leads');
+ const follow=async label=>{
+    await wait(()=>evaluate(`[...document.links].some(a=>a.textContent.trim()===${JSON.stringify(label)})`),label);
+    await evaluate(`[...document.links].find(a=>a.textContent.trim()===${JSON.stringify(label)}).click()`);
+ };
+ await follow('View decision makers');
+ await follow('Prepare outreach');
+ await wait(()=>evaluate(`document.querySelector('select.input')?.value==='contact' && !${button('Generate drafts')}.disabled`),'verified recipient');
+ assert.equal(calls.filter(c=>c.method!=='GET').length,4);
+ assert.deepEqual(unexpected,[]);pass('B13 navigation is read-only');
+ if(process.env.BC_TEST_LOCAL==='1'){
+   await wait(()=>evaluate("document.body.innerText.includes('Local delivery and replies are locked')"),'delivery guard');
+   grantUsed=true;
+   await navigate('/prospects?icpId=approved');
+   await wait(()=>evaluate("document.body.innerText.includes('602/600') && document.body.innerText.includes('Paid contact lookups are off')"),'offering and provider limits');
+   assert(await evaluate(`${button('Search Prospects')}.disabled`));
+   assert.equal(calls.filter(c=>c.method!=='GET').length,4);
+   assert.deepEqual(unexpected,[]);pass('B14 local grant and offering');
+ }
  console.log('DIS08 BROWSER FIXTURE ACCEPTANCE PASSED');
 }finally{ws?.close();if(child&&child.exitCode===null){child.kill();await Promise.race([new Promise(r=>child.once('exit',r)),sleep(5000)]);}server.closeAllConnections();await new Promise(r=>server.close(r));await rm(profile,{recursive:true,force:true,maxRetries:10,retryDelay:300});}

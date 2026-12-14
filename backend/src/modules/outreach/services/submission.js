@@ -1,12 +1,16 @@
 import {randomUUID} from 'node:crypto';
 import {db} from '../../../infrastructure/database/supabase.js';
 import {ok,HttpError,findOwned} from '../../../shared/helpers.js';
-import {requireGmail,gmailDirectCost,gmail} from '../../../infrastructure/providers/gmail/client.js';
+import {requireGmail,requireTestRecipient,gmailDirectCost,gmail} from '../../../infrastructure/providers/gmail/client.js';
 import {session} from './delivery.js';
 import {compose} from './message.js';
 
 export const development=()=>['test','development'].includes(process.env.NODE_ENV??'development');
 export async function revision(user,action,payload){
+ if(action==='enqueue' && process.env.BC_LIVE_PROVIDERS==='1'){
+  const draft=await findOwned('outreach_draft_revisions',payload.revisionId,user.startupId,'id,recipient');
+  requireTestRecipient(draft.recipient);
+ }
  const result=await db.rpc('outreach_revision',{sid:user.startupId,actor:user.id,action,payload:{
   ...payload,development:development(),...(action==='enqueue'?{estimate:gmailDirectCost()}:{})
  }});
@@ -16,6 +20,7 @@ export async function revision(user,action,payload){
 
 export async function submit(user,draft,reply=null){
  requireGmail();
+ requireTestRecipient(draft.recipient);
  const sid=user.startupId,actor=user.id,cost=gmailDirectCost();
  const {sender,access,cipher}=await session(sid);
  const claim=reply?.requestId??randomUUID(),token=randomUUID();

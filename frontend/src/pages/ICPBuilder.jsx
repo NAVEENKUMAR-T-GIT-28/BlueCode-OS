@@ -2,11 +2,14 @@ import { ArrowLeft, ArrowRight, Check, CircleHelp, Sparkles, Target } from "luci
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { usePrototype } from "../context/PrototypeContext";
+import { fitOffering } from "../lib/profileFields";
 import { Button } from "../components/UI";
 import founderLogo from "../assets/founder-logo.png";
 
 const OBJECTIVE = "Book Qualified Discovery Conversations";
 const industries = ["B2B SaaS", "Technology", "IT Services", "FinTech", "Healthcare", "Education", "Manufacturing", "Retail", "Logistics", "FMCG", "Business Services", "Other"];
+const bands = ["1-10","11-50","51-200","201-500","501-1000","1001-5000","5001-10000","10001+"];
+const types = ["educational","educational institution","government agency","non profit","partnership","privately held","public company","self employed","self owned","sole proprietorship"];
 const roles = ["Founder", "CEO", "CTO", "CMO", "VP", "HR Manager", "HR Director", "Operations Manager", "COO", "Head of Operations", "Other"];
 
 export default function ICPBuilder() {
@@ -77,6 +80,11 @@ export default function ICPBuilder() {
     // Commit any text still in the custom-value fields before saving the ICP.
     const finalIndustries = [...new Set([...form.industries, ...parseTypedValues(customIndustryInput)])];
     const finalRoles = [...new Set([...form.roles, ...parseTypedValues(customRoleInput)])];
+    const warning=fitOffering(startup).error;
+    if(warning || finalIndustries.length>10 || !bands.includes(form.size) || !types.includes(form.targetCompanyTypes)) {
+      setValidationError(warning || 'Choose at most 10 industries, one employee band and one legal company type.');
+      return;
+    }
     const finalIcp = {
       ...form,
       industries: finalIndustries,
@@ -131,11 +139,11 @@ export default function ICPBuilder() {
 
           <div className="form-field">
             <label>Target geography <span>*</span></label>
-            <input className="input" value={form.geography} onChange={e => update("geography", e.target.value)} placeholder="One country, e.g. India or IN" required />
+            <input className="input" value={form.geography} onChange={e => update("geography", e.target.value)} placeholder="One country, e.g. India or IN" maxLength={200} required />
           </div>
           <div className="form-field">
             <label htmlFor="target-company-size">Target company size <span>*</span></label>
-            <input id="target-company-size" className="input company-size-text" type="text" value={form.size} onChange={e => update("size", e.target.value)} placeholder="Hunter range, e.g. 11-50 or 51-200" required autoComplete="off" />
+            <select id="target-company-size" className="input" value={form.size} onChange={e=>update("size",e.target.value)} required><option value="">Select one employee band</option>{form.size&&!bands.includes(form.size)&&<option value={form.size} disabled>{form.size} (review required)</option>}{bands.map(b=><option key={b}>{b}</option>)}</select>
 
           </div>
 
@@ -150,18 +158,18 @@ export default function ICPBuilder() {
 
           <div className="form-field full-field">
             <label htmlFor="target-company-types">What types of companies do you want to contact as potential customers?</label>
-            <textarea id="target-company-types" className="input textarea" rows={3} value={form.targetCompanyTypes} onChange={e => update("targetCompanyTypes", e.target.value)} placeholder="One Hunter company type, e.g. privately held or public company" />
-            <small className="field-help">Describe your ideal customer in your own words. You can mention business model, growth stage, industry niche or buying situation.</small>
+            <select id="target-company-types" className="input" required value={form.targetCompanyTypes} onChange={e=>update("targetCompanyTypes",e.target.value)}><option value="">Select legal company type</option>{form.targetCompanyTypes&&!types.includes(form.targetCompanyTypes)&&<option value={form.targetCompanyTypes} disabled>{form.targetCompanyTypes} (review required)</option>}{types.map(t=><option key={t}>{t}</option>)}</select>
+            <small className="field-help">Current ICP fit requires one exact legal company type. Narrative criteria are not supported yet.</small>
           </div>
 
           <div className="form-field full-field">
             <label>What problem should your target companies ideally be facing? <span>*</span></label>
-            <textarea className="input textarea" rows={3} required value={form.painPoints} onChange={e => update("painPoints", e.target.value)} placeholder="Describe the business challenge your product or service can help solve." />
+            <textarea className="input textarea" rows={3} required maxLength={2000} value={form.painPoints} onChange={e => update("painPoints", e.target.value)} placeholder="Describe the business challenge your product or service can help solve." />
           </div>
         </div>
 
         <div className="objective-fixed"><strong>Sales objective</strong><span>{OBJECTIVE}</span></div>
-        <div className="form-note"><CircleHelp size={16} /> Trigger, buying signal and intent are evaluated from prospect evidence. You do not need to fill them in here. Only evidence supported by the sample record is displayed; unverified items are clearly labelled.</div>
+        <div className="form-note"><CircleHelp size={16} /> Advanced trigger, buying signal and intent evaluation is deferred. Current qualification uses ICP fit and verified company evidence only.</div>
         {validationError && <p className="file-error" role="alert">{validationError}</p>}
         <div className="form-actions">
           <button type="button" className="button button-ghost" onClick={() => navigate(manageIcp?"/dashboard":"/startup-setup")}><ArrowLeft size={16} /> Back</button>

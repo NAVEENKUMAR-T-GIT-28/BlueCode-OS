@@ -78,11 +78,19 @@
 .discovery-lead-panel .panel-heading { margin-bottom: 5px; }
 .discovery-lead-panel .panel-heading h2 { font-size: 16px; }
 .discovery-lead-panel .panel-heading p { color: #8793a7; font-size: 11px; margin: 5px 0 0; }
-.discovery-lead-row { align-items: flex-start; }
+.discovery-lead-panel .lead-list { grid-template-columns: minmax(0, 1fr); min-width: 0; }
+.discovery-lead-panel .lead-row.discovery-lead-row { display: grid; grid-template-columns: 49px minmax(0, 1fr); grid-template-areas: "score main" "actions actions"; align-items: start; min-width: 0; }
+.discovery-lead-panel .discovery-lead-row > .lead-score { grid-area: score; }
+.discovery-lead-panel .discovery-lead-row > .lead-main { grid-area: main; width: 100%; }
+.discovery-lead-row .lead-main { min-width: 0; overflow-wrap: anywhere; }
 .discovery-lead-row .lead-main > p { color: #6f7e95; line-height: 1.55; }
-.discovery-lead-row .lead-title .pill { white-space: nowrap; }
-.discovery-lead-row .lead-right { align-items: flex-start; }
-.discovery-lead-row .discovery-evidence { max-width: 180px; }
+.discovery-lead-row .lead-title .pill { white-space: normal; max-width: 100%; }
+.discovery-lead-panel .discovery-lead-row > .lead-right { grid-area: actions; width: 100%; display: flex; flex-direction: row; flex-wrap: wrap; align-items: flex-start; min-width: 0; }
+.discovery-lead-row .lead-right > * { min-width: 0; max-width: 100%; }
+.discovery-lead-row .lead-right .button { white-space: normal; text-align: center; }
+.discovery-lead-row .lead-right [role="status"] { max-width: 32ch; overflow-wrap: anywhere; font-size: 11px; line-height: 1.5; margin: 6px 0 0; }
+.discovery-lead-row .discovery-evidence { max-width: 100%; overflow-wrap: anywhere; }
+.discovery-lead-row .discovery-evidence[open] { flex-basis: 100%; }
 .discovery-lead-row .discovery-company-link { width: 34px; height: 34px; justify-content: center; border: 1px solid #e7ebf4; border-radius: 9px; }
 .discovery-lead-row .discovery-company-link > span:nth-child(2) { display: none; }
 .discovery-contact-grid { margin-top: 0; }
@@ -107,8 +115,6 @@
  .discovery-pagination { align-items: stretch; }
  .discovery-pagination > div { justify-content: space-between; flex-wrap: wrap; }
  .discovery-lead-panel { padding: 15px; }
- .discovery-lead-row { flex-wrap: wrap; }
- .discovery-lead-row .lead-main { flex-basis: calc(100% - 54px); }
- .discovery-lead-row .lead-right { margin-left: 53px; flex-direction: row; }
+
  .discovery-stats .stat-card { min-height: 125px; }
 }

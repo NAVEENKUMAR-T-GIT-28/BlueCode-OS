@@ -88,6 +88,7 @@ export function FounderForm({children}) {
     if (![payload.account,payload.startup,payload.notificationPreferences].some(fields=>Object.keys(fields).length) && !payload.documentChanges.length) return;
     await write(url,'PATCH',payload);
     setSaved(await api(url));
+    if ('product' in fields || 'problemSolved' in fields) session.refreshSession();
   }
   async function saveIcp(i) {
     const criteria={name:i.name,industries:i.industries,roles:i.roles,company_size:i.size,

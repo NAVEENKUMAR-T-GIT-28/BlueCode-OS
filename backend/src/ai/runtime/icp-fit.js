@@ -8,6 +8,12 @@ const text = (x,max=200) => typeof x === 'string' && x.trim().length>0 && x.leng
 const list = (x,max=10) => Array.isArray(x) && x.length<=max && x.every(v=>text(v));
 const norm = x => x.trim().normalize('NFKC').toLowerCase();
 const match = (value,allowed) => value===null || !allowed.length ? null : allowed.some(x=>norm(x)===norm(value))?100:0;
+export function fitOfferingError(product,problem) {
+ const parts=[product,problem].map(v=>v?.trim());
+ if(parts.some(v=>!v))return 'Enter both a product description and the problem it solves for ICP fit.';
+ const length=parts.join('\n').length;
+ return length>600?'Product and problem use '+length+' of 600 characters including the line break. Shorten them for future ICP fit evaluations.':null;
+}
 export function fitConfig(env=process.env) {
  if (!['development','test'].includes(env.NODE_ENV??'development') || (env.AI_QUALIFICATION_MODE??'icp_fit_only')!=='icp_fit_only' || (env.AI_ICP_FIT_THRESHOLD??'70')!=='70') throw new Error('AI_FIT_CONFIGURATION_ERROR');
  return Object.freeze({threshold:70,mode:'icp_fit_only'});

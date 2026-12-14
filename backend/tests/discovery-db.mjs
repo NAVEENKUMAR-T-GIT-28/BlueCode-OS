@@ -14,10 +14,12 @@ async function query(sql){
  return (await p).stdout.trim();
 }
 assert.equal(resolve(await query('show data_directory')),resolve(dir));
-assert.equal(await query("select bluecode_schema_version()=42 and inet_server_addr()='127.0.0.1'::inet;"),'t');
+assert.equal(await query("select bluecode_schema_version()=45 and inet_server_addr()='127.0.0.1'::inet;"),'t');
 assert.equal(await query("select has_function_privilege('service_role','public.discovery_step(uuid,uuid,uuid,uuid,text,jsonb)','EXECUTE') and not has_function_privilege('anon','public.discovery_step(uuid,uuid,uuid,uuid,text,jsonb)','EXECUTE') and not has_function_privilege('authenticated','public.discovery_step(uuid,uuid,uuid,uuid,text,jsonb)','EXECUTE');"),'t');
 assert.equal(await query("select has_table_privilege('service_role','public.gmail_oauth_states','SELECT,INSERT,DELETE') and not has_table_privilege('anon','public.gmail_oauth_states','SELECT') and not has_table_privilege('authenticated','public.gmail_oauth_states','SELECT');"),'t');
 const run=sql=>query('set role service_role; '+sql);
+if(!process.argv.includes('--email-only'))await (await import('./controlled-dm-db.mjs')).verifyControlledDM({run,query,database});
+if(process.argv.includes('--dm-only'))process.exit(0);
 await (await import('./email-db.mjs')).verifyEmail({query,run,database});
 await (await import('./password-recovery-db.mjs')).verifyRecovery({query,run,database});
 if(process.argv.includes('--email-only'))process.exit(0);
@@ -398,6 +400,21 @@ assert.equal((await read('leads',{icpId:second})).items[0].description,'New obse
 assert.equal(calls.length,4);
 console.log('PASS',database,'job evidence isolation, missing observation, distinct roles and scoped primary');
 await assert.rejects(run(`update discovery_items set observation='{}' where job_id='${again.jobId}';`),/permission denied/);
+// KI-001: fill only a missing observation field. Roll back before the later lifecycle checks.
+{
+ const stamp=new Date().toISOString();
+ const staged={fields:{description:'Cited fact',industry:'Conflicting claim'},suppliedAt:stamp,suppliedBy:actor,
+   sourceUrl:'https://fixture.invalid/about',status:'founder_supplied_unverified'};
+ const saved=JSON.parse(await run(`begin;
+ update prospects set ui=jsonb_set(coalesce(ui,'{}'),'{founderCompanyEvidence}',${json(staged)}) where id='${incomplete.id}';
+ select begin_founder_fit(${identity},'${incomplete.id}','${second}','${incomplete.evaluation_id}',approved_at,'${stamp}',true)
+ from icps where id='${second}';
+ rollback;`));
+ assert.equal(saved.input.company.description,'Cited fact');
+ assert.equal(saved.input.company.industry,incomplete.industry);
+ assert.equal(await run(`select count(*) from prospect_evaluations where id='${saved.evaluationId}';`),'0');
+ console.log('PASS KI-001 original observation precedence and rollback',database);
+}
 // A delayed receipt must not extend the original observation window.
 const late=JSON.parse(await run(submit(25,randomUUID())));
 const lateClaim=await claim();
@@ -596,4 +613,56 @@ assert.equal(await run(`select status='qualified' and exact_fit_score=95 from pr
 assert.equal(await run(`select count(*) from usage_events where startup_id='${capSid}' and operation_key='${aiOp}' and outcome='confirmed';`),'1');
 assert.equal(await run(`select count(*) from usage_events where startup_id='${capSid}' and operation_key='qualified:${fit.pid}' and units=1 and outcome='confirmed';`),'1');
 assert.equal(await run(`select count(*) from usage_events where startup_id='${capSid}' and operation_key='${aiOp}';`),'1');
+// The replacement stops at the next item. Retire only this fixture before its
+// third lease expires and claim_discovery picks it ahead of the ownership race.
+assert.equal(await run(`select discovery_step('${capSid}','${capActor}','${capJob.jobId}',null,'cancel','{}')->>'status';`),'cancelled');
+assert.equal(await run(`select stopped and pending_op is null and attempts=3 from discovery_jobs where id='${capJob.jobId}';`),'t');
 console.log('PASS',database,'replacement worker recovers exact settled fit, single charge, no provider');
+
+// KI-001: isolated evidence, concurrent reservation, original history and single application.
+{
+ const pid=randomUUID(), supplied=new Date().toISOString();
+ const evidence={suppliedBy:capActor,suppliedAt:supplied,status:'founder_supplied_unverified',sourceUrl:'https://fixture.invalid/',
+  fields:{industry:'Software',location:'India',company_size:'11-50',company_type:'privately held',description:'Software testing'}};
+ const prefix="'"+capSid+"','"+capActor+"','"+pid+"','"+capIcp+"'";
+ await run(`insert into prospects(id,startup_id,company,domain,ui) values('${pid}','${capSid}','Fixture','${pid}.invalid',${json({founderCompanyEvidence:evidence})});
+ insert into prospect_icps(startup_id,prospect_id,icp_id) values('${capSid}','${pid}','${capIcp}');`);
+ const original=JSON.parse(await run(`select begin_fit_evaluation(${prefix},null,'${pid}');`));
+ assert.equal(original.input.company.industry,null);
+ const previousId=original.evaluationId;
+ await run(`select finish_fit_evaluation('${capSid}','${capActor}','${previousId}','{"status":"insufficient_data","fitScore":null,"components":{},"confidence":null}');`);
+ const revision=await run(`select approved_at from icps where id='${capIcp}';`);
+ const sql=`select begin_founder_fit(${prefix},'${previousId}','${revision}','${supplied}',true);`;
+ await assert.rejects(run(sql.replace('true','false')),/Development only/);
+ await assert.rejects(run(sql.replace(capActor,randomUUID())),/Denied|Invalid recovery context/);
+ await assert.rejects(run(sql.replace(capSid,randomUUID())),/Denied/);
+ const results=await Promise.all([run('begin;'+sql+'select pg_sleep(0.2);commit;'),run(sql)]);
+ const eid=JSON.parse(results[0]).evaluationId;
+ assert.equal(JSON.parse(results[1]).evaluationId,eid);
+ const {qualifyProspect}=await import('../src/ai/runtime/qualification.js');
+ const options={db,engine,user:{id:capActor,startupId:capSid,role:'owner'},icpId:capIcp,prospectId:pid,requestKey:previousId,founderRecovery:{previousId,revision,suppliedAt:supplied}};
+ const count=calls.length;
+ const pending=(await read('prospects',{icpId:capIcp,prospectId:pid})); // Other tenant cannot read this snapshot.
+ assert.equal(pending.total,0);
+ const projection=async()=>JSON.parse(await run(`select read_discovery('${capSid}','${capActor}',${json({view:'prospects',icpId:capIcp,prospectId:pid,development:true})});`)).items[0];
+ assert.equal((await projection()).previous_evaluation_id,previousId);
+ let application;
+ const interrupted={rpc:async(name,args)=>{
+   if(name==='apply_fit_application'){application=args;throw Error('Lost acknowledgement before apply');}
+   return db.rpc(name,args);
+ }};
+ await assert.rejects(qualifyProspect({...options,db:interrupted}),/EVALUATION_RPC_UNCERTAIN/);
+ assert.equal(application.eid,eid);
+ const applied=await Promise.all([db.rpc('apply_fit_application',application),db.rpc('apply_fit_application',application)]);
+ assert.deepEqual(applied.map(x=>x.data),['qualified','qualified']);
+ const current=await projection();
+ assert.equal(current.status,'qualified');
+ assert.equal(current.founder_source_url,evidence.sourceUrl);
+ assert.equal(current.final_score,null);
+ assert.equal((await qualifyProspect({...options,engine:{execute:assert.fail}})).evaluationId,eid);
+ assert.equal(calls.length,count+1);
+ assert.equal(await run(`select count(*) from prospect_evaluations where prospect_id='${pid}' and final_score is null and
+ ((id='${previousId}' and status='insufficient_data' and not criteria_snapshot?'founderEvidence') or (id='${eid}' and status='qualified' and exact_fit_score=95 and criteria_snapshot->'founderEvidence'=${json(evidence)}));`),'2');
+ assert.equal(await run(`select count(*) from usage_events where startup_id='${capSid}' and operation_key in ('qualified:${pid}','fit:${eid}') and outcome='confirmed';`),'2');
+ console.log('PASS KI-001 concurrent recovery, tenant isolation, immutable evidence and exactly-once accounting',database);
+}

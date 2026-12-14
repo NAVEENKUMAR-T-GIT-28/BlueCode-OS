@@ -1,4 +1,5 @@
 
+import {useFounderRead} from "../context/FounderContext";
 import MailboxSettings from "../components/MailboxSettings";
 import { useState } from "react";
 import {
@@ -22,7 +23,7 @@ import { PageHeader, Pill } from "../components/UI";
 
 
 import {PhoneField,CompanyFields} from "../components/ProfileFields";
-import {validPhone,splitPhone} from "../lib/profileFields";
+import {fitOffering,validPhone,splitPhone} from "../lib/profileFields";
 
 export default function SettingsPage() {
   const {
@@ -40,12 +41,18 @@ export default function SettingsPage() {
   const [company, setCompany] = useState({ ...startup });
   const [management,setManagement]=useState(null);
   const [managementResult,setManagementResult]=useState("");
-  const [user, setUser] = useState({ ...account, designation:account.designation||startup.designation||"", mobileNumber:account.mobileNumber||startup.mobileNumber||"", contactEmail:account.contactEmail||startup.contactEmail||account.email||"" });
+  const [user, setUser] = useState({ ...account, designation:account.designation||startup.designation||"", mobileNumber:account.mobileNumber||startup.mobileNumber||"", contactEmail:account.contactEmail??startup.contactEmail??"" });
   const [link, setLink] = useState(bookingUrl);
+  const [saving,setSaving]=useState(false);
   const [saved, setSaved] = useState(false);
   const [linkError, setLinkError] = useState("");
   const [preferences, setPreferences] = useState({campaignCompletion:true,subscriptionReminders:true,...notificationPreferences});
+  const offering=fitOffering(company);
   const demo = import.meta.env.VITE_USE_MOCK === "true";
+  const integrations = useFounderRead(import.meta.env.VITE_LOCAL_LIVE==='1' ? '/ready' : null);
+  const localProviders = integrations.data?.localProviders;
+  const hunter = localProviders?.hunter;
+  const waiting = integrations.loading ? 'Checking…' : 'Unavailable';
   const validLink = (value) => {
     try {
       const url = new URL(value);
@@ -56,9 +63,12 @@ export default function SettingsPage() {
   };
 
   const save = async () => {
+    if(saving)return;
+    setSaved(false);
     if (!user.name?.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(user.contactEmail || user.email || "")) { setLinkError("Enter a founder name and valid contact email."); return; }
     if (company.industry === "Other" && !company.customIndustry?.trim()) {setLinkError("Specify your industry.");return;}
     if (!validPhone(user.mobileNumber,company.country)) {setLinkError("Enter a valid mobile number.");return;}
+    if ((company.product!==startup.product || company.problemSolved!==startup.problemSolved) && offering.error) {setLinkError(offering.error);return;}
     if (!validLink(link)) {
       setLinkError(
         "Enter a complete HTTPS booking URL before saving."
@@ -69,8 +79,10 @@ export default function SettingsPage() {
     setLinkError("");
     if((company.portfolioUrl || company.portfolioLinkName) && (!(company.portfolioLinkName ?? (company.portfolioUrl ? "Portfolio" : "")).trim() || !/^https?:\/\/[^\s]+$/i.test(company.portfolioUrl || ""))){setLinkError("Enter a link name and a valid HTTP or HTTPS URL.");return;}
     if(!demo){
+      setSaving(true);
       try {await saveForm({company,user,bookingUrl:link,preferences});}
       catch(error){setLinkError(error.message);return;}
+      finally{setSaving(false);}
     } else {
     updateStartup({...company,industry:company.industry === "Other" ? company.customIndustry.trim() : company.industry});
     updateAccount(user);
@@ -91,10 +103,10 @@ export default function SettingsPage() {
         action={
           <button
             className="button button-primary"
-            onClick={save}
+            disabled={saving} onClick={save}
           >
             <Save size={16} />
-            Save settings
+            {saving?'Saving…':'Save settings'}
           </button>
         }
       />
@@ -138,7 +150,7 @@ export default function SettingsPage() {
               <div>
                 <h2>Company information</h2>
                 <p>
-                  Startup context for prospect research and
+                  Startup context for ICP fit and
                   personalization.
                 </p>
               </div>
@@ -150,7 +162,7 @@ export default function SettingsPage() {
                 <label>Target geography</label>
                 <select
                   className="input"
-                  value={company.geography || "India"}
+                  value={company.geography || ""}
                   onChange={(e) =>
                     setCompany((s) => ({
                       ...s,
@@ -158,6 +170,8 @@ export default function SettingsPage() {
                     }))
                   }
                 >
+                  <option value="">Not specified</option>
+                  {company.geography&&!['India','India and Southeast Asia','North America','United Kingdom','Global'].includes(company.geography)&&<option>{company.geography}</option>}
                   <option>India</option>
                   <option>India and Southeast Asia</option>
                   <option>North America</option>
@@ -181,6 +195,13 @@ export default function SettingsPage() {
                 />
               </div>
 
+              <div className="form-field full-field">
+                <label htmlFor="problemSolved">Problem your product or service solves</label>
+                <textarea id="problemSolved" className="input textarea" rows={3} value={company.problemSolved??''}
+                  onChange={e=>setCompany(s=>({...s,problemSolved:e.target.value}))}/>
+                <small aria-live="polite" className="field-help">ICP fit uses both descriptions and one line break · {offering.count}/600. {offering.error}</small>
+                <small>Changes apply to future evaluations. Existing results retain their original input.</small>
+              </div>
               <div className="form-field full-field"><label>Link name</label><input className="input" value={company.portfolioLinkName??(company.portfolioUrl?"Portfolio":"")} onChange={e=>setCompany(s=>({...s,portfolioLinkName:e.target.value}))}/></div><div className="form-field full-field"><label>Any Applicable Link — URL</label><input className="input" type="url" value={company.portfolioUrl||""} onChange={e=>setCompany(s=>({...s,portfolioUrl:e.target.value}))}/></div>
               <div className="form-field full-field">
                 <label>Sales objective</label>
@@ -232,15 +253,9 @@ export default function SettingsPage() {
                 />
               </div>
 
-              {linkError && (
-                <p className="auth-error" role="alert">
-                  {linkError}
-                </p>
-              )}
 
               <small className="field-help">
-                Use a complete HTTPS URL. This demo saves the
-                link locally; no calendar service is connected.
+                Use a complete HTTPS URL for your booking page.
               </small>
             </div>
 
@@ -274,7 +289,7 @@ export default function SettingsPage() {
               <div>
                 <h2>Integrations</h2>
                 <p className="integration-intro">
-                  Research services are managed centrally by Blue Code. You do not need to connect a separate data-provider account.
+                  Discovery services are managed centrally by BlueCode. You do not need to connect a separate data-provider account.
                 </p>
               </div>
             </div>
@@ -284,10 +299,11 @@ export default function SettingsPage() {
               <div className="integration-copy">
                 <strong>Hunter.io</strong>
                 <span className="integration-description">
-                  Used for supported business email discovery. Blue Code manages the provider connection; secure backend configuration is still being completed.
+                  {localProviders ? 'Search for companies from Prospects. Paid contact searches are disabled in local development.' : 'Company discovery is managed by Blue Code.'}
                 </span>
               </div>
-              <Pill tone="orange">Backend setup pending</Pill>
+              <Pill tone={hunter==='ready'?'high':'orange'}>{demo?'Demo':!hunter?waiting:
+                ['used','reserved'].includes(localProviders?.hunter)?'Search requested':hunter==='ready'?'Ready':'Locked'}</Pill>
             </div>
 
             <div className="integration-row">
@@ -295,13 +311,13 @@ export default function SettingsPage() {
               <div className="integration-copy">
                 <strong>AI intelligence</strong>
                 <span className="integration-description">
-                  Supports ICP interpretation, prospect-fit explanations, research summaries and next-best-action recommendations.
+                  Supports prospect qualification and drafting for outreach and follow-ups.
                 </span>
               </div>
-              <Pill>Prototype</Pill>
+              <Pill>{demo?'Demo':!localProviders?waiting:localProviders.ollama==='available'?'Ollama':'Disabled'}</Pill>
             </div>
           </section>
-          {!demo && <MailboxSettings />}
+          {!demo && <MailboxSettings delivery={localProviders?.delivery} />}
         </aside>
       </div>
 

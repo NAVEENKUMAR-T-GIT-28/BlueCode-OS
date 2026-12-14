@@ -19,3 +19,14 @@ export function hasExactApproval(record,revision){
   return Boolean(record?.status==='approved' && revision?.id && revision.stage===0 &&
     revision.approved_at && record.approved_at===revision.approved_at);
 }
+
+// Navigation carries identifiers only. Revalidate the complete selection against
+// the current role-filtered, tenant-scoped server projection before prefilling.
+export function selectedRecipient(row,params){
+ const contactId=params.get('contactId');
+ if(!contactId || !row?.current_revision || row.status!=='qualified' ||
+    row.id!==params.get('prospectId') || row.icp_id!==params.get('icpId') ||
+    row.evaluation_id!==params.get('evaluationId') ||
+    !row.contacts?.some(contact=>contact.id===contactId && contact.email))return null;
+ return {evaluationId:row.evaluation_id,contactId};
+}

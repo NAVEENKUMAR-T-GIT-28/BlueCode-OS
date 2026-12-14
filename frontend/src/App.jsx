@@ -10,7 +10,6 @@ import ICPBuilder from "./pages/ICPBuilder";
 import ICPReview from "./pages/ICPReview";
 import BookingSetup from "./pages/BookingSetup";
 import Dashboard from "./pages/Dashboard";
-import OnboardingHome from "./pages/OnboardingHome";
 import Discovery from "./pages/Discovery";
 import Outreach from "./pages/Outreach";
 import FollowUps from "./pages/FollowUps";
@@ -144,7 +143,7 @@ export default function App() {
         <Route path="/decision-makers" element={<Discovery key="decision-makers" view="decision-makers" />} />
         <Route path="/outreach" element={<Outreach />} />
         <Route path="/follow-ups" element={<FollowUps />} />
-        <Route path="/next-best-action" element={<OnboardingHome unavailable="NextBestAction" />} />
+        <Route path="/next-best-action" element={<NextBestAction />} />
         <Route path="/pipeline" element={<Pipeline />} />
         <Route path="/reports" element={<Reports />} />
         <Route path="/settings" element={<SettingsPage />} />

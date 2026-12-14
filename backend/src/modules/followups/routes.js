@@ -48,7 +48,7 @@ r.get('/:id',wrap(async(req,res)=>{
   const replies=ok(await db.from('outreach_replies').select('*').eq('startup_id',sid).eq('outreach_id',sequence.outreach_id));
   res.json({followUp:sequence,messages,replies});
 }));
-import {gmailDirectCost} from '../../infrastructure/providers/gmail/client.js';
+import {gmailDirectCost,requireTestRecipient} from '../../infrastructure/providers/gmail/client.js';
 import {runFollowupGeneration} from './generation.js';
 import {draftEngine} from '../../ai/runtime/outreach.js';
 
@@ -68,7 +68,13 @@ r.patch('/:id',wrap(async(req,res)=>{
  }).strict(),req.body);
  const payload={stage,revisionId};
  if(action==='edit')payload.body=body;
- if(action==='send')Object.assign(payload,{confirm,estimate:gmailDirectCost()});
+ if(action==='send'){
+  if(process.env.BC_LIVE_PROVIDERS==='1'){
+   const row=await findOwned(table,seq,sid,'id,original:mail_messages!followup_sequences_original_id_fkey(recipient)');
+   requireTestRecipient(row.original?.recipient);
+  }
+  Object.assign(payload,{confirm,estimate:gmailDirectCost()});
+ }
  if(action==='generate'){
   if(!requestId)throw new HttpError(409,'Refresh the follow-up.');
   await runFollowupGeneration(db,req.user,{sequenceId:seq,stage,revisionId,requestId},{engineFactory:draftEngine,HttpError});

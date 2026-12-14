@@ -81,6 +81,10 @@ export async function refreshAccessToken(refreshToken) {
   refreshes.set(key,pending);
   return pending;
 }
+export function requireTestRecipient(recipient,env=process.env) {
+  if(env.BC_LIVE_PROVIDERS==='1' && (!env.BC_TEST_RECIPIENT || recipient!==env.BC_TEST_RECIPIENT))
+    throw new HttpError(403,'Local delivery requires an explicitly authorized test recipient.');
+}
 export function gmailDirectCost(env=process.env){
   if(env.EMAIL_PROVIDER!=='GMAIL_API'||!env.GOOGLE_CLIENT_ID||
     env.GMAIL_VERIFIED_ZERO_COST_CLIENT_ID!==env.GOOGLE_CLIENT_ID)

@@ -206,15 +206,16 @@ export default function AppLayout() {
           <div className="topbar-right">
             <span className="prototype-label">
               <span />
-              {import.meta.env.VITE_USE_MOCK === "true" ? "Interactive demo" : "Live workspace"}
+              {import.meta.env.VITE_LOCAL_LIVE === "1" ? "Local development · Live providers restricted" : import.meta.env.VITE_BLUECODE_LOCAL === "true" ? "Local development · Gmail and Hunter off" :
+                import.meta.env.VITE_USE_MOCK === "true" ? "Interactive demo" : "Live workspace"}
             </span>
 
             <button
               className="icon-button"
-              onClick={() =>
-                alert("No live notifications in this prototype.")
-              }
-              aria-label="Notifications"
+              type="button"
+              disabled
+              title="Live notifications are unavailable. See recent activity on the dashboard."
+              aria-label="Live notifications unavailable"
             >
               <Bell size={18} />
             </button>
@@ -249,7 +250,7 @@ export default function AppLayout() {
           <footer className="app-footer">
             <span>BlueCode-OS</span>
             <span>
-              Founder-guided sales intelligence · {import.meta.env.VITE_USE_MOCK === "true" ? "Interactive demo" : "Live workspace"}
+              Founder-guided sales intelligence · {import.meta.env.VITE_BLUECODE_LOCAL === "true" ? "Local development" : import.meta.env.VITE_USE_MOCK === "true" ? "Interactive demo" : "Live workspace"}
             </span>
           </footer>
         </div>

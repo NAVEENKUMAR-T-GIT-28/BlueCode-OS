@@ -19,6 +19,14 @@ const server=createServer(async(req,res)=>{
  let data;
  if(method!=='GET'){unexpected.push(method+' '+path);res.writeHead(405);res.end('{}');return;}
  if(path==='/auth/me')data={user:{id:'founder',startupId:'workspace',name:'Fixture Founder'},navigation:{onboardingComplete:true,setupComplete:true,startup:{companyName:'Fixture Startup'}}};
+ else if(path==='/ready')data={localProviders:{delivery:'blocked',hunter:'used',ollama:'available'}};
+ else if(path==='/settings'||path==='/startup')data={account:{name:'Fixture Founder',email:'founder@example.invalid'},startup:{product:'x'.repeat(599),problemSolved:'y'},bookingUrl:'https://example.invalid/meeting'};
+ else if(path==='/mail/auth/status')data={mode:'GMAIL_API',configured:true,connected:false};
+ else if(path==='/subscriptions/plans')data={plans:[]};
+ else if(path==='/subscriptions/history')data={items:[],hasMore:false};
+ else if(path==='/subscriptions/usage')data={categories:[],active:false};
+ else if(path==='/icp')data={startup:{product:'Fixture offering'}};
+ else if(path==='/icp/profiles')data={items:[{id:'profile',name:'Saved profile',industries:['Software'],roles:['CEO'],company_size:'11-50',geography:'India',pain_points:'Fixture problem'}]};
  else if(path==='/subscriptions/current')data={trialEligible:false};
  else if(path==='/dashboard')data={counts:{total:0,qualified:0,highFit:null,contactedStage:0,followUpsDue:0},messages:{accepted:0,failed:0,uncertain:0,pending:0},usage:{categories:[]},priorityProspects:[{id:'b',company:'Fixture Lower',score:91},{id:'a',company:'Fixture Higher',score:99}],activities:[]};
  else if(path==='/pipeline')data={data:[],pagination:{total:0},summary:{positiveReplies:7,bookingLinksSent:2,meetingsBooked:99,followUpsNeeded:0,stages:{}}};
@@ -61,9 +69,27 @@ try{
  async function text(value){await wait(()=>evaluate(`document.body.innerText.includes(${JSON.stringify(value)})`),value);}
  async function click(name){await wait(()=>evaluate(`!!(${button(name)})&&!(${button(name)}).disabled`),name);await evaluate(`${button(name)}.click()`);}
  const pass=n=>console.log('PASS TRK06C '+n);
+ await navigate('/oauth/gmail/callback?error=access_denied');await text('Start the Gmail connection again from this browser.');
+ assert.equal(await evaluate('location.search'),'');
+ assert(!calls.some(c=>c.path==='/mail/auth/callback'));pass('Gmail callback rejects missing session state without exchange');
+ await navigate('/startup-setup');await text('601/600');
+ await navigate('/settings');await text('601/600');await text('Connect Gmail');
+ assert.equal(await evaluate("document.querySelector('#problemSolved').value"),'y');
+ assert(!calls.some(c=>c.path==='/mail/auth/connect'));
+ await evaluate("(()=>{const field=document.querySelector('#problemSolved');Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set.call(field,'yy');field.dispatchEvent(new Event('input',{bubbles:true}))})()");
+ await click('Save settings');await wait(()=>evaluate("document.querySelector('[role=alert]')?.innerText.includes('600 characters')"),'oversize offering rejected locally');
+ await navigate('/icp-builder');await text('Who should your team focus on?');
+ await navigate('/icp-review?profile=profile');await text('Fixture offering');
+ await navigate('/booking-setup');await text('Let interested prospects book a conversation.');
+ await navigate('/plans-pricing');await text('Subscription history');await text('Paid checkout is not available yet.');
+ assert(calls.every(c=>c.method==='GET'));pass('profile, Gmail, ICP, booking and subscription pages');
  await navigate('/dashboard');await text('Fixture Higher');
  assert.deepEqual(await evaluate(`[...document.querySelectorAll('.stat-value')].map(e=>e.textContent)`),['0','Unavailable','0','0']);
  assert.deepEqual(await evaluate(`[...document.querySelectorAll('.priority-copy strong')].map(e=>e.textContent)`),['Fixture Higher','Fixture Lower']);pass('B01 dashboard evidence');
+ await navigate('/next-best-action');await text('Review saved companies and their ICP fit evidence');
+ assert.equal(await evaluate("document.querySelector('.nba-daily-recommendation a')?.pathname"),'/prospects');
+ assert.equal(await evaluate("document.body.innerText.includes('prototype data')"),false);
+ pass('workspace actions use dashboard counts');
  await navigate('/pipeline?filter=booked');await wait(()=>calls.some(c=>c.path==='/pipeline'&&c.query.includes('filter=booked')),'booked filter');
  await wait(()=>evaluate(`[...document.querySelectorAll('.meeting-metric-value')].map(e=>e.textContent).join(',')==='7,2,Unavailable,0'`),'workspace metrics');await text('Submitted messages matching the current booking URL; older links may be missing');pass('B02 pipeline evidence');
  await navigate('/reports');await text('Available after a recorded');assert(await evaluate(`${button('Report Locked')}.disabled`));assert.equal(await evaluate(`!!document.querySelector('.report-document')`),false);pass('B03 locked pilot');

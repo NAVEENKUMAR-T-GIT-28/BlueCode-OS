@@ -4,17 +4,18 @@ import { api } from '../api';
 
 
 
-export default function MailboxSettings() {
+export default function MailboxSettings({delivery}) {
   const [status, setStatus] = useState(null);
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
-  const refresh = () => { setLoading(true); return api('/mail/auth/status').then(setStatus).finally(() => setLoading(false)); };
+  const refresh = () => { setNotice('');setLoading(true); return api('/mail/auth/status').then(setStatus).finally(() => setLoading(false)); };
   useEffect(() => {
     refresh().catch(e => setNotice(e.message));
   }, []);
   async function connect() {
     setBusy(true);
+    setNotice('');
     try {
       await startGmailConnection();
     } catch (e) { setNotice(e.message); setBusy(false); }
@@ -22,11 +23,12 @@ export default function MailboxSettings() {
   async function disconnect() {
     if (!window.confirm('Disconnect Gmail and revoke Google access for this project? Reconnecting will require verification by support.')) return;
     setBusy(true);
-    try { await disconnectGmail(); await refresh(); }
+    try { await disconnectGmail(); setStatus(null); await refresh(); }
     catch (e) { setNotice(e.message); }
     finally { setBusy(false); }
   }
   return <section className="panel settings-panel"><h2>Email integration</h2>
+    {delivery && <p>{delivery==='blocked'?'Local Gmail connection and reply checks only. Sending is blocked.':'Delivery is restricted to the approved test recipient.'}</p>}
     {loading && <p role="status">Loading mailbox connection…</p>}
     {!loading && !status && <p role="alert">{notice || 'Mailbox status is unavailable.'} <button className="button button-secondary" onClick={() => refresh().catch(e => setNotice(e.message))}>Retry</button></p>}
     {status?.mode === 'AMAZON_SES' && <p>Amazon SES is coming soon.</p>}

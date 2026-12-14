@@ -1,6 +1,6 @@
 import {api} from "../api";
 import {PhoneField,CompanyFields} from "../components/ProfileFields";
-import {validPhone} from "../lib/profileFields";
+import {fitOffering,validPhone} from "../lib/profileFields";
 import { ArrowLeft, ArrowRight, Building2, Check, FileText, Upload, Mail } from "lucide-react";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
@@ -23,6 +23,7 @@ export default function StartupSetup() {
     portfolioLinkName: startup.portfolioLinkName || (startup.portfolioUrl ? "Portfolio" : ""),
     problemSolved: startup.problemSolved || "",
   }));
+  const offering=fitOffering(form);
   const demo = import.meta.env.VITE_USE_MOCK === "true";
   const [fileError, setFileError] = useState("");
   const [saving,setSaving] = useState(false);
@@ -33,6 +34,7 @@ export default function StartupSetup() {
     if (!form.founderName?.trim()) return;
     if (form.industry === "Other" && !form.customIndustry?.trim()) {setFileError("Specify your industry.");return;}
     if (!validPhone(form.mobileNumber,form.country)) {setFileError("Enter a valid mobile number.");return;}
+    if (offering.error) {setFileError(offering.error);return;}
     if (saving) return;
     setSaving(true);
     const profile={name:form.founderName.trim(),designation:form.designation,mobileNumber:form.mobileNumber,contactEmail:form.contactEmail};
@@ -85,46 +87,18 @@ export default function StartupSetup() {
           <div className="form-field full-field">
             <label>What problem does your product / service solve? <span>*</span></label>
             <textarea className="input textarea" required rows={2} value={form.problemSolved || ""} onChange={e => update("problemSolved", e.target.value)} placeholder="What challenge does it help customers address?" />
+            <small aria-live="polite" className="field-help">ICP fit uses both descriptions and one line break · {offering.count}/600. {offering.error}</small>
           </div>
         </div>
 
         <div className="form-card-heading sender-email-heading">
           <div className="section-icon"><Mail size={19} /></div>
-          <div><h2>Dedicated outreach email</h2><p>Authenticate your company domain to send outreach through Amazon SES.</p></div>
-        </div>
-        <div className="ses-setup-panel">
-          <div className="ses-intro">
-            <strong>Use an email address on your startup’s domain</strong>
-            <p>Use an inbox your team owns, such as founder@yourcompany.com, to send approved outreach and receive replies.</p>
-          </div>
-          <div className="form-grid">
-            <div className="form-field">
-              <label htmlFor="sender-email">Dedicated sender email <span>*</span></label>
-              <input id="sender-email" disabled className="input" type="email" value={form.senderEmail || ""} readOnly placeholder="founder@yourcompany.com" autoComplete="email" />
-            </div>
-            <div className="form-field">
-              <label htmlFor="sending-domain">Sending domain <span>*</span></label>
-              <input id="sending-domain" disabled className="input" value={form.sendingDomain || ""} readOnly placeholder="yourcompany.com" />
-            </div>
-          </div>
-          <div className="ses-status-grid">
-            {["Email ownership","Domain verification","DKIM authentication"].map(label=><div className="ses-status-item" key={label}><span className="ses-status-dot"/><div><strong>{label}</strong><small>Not configured</small></div></div>)}
-          </div>
-          <div className="ses-guidance">
-            <h3>Authenticate your sending domain</h3>
-            <ol className="ses-steps">
-              <li><strong>Generate records.</strong> Use your company email and matching domain.</li>
-              <li><strong>Update DNS.</strong> Add the three CNAME records with your DNS provider or share them with your administrator.</li>
-              <li><strong>Check status.</strong> Verification can take up to 72 hours.</li>
-            </ol>
-            <div className="ses-actions"><button type="button" className="button button-primary" disabled>Generate DNS records</button></div>
-            <p className="ses-integration-note">Sender verification is deferred. Continue without configuring a domain.</p>
-          </div>
+          <div><h2>Outreach email</h2><p>Connect Gmail in Settings after setup. No email is sent during onboarding.</p></div>
         </div>
 
         <div className="form-card-heading supporting-doc-heading">
           <div className="section-icon"><FileText size={19} /></div>
-          <div><h2>Company profile & portfolio</h2><p>Upload the documents that can support prospect research and personalized outreach.</p></div>
+          <div><h2>Company profile & portfolio</h2><p>Document uploads are unavailable during setup. You can add a portfolio link later in Settings.</p></div>
         </div>
         <div className="form-grid document-upload-grid">
           <div className="form-field">
@@ -144,7 +118,7 @@ export default function StartupSetup() {
             </label>
           </div>
         </div>
-        <div className="form-grid document-upload-grid"><div className="form-field"><label htmlFor="link-name">Any Applicable Link — name (optional)</label><input disabled id="link-name" className="input" placeholder="e.g. Product demo" value={form.portfolioLinkName} onChange={e=>update('portfolioLinkName',e.target.value)} /></div><div className="form-field"><label htmlFor="portfolio-url">Link URL (optional)</label><input disabled id="portfolio-url" className="input" type="url" placeholder="https://your-company.com/document" value={form.portfolioUrl} onChange={e=>update('portfolioUrl',e.target.value)} /><small>Provide a named link, upload a document, or both.</small></div></div>
+        <div className="form-grid document-upload-grid"><div className="form-field"><label htmlFor="link-name">Any Applicable Link — name (optional)</label><input disabled id="link-name" className="input" placeholder="e.g. Product demo" value={form.portfolioLinkName} onChange={e=>update('portfolioLinkName',e.target.value)} /></div><div className="form-field"><label htmlFor="portfolio-url">Link URL (optional)</label><input disabled id="portfolio-url" className="input" type="url" placeholder="https://your-company.com/document" value={form.portfolioUrl} onChange={e=>update('portfolioUrl',e.target.value)} /><small>Portfolio links are managed in Settings.</small></div></div>
         <div className="document-list">
           <p className="document-empty">Document uploads and portfolio links are deferred during onboarding.</p>
         </div>

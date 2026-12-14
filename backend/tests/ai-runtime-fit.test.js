@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {evaluateFit,validateFitOutput,fitConfig,fitWorkflow} from '../src/ai/runtime/icp-fit.js';
+import {fitOfferingError,evaluateFit,validateFitOutput,fitConfig,fitWorkflow} from '../src/ai/runtime/icp-fit.js';
 import {createEngine} from '../src/ai/runtime/engine.js';
 const input={criteria:{industry:['IT'],geography:['India'],size:['11-50'],type:['B2B']},company:{industry:'it',geography:'India',size:'11-50',type:'B2B',description:'Builds software'},offering:'Website services',exclusions:{industry:[],geography:[],size:[],type:[]}};
 const output={businessRelevanceScore:80,confidence:85,reasoning:'Possible relevance',evidenceReferences:['company_description','founder_offering'],missingInformation:[],status:'evaluated'};
@@ -40,4 +40,10 @@ test('direct scorer rejects caller configuration and enforces the server environ
    if(saved===undefined)delete process.env.NODE_ENV;
    else process.env.NODE_ENV=saved;
  }
+});
+
+test('offering includes the snapshot separator and never truncates',()=>{
+ assert.equal(fitOfferingError(' a ','x'.repeat(598)),null);
+ assert.match(fitOfferingError('a','x'.repeat(599)),/601 of 600/);
+ assert.match(fitOfferingError(null,'x'),/both/);
 });

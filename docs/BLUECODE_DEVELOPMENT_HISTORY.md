@@ -1028,3 +1028,62 @@ Baseline 41b6faa9d45e1b1838e59a8a30590898c6749b69; 32 cumulative paths before fi
 Local synthetic verification passed 18 worker tests, 39 focused backend checks including those worker tests, 151 syntax checks, OpenAPI validation and production build. Cumulative results were 240 backend passes, one intentionally skipped tenant integration test, 18 frontend unit passes and 12 discovery, 8 outreach, 12 follow-up and 7 analytics browser passes. Total 297 passed, zero failed. Two new rendered checks cover review eligibility and failed-send controls. The original URL truncation reproduction remains unchanged. No hosted or live provider verification.
 
 The final DiscoveryOnly / NodeChecks wrapper passed both populated and canonical fresh installations, including schema 42 replay rejection, catalog and accounting preservation, expired lease denial, failed claim recovery and agreement across queue, dashboard and pipeline using scheduler output and a second workspace. PostgreSQL stopped and the cluster directory was removed. Migration SHA-256 `72E510908A1E04899CE40B0285AC0A19A6FC35D945425DEEA7B73341BBB62776`. Hosted PostgREST and live Gmail remain gated.
+
+## Phase 10A.1 — Local Founder launch and browser verification
+
+2026-12-14 · Based on fbe9bb490a08df2feaff1d57695d997beeca45c2. Prioritized owner inspection before production preparation. See [launch and stop instructions](BLUECODE_IMPLEMENTATION_PLAN.md#phase-10a1--founder-integration-readiness).
+
+- Default ports 4000 and 5173 were occupied. The launcher reserves loopback 4100 for Express, 5180 for Vite and 54042 for PostgREST. The existing database services were left alone. A separate PostgreSQL 17 container has no published database port. Added the missing official PostgREST v12.2.12 image. A development entry point strips the Supabase gateway prefix, signs a local service token and restricts outbound fetch destinations. No provider credentials, project environment files or dependency installations are required.
+- Initial dependency detection treated a CSS package as a JavaScript module and Windows returned multiple Node paths. The launcher now checks installed manifests and selects the first executable. Repeated full-page reloads exhausted the shared /auth/me budget. The isolated process now uses 120 auth requests per 15 minutes. Production limits are unchanged.
+- Chrome used the actual frontend, real cookie authentication and the local Express API. Registration returned 201. Sign-in, logout, refresh and page reloads worked. The browser used the application's API client to save a synthetic startup and ICP, approve its exact revision, save a booking link, complete onboarding and activate the trial. Those writes still need form-by-form acceptance. Two synthetic workspaces, approved ICPs and trials persisted across restart. No discovery jobs or mail messages were created.
+- Dashboard, startup, ICP builder/review, booking, Prospects, Leads, Decision Makers, Outreach, Follow-ups, Pipeline, Reports, Plans and Pricing, and Settings loaded. Empty queues and locked report states were expected. The final run had no unexpected application API failures or JavaScript exceptions. Expected signed-out requests returned 401. The isolated browser blocked Google Fonts and used fallback typography.
+- Backend syntax 151 files, structural OpenAPI validation and 24 focused tests passed. Frontend unit tests 18 passed. The isolated production build passed with the known chunk warning. The cumulative suite was not repeated. Local readiness verified schema 42 and the four plans. Local browser coverage does not verify populated workflows, hosted Supabase, Ollama inference or delivery. No Phase 10A.2 work or production approval.
+
+
+## 14 December 2026 · Founder MVP local verification and inventory
+
+Base fbe9bb4, checkpoint/core-remediation-schema42. Unfinished website work was archived separately as BlueCode-Phase10A3-paused-fbe9bb4.zip. The research migration was never applied. No changes to hosted services or credentials. The existing local Vite listener was down and was restarted alone on 5180 with the launcher settings. The running Express process on 4100 was left intact.
+
+- Changed backend JavaScript syntax checks 20/20. Structural OpenAPI validation passed. Focused backend run 103 passed, then the expanded Founder providers suite 11 passed including one additional profile test (104 distinct across those two runs). Frontend unit tests 21 passed.
+- Isolated Chrome acceptance using the existing test servers, across targeted builds on Node 25.9.0. Discovery 14, Outreach 8, Follow-ups 12, Analytics and Founder pages 10. No live provider transactions. The callback test verifies rejection of missing state only. A duplicate page import initially broke the build and the Due filter initially hid the ready-for-review label. Both were corrected and affected checks passed unchanged. Final Vite production build passed with a chunk size warning. No cumulative backend regression run.
+- New UI coverage includes setup, settings, offering validation, ICP management, booking, billing, saved decision makers, exact recipient selection, local provider limits, navigation recommendations and follow-up status. Browser fixtures are separate from the Founder dataset. Live Gmail consent, authenticated draft generation, Langfuse delivery, paid retrieval and sending remain unverified in this batch.
+
+### Uncommitted inventory including earlier Founder work
+
+Tracked content changes
+
+- `backend/scripts/` — `discovery-worker.js`
+- `backend/src/` — `app.js`, `server.js`
+- `backend/src/ai/runtime/` — `icp-fit.js`, `qualification.js`
+- `backend/src/infrastructure/providers/gmail/` — `client.js`
+- `backend/src/modules/followups/` — `routes.js`
+- `backend/src/modules/founder/` — `profile.js`
+- `backend/src/modules/icp/routes/` — `index.js`
+- `backend/src/modules/outreach/services/` — `submission.js`
+- `backend/src/modules/prospects/routes/` — `discovery.js`
+- `backend/src/modules/prospects/services/` — `discovery-worker.js`
+- `backend/tests/` — `ai-runtime-fit.test.js`, `ai-runtime-qualification.test.js`, `prospect-read.test.js`
+- `docs/` — `BLUECODE_DEVELOPMENT_HISTORY.md`, `BLUECODE_IMPLEMENTATION_PLAN.md`
+- `frontend/` — `vite.config.js`
+- `frontend/src/` — `App.jsx`
+- `frontend/src/components/` — `AppLayout.jsx`, `MailActivity.jsx`, `MailboxSettings.jsx`
+- `frontend/src/context/` — `FounderContext.jsx`
+- `frontend/src/lib/` — `discoveryProfiles.mjs`, `outreachRequest.mjs`, `profileFields.js`
+- `frontend/src/pages/` — `Discovery.jsx`, `FollowUps.jsx`, `ICPBuilder.jsx`, `NextBestAction.jsx`, `Outreach.jsx`, `Pipeline.jsx`, `SettingsPage.jsx`, `StartupSetup.jsx`
+- `frontend/tests/` — `analytics-browser.mjs`, `discovery-browser.mjs`, `discovery.test.mjs`, `outreach-request.test.mjs`
+
+New files carried forward from Phase 10A.1 and 10A.2
+
+- `Start-BlueCode-Dev.ps1`
+- `backend/scripts/founder-dev.mjs`
+- `backend/scripts/founder-providers.mjs`
+- `backend/src/infrastructure/providers/hunter/criteria.js`
+- `backend/src/infrastructure/providers/hunter/industries.js`
+- `backend/tests/founder-providers.test.js`
+
+Git status also flags backend/src/ai/runtime/workflows.js and backend/src/modules/integrations/routes/index.js without a content diff. No staging or checkpoint operations.
+
+
+### Phase 10A.6 Patch 2 release notes - KI-001
+
+Development only. Prospects > Evidence and score > Re-evaluate ICP Fit posts saved evidence identity, prior evaluation and current approved ICP revision to POST /prospects/:id/re-evaluate. Schema 43 begin_founder_fit appends a jobless evaluation with a reference to the original observation and unverified Founder citation. Existing BC03 execution and BC07 settlement apply. Threshold 70, provisional results only, no production final score. Retry the same saved input after an interruption. Unsupported targeting remains blocked. Live migration and manual acceptance pending.

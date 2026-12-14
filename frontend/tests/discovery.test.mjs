@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {discoveryProfiles,submitSearch} from '../src/lib/discoveryProfiles.mjs';
+import {canFindDecisionMakers,companyFitFields,discoveryProfiles,submitSearch} from '../src/lib/discoveryProfiles.mjs';
 
 const account={id:crypto.randomUUID(),startupId:crypto.randomUUID()};
 const profile={id:crypto.randomUUID(),is_approved:true,approved_at:'v1',updated_at:'v1',name:'Private'};
@@ -35,4 +35,31 @@ test('ambiguous search never crosses Founder, workspace, selection, revision or 
    [account,{...profile,approved_at:'v2',updated_at:'v2'},25],[account,profile,50],[account,profile,100]])
    await assert.rejects(submitSearch(a,p,n,body=>{keys.add(body.idempotencyKey);return null;},storage),/unconfirmed/);
  assert.equal(keys.size,7);
+});
+
+test('fit evidence separates saved details from missing fields and search criteria',()=>{
+ const fields=companyFitFields({industry:null,location:'  ',company_size:undefined,
+   company_type:null,description:'  Saved description  ',criteria:{industry:'filter only'}});
+ assert.deepEqual(fields.filter(f=>!f.value).map(f=>f.label),
+   ['Industry','Location','Employee range','Company type']);
+ assert.equal(fields[4].value,'Saved description');
+ assert.equal(companyFitFields({}).filter(f=>!f.value).length,5);
+});
+
+import {fitOffering} from '../src/lib/profileFields.js';
+test('offering guidance matches the fit input limit',()=>{
+ const profile={product:' a ',problemSolved:'x'.repeat(598)};
+ assert.deepEqual(fitOffering(profile),{count:600,error:''});
+ assert.ok(fitOffering({...profile,product:'ab'}).error);
+ assert.ok(fitOffering({...profile,product:''}).error);
+});
+
+test('Domain Search requires a current qualified evaluation on the authorized domain',()=>{
+ const row={current_revision:true,status:'qualified',domain:'PodiumSys.com',evaluation_id:crypto.randomUUID()};
+ const grant={domainSearch:'ready',dmDomain:'podiumsys.com'};
+ assert.equal(canFindDecisionMakers(row,grant),true);
+ for(const change of [{current_revision:false},{status:'insufficient_data'},{evaluation_id:null},{domain:'other.example'}])
+   assert.equal(canFindDecisionMakers({...row,...change},grant),false);
+ for(const domainSearch of ['pricing_locked','used','locked',undefined])
+   assert.equal(canFindDecisionMakers(row,{...grant,domainSearch}),false);
 });

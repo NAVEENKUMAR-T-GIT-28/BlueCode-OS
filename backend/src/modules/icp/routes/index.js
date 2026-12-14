@@ -1,3 +1,5 @@
+import {fitOfferingError} from '../../../ai/runtime/icp-fit.js';
+import {projectFitCriteria} from '../../../infrastructure/providers/hunter/criteria.js';
 import {icpSchema} from '../criteria.js';
 import { Router } from "express";
 import { z } from "zod";
@@ -22,9 +24,26 @@ async function write(user,criteria,reviewed_at=null) {
   const row=ok(result);
   return Array.isArray(row)?row[0]:row;
 }
-r.put("/",wrap(async(req,res)=>res.json({icp:await write(req.user,parse(icpSchema,req.body))})));
+// Validate the exact reviewed revision before the SQL approval CAS.
+async function validateCriteria(req, criteria, target=null, revision=null) {
+  if(!criteria){
+    let query=db.from('icps').select('*').eq('startup_id',req.user.startupId);
+    if(target)query=query.eq('id',target);
+    else query=query.order('created_at',{ascending:false}).order('id').limit(1);
+    criteria=ok(await query.maybeSingle());
+    if(!criteria)throw new HttpError(404,'ICP not found');
+    if(!revision||criteria.updated_at!==revision)throw new HttpError(409,'Criteria changed. Reload the review.');
+  }
+  try {projectFitCriteria(criteria,req.app.locals.founderProviders?.discovery?.mapIndustries);}
+  catch(error){if(error.guidance)throw new HttpError(422,error.guidance,{field:error.field},error.code);throw error;}
+  const startup=ok(await db.from('startups').select('product,problem_solved').eq('id',req.user.startupId).single());
+  const warning=fitOfferingError(startup.product,startup.problem_solved);
+  if(warning)throw new HttpError(422,warning,{field:'offering'},'INCOMPLETE_OFFERING');
+}
+r.put("/",wrap(async(req,res)=>{const criteria=parse(icpSchema,req.body);await validateCriteria(req,criteria);res.json({icp:await write(req.user,criteria)});}));
 r.post("/approve",wrap(async(req,res)=>{
   const {updated_at}=parse(z.object({updated_at:z.string().datetime({offset:true}).optional()}).strict(),req.body??{});
+  await validateCriteria(req,null,null,updated_at);
   const icp=await write(req.user,null,updated_at);
   res.json({icp});
 }));
@@ -37,8 +56,24 @@ async function manage(user,target,criteria,reviewed_at){
  if(result.error?.code==='22023')throw new HttpError(400,'Incomplete ICP criteria');
  return ok(result);
 }
-r.get('/profiles',wrap(async(req,res)=>res.json({items:ok(await db.from('icps').select('*').eq('startup_id',req.user.startupId).order('created_at').order('id'))})));
-r.post('/profiles',wrap(async(req,res)=>res.status(201).json({icp:await manage(req.user,null,parse(icpSchema,req.body),null)})));
-r.put('/profiles/:id',wrap(async(req,res)=>{const d=parse(z.object({criteria:icpSchema,updated_at:revisionSchema}).strict(),req.body);res.json({icp:await manage(req.user,parse(targetSchema,req.params.id),d.criteria,d.updated_at)});}));
-r.post('/profiles/:id/approve',wrap(async(req,res)=>{const d=parse(z.object({updated_at:revisionSchema}).strict(),req.body);res.json({icp:await manage(req.user,parse(targetSchema,req.params.id),null,d.updated_at)});}));
+r.get('/profiles',wrap(async(req,res)=>{
+ const items=ok(await db.from('icps').select('*').eq('startup_id',req.user.startupId).order('created_at').order('id'));
+ const control=req.app.locals.founderProviders?.discovery;
+ if(!control)return res.json({items});
+ // Pure preview from the loaded catalog. Browsing cannot start provider work.
+ const discovery={};
+ for(const icp of items){
+   try{
+     const {filters,qualificationDescription}=projectFitCriteria(icp,control.mapIndustries);
+     discovery[icp.id]={headcount:filters.headcount,descriptionRequired:Boolean(qualificationDescription)};
+   }catch(error){
+     if(!error.guidance)throw error;
+     discovery[icp.id]={error:error.guidance,field:error.field};
+   }
+ }
+ res.json({items,discovery});
+}));
+r.post('/profiles',wrap(async(req,res)=>{const criteria=parse(icpSchema,req.body);await validateCriteria(req,criteria);res.status(201).json({icp:await manage(req.user,null,criteria,null)});}));
+r.put('/profiles/:id',wrap(async(req,res)=>{const d=parse(z.object({criteria:icpSchema,updated_at:revisionSchema}).strict(),req.body);await validateCriteria(req,d.criteria);res.json({icp:await manage(req.user,parse(targetSchema,req.params.id),d.criteria,d.updated_at)});}));
+r.post('/profiles/:id/approve',wrap(async(req,res)=>{const d=parse(z.object({updated_at:revisionSchema}).strict(),req.body);const target=parse(targetSchema,req.params.id);await validateCriteria(req,null,target,d.updated_at);res.json({icp:await manage(req.user,target,null,d.updated_at)});}));
 export default r;

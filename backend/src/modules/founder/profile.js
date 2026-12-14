@@ -1,3 +1,4 @@
+import {fitOfferingError} from '../../ai/runtime/icp-fit.js';
 import { z } from 'zod';
 import { db } from '../../infrastructure/database/supabase.js';
 import { ok, parse, HttpError } from '../../shared/helpers.js';
@@ -76,6 +77,12 @@ export async function saveProfile(user,body,onboarding=false) {
     if(Object.keys(d.startup).some(k=>!allowed.includes(k)) || d.documentChanges.length || Object.keys(d.notificationPreferences).length)
       throw new HttpError(400,'Only onboarding profile fields can be submitted.');
   }
+  if ('product' in d.startup || 'problemSolved' in d.startup) {
+    const current=('product' in d.startup && 'problemSolved' in d.startup) ? {} :
+      ok(await db.from('startups').select('product,problem_solved').eq('id',user.startupId).single());
+    const error=fitOfferingError(d.startup.product??current.product,d.startup.problemSolved??current.problem_solved);
+    if(error) throw new HttpError(400,error);
+  }
   const result=await db.rpc('founder_save_profile',{p_startup:user.startupId,p_user:user.id,p_account:d.account,
     p_company:d.startup,p_preferences:d.notificationPreferences,p_documents:d.documentChanges});
   if(result.error?.code==='P0001' && result.error.message==='Approve your ICP before saving a booking link') throw new HttpError(409,result.error.message);
@@ -93,5 +100,5 @@ export async function navigation(user) {
   const validItems=v=>Array.isArray(v)&&v.length>0&&v.every(x=>x?.trim());
   const completeIcp=!!(i?.name?.trim() && i.company_size?.trim() && i.geography?.trim() && i.pain_points?.trim() && validItems(i.roles) && validItems(i.industries));
   const icpApproved=!!(completeIcp && i.is_approved);
-  return {setupComplete,onboardingComplete:!!s.onboarding_completed_at,trialOfferDismissed:!!s.trial_offer_dismissed_at,bookingUrl:s.booking_url??'',startup:{companyName:s.companyName},icp:completeIcp?{id:i.id,name:i.name}:null,icpApproved};
+  return {setupComplete,fitOfferingError:fitOfferingError(s.product,s.problem_solved),onboardingComplete:!!s.onboarding_completed_at,trialOfferDismissed:!!s.trial_offer_dismissed_at,bookingUrl:s.booking_url??'',startup:{companyName:s.companyName},icp:completeIcp?{id:i.id,name:i.name}:null,icpApproved};
 }
