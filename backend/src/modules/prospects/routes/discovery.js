@@ -69,7 +69,7 @@ router.get('/discovery-jobs/:id',requireAuth,wrap(async(req,res)=>{
 
 router.post('/:id/decision-makers',requireAuth,wrap(async(req,res)=>{
   const {evaluationId}=parse(z.object({evaluationId:id}).strict(),req.body);
-  const result=await findDecisionMakers({db,user:req.user,pid:parse(id,req.params.id),eid:evaluationId,
+  const result=await findDecisionMakers({db,requestId:req.id,user:req.user,pid:parse(id,req.params.id),eid:evaluationId,
     control:req.app.locals.founderProviders?.domainSearch});
   res.json(result);
 }));

@@ -1,5 +1,6 @@
 // Only called after discovery-db verifies the disposable PostgreSQL data directory.
 import assert from 'node:assert/strict';
+import {receive} from '../src/modules/prospects/services/discovery-worker.js';
 import {randomUUID} from 'node:crypto';
 export async function verifyControlledDM({run,query,database}){
  await verifyCapacity({query,run,database});
@@ -27,7 +28,7 @@ export async function verifyControlledDM({run,query,database}){
      insert into prospect_evaluations(id,startup_id,prospect_id,icp_id,icp_revision,criteria_snapshot,scoring_version,prompt_version,mode,status,exact_fit_score,completed_at)
        select '${eid}','${sid}','${pid}',id,approved_at,${json({originalJob:jid})},'1','1','icp_fit_only','qualified',90,now() from icps where id='${iid}';
    `);
-   const policy={rate:'1.25',unit:'fixture',maxInr:'1.25'};
+   const policy={rate:'1.25',unit:scenario==='confirmed'?'domain_search_credit':'fixture',maxInr:'1.25'};
    const call=(ticket,receipt)=>`select controlled_domain_search('${sid}','${actor}','${pid}','${eid}','${domain}',${json(policy)}${ticket?",'"+ticket+"',"+json(receipt):''});`;
    const lookup=async(...args)=>JSON.parse(await run(call(...args)));
    if(scenario==='confirmed'){
@@ -46,7 +47,7 @@ export async function verifyControlledDM({run,query,database}){
    assert.deepEqual(claims.map(x=>x.status).sort(),['reserved','uncertain']);
    const {ticket,roles}=claims.find(x=>x.status==='reserved');
    assert.deepEqual(roles,['CEO','Founder','HR Manager']);
-   const receipt={op,state:'confirmed',http:200,unit:'fixture',credits:'1',returned:3,items:
+   const receipt={op,state:'confirmed',http:200,unit:policy.unit,credits:'1',returned:3,items:
     ['CEO','CTO','HR Manager'].map((position,index)=>({name:'Fixture',position,email:index+'@'+(index===2?'other.example':domain),primary:index===0}))};
    if(scenario==='unknown')receipt.credits=null;
    if(scenario==='over')receipt.credits='2';
@@ -54,6 +55,27 @@ export async function verifyControlledDM({run,query,database}){
    if(scenario==='stale')await query(`update prospects set data_expires_at=now()-interval '1 hour' where id='${pid}';`);
    if(scenario==='suppressed')await query(`insert into hunter_suppressions(domain) values('${domain}');`);
    if(scenario==='confirmed'){
+     // Use the real decoder and SQL settlement together, without a network or a second claim.
+     for(const pool of ['credit','search','verification']){
+       const body={data:{domain,emails:['CEO','Deputy CEO',null].map((position,i)=>({
+         position,first_name:'Fixture',type:'personal',value:'candidate'+i+'@'+domain,confidence:95}))},
+         meta:{results:35,limit:10,offset:0,params:{domain,type:'personal'}}};
+       const normalized=await receive({kind:'domain-search',controlled:true,creditUnit:policy.unit,limit:10,domain,op},
+         null,{roles},async()=>Response.json(body,{headers:{'X-Credits-Used':'1','X-Credits-Unit':pool}}),null,false);
+       const output=await query(`begin;set role service_role;${call(ticket,normalized)}reset role;
+         select outcome||'/'||state||'/'||units||'/'||coalesce(cost_inr::text,'unknown') from usage_events
+         join hunter_credit_reservations using(startup_id,operation_key)
+         where startup_id='${sid}' and operation_key='${op}';rollback;`);
+       const [answer,ledger]=output.split(/\r?\n/);
+       if(pool==='verification'){
+         assert.deepEqual(JSON.parse(answer),{count:0,status:'uncertain',issue:'DM_UNIT_MISMATCH'});
+         assert.equal(ledger,'uncertain/held/0/unknown');
+       }else{
+         assert.deepEqual(JSON.parse(answer),{count:1,status:'confirmed',issue:null,billingSource:'header',returned:3,available:35,approximate:null});
+         assert.equal(ledger,'confirmed/spent/1/1.25');
+       }
+     }
+     console.log('PASS',database,'Hunter v2 pools and mismatched-unit diagnostics through schema 46');
      for(const [source,credits,returned,items] of [['unmetered',null,3,receipt.items],['empty','0',0,[]],['header','0',3,receipt.items]]){
        const payload={...receipt,billingSource:source,credits,returned,available:returned?42:0,items};
        const output=await query(`begin;set role service_role;${call(ticket,payload)}reset role;

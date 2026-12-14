@@ -50,15 +50,32 @@ export function hunterTransport({key,fetcher=fetch}){
 }
 export async function receive(task,criteria,icp,send,pricing,paginate){
  const receipt={op:task.op,state:'uncertain'};
+ const diag=task.controlled?(task.diagnostics??{}):null;
+ const stop=issue=>{
+   if(diag)receipt.issue=issue;
+   return receipt;
+ };
+ let failure='DM_TRANSPORT';
  try{
    const response=await send(task,criteria);
    receipt.http=response.status;
-   const body=await response.json().catch(()=>null);
+   failure='DM_DECODE';
+   const body=await response.json().catch(()=>{if(diag)diag.decodeFailed=true;return null;});
+   failure='DM_HEADERS';
    const header=response.headers.get('X-Credits-Used');
    const raw=header??(task.controlled?null:body?.meta?.credits_used);
    const measured=(typeof raw==='number'||typeof raw==='string')&&/^\d+(\.\d+)?$/.test(String(raw))&&Number(raw)<=Number.MAX_SAFE_INTEGER;
    receipt.credits=measured?(task.controlled?String(raw):Number(raw)):null;
    receipt.unit=response.headers.get('X-Credits-Unit');
+   if(diag){
+     // v2 reports the quota pool, while BC07's domain_search_credit names the operation.
+     // Only this tariff accepts either documented Domain Search pool. Never translate verification.
+     const unit=receipt.unit;
+     diag.pool=unit===null?'absent':['credit','search','verification'].includes(unit)?unit:'other';
+     diag.measurement=header===null?'absent':measured?'numeric':'invalid';
+     if(task.kind==='domain-search' && task.creditUnit==='domain_search_credit' && ['credit','search'].includes(unit))
+       receipt.unit=task.creditUnit;
+   }
    // Discover is documented free. Domain Search needs an actual measurement.
    const cost=task.kind==='discover'?0:measured?pricing?.actual?.(receipt.credits,receipt.unit):null;
    receipt.cost=Number.isFinite(cost)&&cost>=0?cost:null;
@@ -66,9 +83,11 @@ export async function receive(task,criteria,icp,send,pricing,paginate){
      const retry=response.headers.get('Retry-After');
      receipt.delay=Number.isFinite(Number(retry))?Number(retry):Math.max(0,(Date.parse(retry)-Date.now())/1000);
      if([400,401,403,422,429,451].includes(response.status))receipt.state='failed';
-     return receipt;
+     return stop('DM_HTTP');
    }
-   if(body?.errors?.length)return receipt;
+   if(diag?.decodeFailed)return stop('DM_DECODE');
+   failure='DM_NORMALIZATION';
+   if(body?.errors?.length)return stop('DM_PROVIDER_ERROR');
    if(task.kind==='discover'){
      if(!Array.isArray(body?.data)||body.data.length>task.limit)return receipt;
      receipt.items=body.data.flatMap(raw=>{
@@ -80,43 +99,58 @@ export async function receive(task,criteria,icp,send,pricing,paginate){
      });
      receipt.more=paginate&&body.data.length===task.limit&&Number.isSafeInteger(body.meta?.results)&&body.meta.results>task.offset+task.limit;
    }else{
-     if(!Array.isArray(body?.data?.emails))return receipt;
+     if(diag && (body?.error || (body?.errors!=null && !Array.isArray(body.errors))))return stop('DM_PROVIDER_ERROR');
+     if(!Array.isArray(body?.data?.emails))return stop('DM_EMAILS_SHAPE');
      const {data,meta}=body;
      const n=data.emails.length;
+     if(diag){
+       diag.returned=n;
+       diag.available=Number.isSafeInteger(meta?.results)?meta.results:null;
+     }
      const empty=task.controlled && n===0 && meta?.results===0 && !meta.results_approximate;
-     if(clean(data.domain)?.toLowerCase()!==task.domain && !(empty && data.domain===null))return receipt;
+     if(clean(data.domain)?.toLowerCase()!==task.domain && !(empty && data.domain===null))return stop('DM_DOMAIN');
      if(task.controlled){
-       // A page, its search total and the subset passing role checks are separate facts.
-       if(response.status!==200 || n>10 || n>task.limit || body.error ||
-          (body.errors!=null && !Array.isArray(body.errors)) ||
-          data.emails.some(e=>!emailFormat.safeParse(clean(e?.value)).success || !['personal','generic'].includes(e.type)))return receipt;
-       if(meta!==undefined && (!Number.isSafeInteger(meta?.results) || meta.results<n ||
-          (n===0 && !empty) || (meta.offset!==undefined && meta.offset!==0) ||
-          (meta.limit!==undefined && meta.limit!==task.limit) ||
-          (meta.results_approximate!==undefined && typeof meta.results_approximate!=='boolean') ||
-          (meta.params?.domain!==undefined && clean(meta.params.domain)?.toLowerCase()!==task.domain)))return receipt;
+       if(response.status!==200)return stop('DM_HTTP');
+       if(n>10 || n>task.limit)return stop('DM_PAGE_SIZE');
+       if(data.emails.some(e=>!emailFormat.safeParse(clean(e?.value)).success || !['personal','generic'].includes(e.type)))
+         return stop('DM_CONTACT_SHAPE');
+       if(meta!==undefined){
+         if(!Number.isSafeInteger(meta?.results) || meta.results<n || (n===0 && !empty) ||
+            (meta.results_approximate!==undefined && typeof meta.results_approximate!=='boolean'))return stop('DM_TOTAL');
+         if((meta.offset!==undefined && meta.offset!==0) || (meta.limit!==undefined && meta.limit!==task.limit))
+           return stop('DM_PAGE_RANGE');
+         if(meta.params?.domain!==undefined && clean(meta.params.domain)?.toLowerCase()!==task.domain)
+           return stop('DM_QUERY_DOMAIN');
+       }
        receipt.returned=n;
        receipt.available=meta?.results??null;
        receipt.approximate=meta?.results_approximate??null;
        // Hunter v2: repeat queries can be free. Never infer one credit from a nonempty page.
-       if(meta?.credits_used!==undefined && (header===null || String(meta.credits_used)!==header))return receipt;
-       if(receipt.unit!==null && receipt.unit!==task.creditUnit)return receipt;
+       if(meta?.credits_used!==undefined && (header===null || String(meta.credits_used)!==header))return stop('DM_CREDIT_CONFLICT');
+       if(receipt.unit!==null && receipt.unit!==task.creditUnit)return stop('DM_UNIT_MISMATCH');
        if(header!==null){
-         if(!/^[01](?:\.0{1,8})?$/.test(header) || (empty && Number(header)!==0))return receipt;
+         if(!/^[01](?:\.0{1,8})?$/.test(header) || (empty && Number(header)!==0))return stop('DM_CREDIT_VALUE');
          receipt.billingSource='header';
        }else if(empty){
          receipt.credits='0';
          receipt.billingSource='empty';
        }else if(n>0){
          receipt.billingSource='unmetered';
-       }else return receipt;
+       }else return stop('DM_EMPTY_UNVERIFIED');
        receipt.unit=receipt.unit??task.creditUnit;
      }
      const emails=task.controlled?body.data.emails.filter(e=>clean(e?.value)?.toLowerCase().endsWith('@'+task.domain)):body.data.emails;
+     failure='DM_RANKING';
+     if(diag){
+       const personal=emails.filter(e=>e.type==='personal');
+       diag.inDomain=emails.length;
+       diag.personal=personal.length;
+       diag.exactRoles=personal.filter(e=>icp.roles.some(r=>r.trim().toLowerCase()===clean(e.position)?.toLowerCase())).length;
+     }
      Object.assign(receipt,rankContacts(emails,icp.roles));
    }
    receipt.state='confirmed';
- }catch{ /* Response or transport ambiguity must retain the reservation. */ }
+ }catch{ return stop(failure); }
  return receipt;
 }
 

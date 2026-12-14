@@ -116,3 +116,66 @@ test('measured zero repeat and measured one are independent of eligible contacts
    assert.deepEqual([r.billingSource,r.credits,r.unit],['header',used,'credit']);
  }
 });
+
+test('HostedRC tariff accepts documented Hunter pools without using total or eligible count as consumption',async()=>{
+ for(const pool of ['credit','search']){
+   const control=controlledHunter(env,{...config,HUNTER_DM_CREDIT_UNIT:'domain_search_credit'},{});
+   const logs=[];
+   let payload;
+   const db={async rpc(_,args){
+     if(!args.ticket)return {data:{status:'reserved',op:'hunter:dm:e',ticket:'secret-ticket',roles:['CEO'],domain:control.domain}};
+     payload=args.payload;
+     assert.equal(payload.unit,args.policy.unit);
+     return {data:{status:'confirmed',count:payload.items.length}};
+   }};
+   await findDecisionMakers({user,control,db,pid:'p',eid:'e',diagnose:e=>logs.push(e),fetcher:async(url,init)=>{
+     assert.equal(control.authorize(url,init.method),true);
+     const body=page(3,35);
+     body.meta.params.domain=body.data.domain=control.domain;
+     for(const e of body.data.emails)e.value=e.value.replace(domain,control.domain);
+     Object.assign(body.data.emails[0],{provenance:'found',position_raw:'CEO',decision_maker:true,
+       sources:[{uri:'https://private.invalid/secret'}],verification:{status:'valid'}});
+     body.data.emails[1].position='Acting CEO';
+     body.data.emails[2].position=null;
+     return Response.json(body,{headers:{'X-Credits-Used':'1','X-Credits-Unit':pool}});
+   }});
+   assert.deepEqual([payload.state,payload.billingSource,payload.credits,payload.returned,payload.available,payload.items.length],
+     ['confirmed','header','1',3,35,1]);
+   assert.equal(logs.length,1);
+   const [log]=logs;
+   assert.deepEqual([log.stage,log.pool,log.returned,log.available,log.exactRoles,log.persisted],['settled',pool,3,35,1,1]);
+   assert.doesNotMatch(JSON.stringify(logs),/fixture|secret|@|person0|https:|podiumsys|dollopinfotech/i);
+ }
+});
+test('controlled diagnostics distinguish decode, malformed records, totals, pagination, units and lost RPCs',async()=>{
+ const cases=[
+   ['DM_TRANSPORT',()=>{throw Error('secret@example.org');}],
+   ['DM_DECODE',()=>new Response('<secret>')],
+   ['DM_EMAILS_SHAPE',()=>Response.json({data:{emails:null}})],
+   ['DM_CONTACT_SHAPE',body=>{body.data.emails[0].value=null;return Response.json(body);}],
+   ['DM_TOTAL',body=>{body.meta.results=0;return Response.json(body);}],
+   ['DM_PAGE_RANGE',body=>{body.meta.offset=10;return Response.json(body);}],
+   ['DM_UNIT_MISMATCH',body=>Response.json(body,{headers:{'X-Credits-Used':'1','X-Credits-Unit':'verification'}})],
+   ['DM_CREDIT_CONFLICT',body=>{body.meta.credits_used=0;return Response.json(body,{headers:{'X-Credits-Used':'1'}});}]
+ ];
+ for(const [issue,respond] of cases){
+   const control=controlledHunter(env,{...config,HUNTER_DM_CREDIT_UNIT:'domain_search_credit'},{});
+   const logs=[];
+   const db={async rpc(_,args){
+     if(!args.ticket)return {data:{status:'reserved',op:'hunter:dm:e',ticket:'secret',roles:['CEO'],domain:control.domain}};
+     assert.equal(args.payload.state,'uncertain');
+     assert.equal(args.payload.issue,issue);
+     return {data:{status:'uncertain',issue,count:0}};
+   }};
+   const body=page(1);body.meta.params.domain=body.data.domain=control.domain;
+   await findDecisionMakers({user,control,db,pid:'p',eid:'e',diagnose:e=>logs.push(e),fetcher:async()=>respond(body)});
+   assert.deepEqual([logs[0].stage,logs[0].issue],['receipt_rejected',issue]);
+   assert.doesNotMatch(JSON.stringify(logs),/secret|@|fixture/);
+ }
+ const logs=[];
+ await assert.rejects(findDecisionMakers({user,control:grant(),pid:'p',eid:'e',diagnose:e=>logs.push(e),
+   fetcher:async()=>new Response('invalid'),db:{rpc:async(_,args)=>args.ticket?{error:{message:'secret'}}:
+     {data:{status:'reserved',op:'hunter:dm:e',ticket:'t',roles:['CEO'],domain:grant().domain}}}}),{status:503});
+ assert.equal(logs[0].stage,'settlement_rpc');
+ assert.doesNotMatch(JSON.stringify(logs),/secret/);
+});
