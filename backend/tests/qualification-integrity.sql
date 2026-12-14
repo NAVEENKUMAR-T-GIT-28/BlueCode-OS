@@ -19,7 +19,7 @@ declare
  "geography":"India","pain_points":"Time","target_company_types":"B2B","objective":"Book qualified discovery conversations"}';
  granted jsonb; fence uuid; renewed uuid; previous_pid uuid; fn regprocedure; bad jsonb; boundary numeric;
 begin
- assert public.bluecode_schema_version()=41;
+ assert public.bluecode_schema_version()=42;
  assert to_regprocedure('public.begin_fit_evaluation(uuid,uuid,uuid,uuid,uuid,timestamptz,text,jsonb)') is null;
  foreach fn in array array['public.begin_fit_evaluation(uuid,uuid,uuid,uuid,uuid,text)'::regprocedure,
    'public.finish_fit_evaluation(uuid,uuid,uuid,jsonb)'::regprocedure,

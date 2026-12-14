@@ -34,6 +34,8 @@ async function loadStage(stage, isActive) {
 }
 
 function Sequence({ row, stage, changed, actionLock, locked, setLocked }) {
+  const actionable = row.status==='due' && row.actionable===true && !row.send_revision;
+  const timing = actionable ? 'Ready for review' : row.status==='due' ? 'Next check' : 'Scheduled';
   const [expanded,setExpanded]=useState(false);
   const [first,setFirst]=useState(row.first_body);
   const [second,setSecond]=useState(row.final_body||"");
@@ -56,16 +58,16 @@ function Sequence({ row, stage, changed, actionLock, locked, setLocked }) {
       changed(action==='approve'?'Follow-up approved. No email sent.':'Sequence updated.');
     } catch(e){setError(e.message);} finally {actionLock.current=false;setLocked(false);setBusy(false);}
   }
-  return <article className="panel bc-follow-card" style={{padding:18}}><div className="followup-row" style={{padding:0,border:0,boxShadow:'none',flexWrap:'wrap'}}><div className="followup-status-icon"><Clock size={20}/></div><div className="followup-main"><div className="followup-title"><strong>{prospect.company}</strong><Pill tone={stageStatus(row,stage)==='Replied'?'green':stageStatus(row,stage)==='Queued'?'high':stageStatus(row,stage)==='Cancelled'?'low':'blue'}>{stageStatus(row,stage)}</Pill></div><p>{stageStatus(row,stage)==='Queued'?`Follow-up ${stage} · Scheduled ${date(row.next_at)}`:`Follow-up ${stage} · ${stageStatus(row,stage)}`}</p><div className="followup-sub"><span><Mail size={15}/>{row.original.subject}</span><span>{person?.name || row.original.recipient}</span></div></div><Link className="button button-secondary" to={'/outreach?id='+encodeURIComponent(row.outreach_id)+'&review=1'}><ArrowRight size={16}/> View prospect</Link><button className="button button-secondary" aria-expanded={expanded} onClick={()=>setExpanded(v=>!v)}>{expanded?'Hide details':active?'Manage':'View details'}</button></div>{expanded&&<div style={{borderTop:'1px solid #cbd5e1',marginTop:16,paddingTop:16}}>
+  return <article className="panel bc-follow-card" style={{padding:18}}><div className="followup-row" style={{padding:0,border:0,boxShadow:'none',flexWrap:'wrap'}}><div className="followup-status-icon"><Clock size={20}/></div><div className="followup-main"><div className="followup-title"><strong>{prospect.company}</strong><Pill tone={stageStatus(row,stage)==='Replied'?'green':stageStatus(row,stage)==='Queued'?'high':stageStatus(row,stage)==='Cancelled'?'low':'blue'}>{stageStatus(row,stage)}</Pill></div><p>{stageStatus(row,stage)==='Queued'?`Follow-up ${stage} · ${actionable ? timing : timing+' '+date(row.next_at)}`:`Follow-up ${stage} · ${stageStatus(row,stage)}`}</p><div className="followup-sub"><span><Mail size={15}/>{row.original.subject}</span><span>{person?.name || row.original.recipient}</span></div></div><Link className="button button-secondary" to={'/outreach?id='+encodeURIComponent(row.outreach_id)+'&review=1'}><ArrowRight size={16}/> View prospect</Link><button className="button button-secondary" aria-expanded={expanded} onClick={()=>setExpanded(v=>!v)}>{expanded?'Hide details':active?'Manage':'View details'}</button></div>{expanded&&<div style={{borderTop:'1px solid #cbd5e1',marginTop:16,paddingTop:16}}>
     <p>{person?.name} · {row.original.recipient}</p>
     <Link to={'/outreach?id='+encodeURIComponent(row.outreach_id)+'&review=1'}>{row.original.subject}</Link>
-    <p>Original sent {date(row.original_sent_at)} · Scheduled {date(row.next_at)}</p>
+    <p>Original sent {date(row.original_sent_at)} · {row.status==='due'?'Next check':'Scheduled'} {date(row.next_at)}</p>
     {row.first_sent_at && <p>Follow-up 1 sent {date(row.first_sent_at)}</p>}
     {row.second_sent_at && <p>Follow-up 2 sent {date(row.second_sent_at)}</p>}
     {stage === 2 && <label>Follow-up 2<textarea className="input" disabled={locked||!active||busy} value={second} onChange={e=>setSecond(e.target.value)}/></label>}
     {stage === 1 && <label>Follow-up 1<textarea className="input" value={first} disabled={locked||!active || row.stage!==1 || busy} onChange={e=>setFirst(e.target.value)}/></label>}
     {active && <div className="email-editor-actions">
-      {row.status==='due'&&!row.send_revision&&<>
+      {actionable&&<>
        <button className="button button-secondary" disabled={locked||busy||dirty} onClick={()=>update('generate')}>Generate draft</button>
        <button className="button button-secondary" disabled={locked||busy||!dirty||!(stage===1?first:second).trim()} onClick={()=>update('edit')}>Save changes</button>
        <button className="button button-primary" disabled={locked||busy||dirty||!row.revision_id} onClick={()=>update(row.approved?'send':'approve')}>{row.approved?'Send follow-up':'Approve follow-up'}</button>

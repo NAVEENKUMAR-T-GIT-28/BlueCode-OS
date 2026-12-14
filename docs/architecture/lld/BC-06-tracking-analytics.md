@@ -203,3 +203,9 @@ Approved: existing UI only; reuse existing tracking; simplified six implementati
 ### Schema 41 final review clarification
 
 Booking-link counts are distinct prospects with submitted messages matching the current configured URL, not a complete historical count. URL changes can remove earlier matches. Draft and queued historical counts, meeting requests and confirmed bookings remain unavailable; monthly reports remain locked. Report projections are reconstructed from retained records, not immutable historical snapshots. The PDF uses rasterized sections; structural browser acceptance does not establish visual readability. No new storage or historical backfill is authorized.
+
+### Schema 42 actionable follow-ups
+
+AUD-02 arose because the scheduler sets a future inspection time when it promotes a sequence to due. Schema 42 uses `public.followup_actionable(public.followup_sequences)` in the Founder queue and pipeline view. The dashboard and pipeline summaries derive due counts from that view. A due stage 1 or 2 can require review even when `next_at` is in the future. Approval without send authorization remains actionable. Active leases, retry backoff, blocked synchronization, outstanding send authorization, inconsistent stage history, missing eligible recipients, stopped outreach, replies, bounces and suppressions exclude the row. Review eligibility does not grant delivery rights.
+
+The local schema 42 fixtures compare the computed field and both summaries on the same persisted sequence. Browser checks use fixture responses. Hosted PostgREST field discovery and real-provider workflows remain separate verification steps. AUD-03 through AUD-05 remain open.

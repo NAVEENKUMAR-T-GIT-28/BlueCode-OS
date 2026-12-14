@@ -11,7 +11,7 @@ const dist=resolve('dist'); await readFile(join(dist,'index.html'));
 const profile=await mkdtemp(join(tmpdir(),'bc-fup09-'));
 const calls=[],unexpected=[]; let lose=true;
 const rev='2026-01-01T00:00:00Z';
-let row={id:'sequence',outreach_id:'draft',stage:1,status:'due',revision_id:null,generation_epoch:0,approved:false,first_body:'',final_body:'',next_at:rev,original_sent_at:rev,original:{recipient:'contact@fixture.invalid',subject:'Fixture subject'},outreach:{prospects:{company:'Fixture Company',decision_makers:[]}},generationScope:{workspace:'workspace',founder:'founder'}};
+let row={id:'sequence',actionable:true,outreach_id:'draft',stage:1,status:'due',revision_id:null,generation_epoch:0,approved:false,first_body:'',final_body:'',next_at:rev,original_sent_at:rev,original:{recipient:'contact@fixture.invalid',subject:'Fixture subject'},outreach:{prospects:{company:'Fixture Company',decision_makers:[]}},generationScope:{workspace:'workspace',founder:'founder'}};
 const server=createServer(async(req,res)=>{
  try{
  const u=new URL(req.url,'http://127.0.0.1');
@@ -89,5 +89,16 @@ try{
  // Independent lifecycle fixture: no outstanding send reservation.
  row={...row,send_revision:null,approved:false,last_error:null};await navigate();await manage();await click('Pause');await wait(()=>writes().length===6,'pause');await manage();await click('Resume');await wait(()=>writes().length===7,'resume');await manage();pass('B09');
  row={...row,status:'replied'};await click('Refresh queues');await wait(()=>evaluate(`document.body.innerText.includes('No active follow-ups')`),'reply removed');await click('History');await click('View details');assert(await evaluate(`!(${button('Generate draft')})&&!(${button('Send follow-up')})`));assert.equal(writes().length,7);assert.deepEqual(unexpected,[]);pass('B10');
+ row={...row,status:'due',actionable:false,send_revision:null,approved:false};
+ await navigate();await manage();
+ assert(await evaluate(`!(${button('Generate draft')})&&!(${button('Approve follow-up')})&&!!(${button('Cancel sequence')})`));
+ row={...row,actionable:true,next_at:'2099-01-01T00:00:00Z'};
+ await navigate();await manage();assert(await evaluate(`!!(${button('Generate draft')})`));
+ assert(await evaluate("document.body.innerText.includes('Ready for review')"));
+ assert.equal(writes().length,7);assert.deepEqual(unexpected,[]);pass('B11');
+ row={...row,status:'paused',actionable:false,last_error:'Gmail rejected this follow-up.'};
+ await navigate();await manage();
+ assert(await evaluate(`document.body.innerText.includes('Gmail rejected')&&!!(${button('Resume')})&&!!(${button('Cancel sequence')})&&!(${button('Send follow-up')})`));
+ assert.equal(writes().length,7);assert.deepEqual(unexpected,[]);pass('B12');
  console.log('FUP09 BROWSER FIXTURE ACCEPTANCE PASSED');
 }finally{ws?.close();if(child&&child.exitCode===null){child.kill();await Promise.race([new Promise(r=>child.once('exit',r)),sleep(5000)]);}server.closeAllConnections();await new Promise(r=>server.close(r));await rm(profile,{recursive:true,force:true,maxRetries:10,retryDelay:300});}

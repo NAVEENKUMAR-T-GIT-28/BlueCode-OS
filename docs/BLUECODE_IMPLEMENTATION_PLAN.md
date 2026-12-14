@@ -144,3 +144,11 @@ FUP01–09 owner verification passed; FUP10 records the local checkpoint. Next i
 ### BC06 final review handoff
 
 TRK06A–D owner-reported acceptance includes seven rendered scenarios and actual PDF download. Final review clarifies current-URL booking evidence, retains unavailable historical metrics and requires cumulative local regression plus visual PDF inspection before checkpoint. Next: independent BC02/BC04/BC05/BC06 integration audit, then Founder release work. No production promotion authorized.
+
+## AUD-01 and AUD-02 follow-up remediation
+
+2026-12-14 · Local schema 42 changes await owner review. Apply `backend/supabase/upgrade_41_to_42.sql` only to schema 41 after deployment approval. The backend requires 42. Verify PostgREST recognizes the computed queue field before enabling the updated Founder page.
+
+- AUD-01 replaces message-string matching with settled provider rejection handling. A verified SEND_FAILED pauses review and releases the stage key. Resume requires a new revision, approval and explicit send.
+- AUD-02 uses the same database predicate for due queue filtering, Founder controls, dashboard and pipeline. A future inspection alone cannot hide an actionable reminder.
+- Local cumulative verification passed 297 tests with one intentional integration skip. See [verification evidence](BLUECODE_DEVELOPMENT_HISTORY.md#aud-01-and-aud-02-local-verification). AUD-03 URL parsing, AUD-04 integrated workflow evidence and AUD-05 bundle size remain open. No hosted or production approval.

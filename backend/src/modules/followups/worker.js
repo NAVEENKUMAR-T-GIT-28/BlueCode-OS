@@ -56,11 +56,8 @@ async function inspectSequence(s) {
   return { user:{id:user.id,startupId:sid}, original, previous:{...previous,reply_header:header}, thread };
 }
 
-async function deliverStage(s,{user,original,previous,thread}){
-  const key='followup:'+s.outreach_id+':'+s.stage;
-  const stored=ok(await db.from('mail_messages').select('*').eq('startup_id',s.startup_id).eq('request_key',key).maybeSingle());
+async function deliverStage(s,{user,original,previous,thread},stored){
   if(stored){
-    if(stored.draft_revision_id!==s.send_revision)throw Error('Different revision reserved.');
     if(stored.submission==='SUBMITTED')return stored.accepted_at;
     const matches=thread.filter(m=>matchesReceipt(stored,m));
     const receipt=matches.length===1?matches[0]:null;
@@ -83,10 +80,26 @@ export async function processClaim(s) {
   const save = async patch => ok(await db.from('followup_sequences').update({
     lease_id:null, lease_until:null, retry_at:null, last_error:null, ...patch
   }).eq('id',s.id).eq('lease_id',s.lease_id));
+  async function reviewRejected(){
+    // The database verifies the failed receipt and releases only this stage slot.
+    ok(await db.from('followup_sequences').update({
+      status:'paused', approved:false, send_revision:null, lease_id:null, lease_until:null,
+      retry_at:null, last_error:'Gmail rejected this follow-up. Resume to review and approve a new revision, or cancel.'
+    }).eq('startup_id',s.startup_id).eq('id',s.id).eq('lease_id',s.lease_id)
+      .eq('status','due').eq('send_revision',s.send_revision));
+  }
   try {
-    await advance(s, {save, inspect: () => inspectSequence(s), deliver: inspection => deliverStage(s, inspection)});
+    // Resolve a committed failure even if Gmail is now disconnected.
+    let stored;
+    if(s.status==='due' && s.approved && s.send_revision && s.send_revision===s.revision_id){
+      const key='followup:'+s.outreach_id+':'+s.stage;
+      stored=ok(await db.from('mail_messages').select('*').eq('startup_id',s.startup_id).eq('request_key',key).maybeSingle());
+      if(stored && stored.draft_revision_id!==s.send_revision)throw Error('Different revision reserved.');
+      if(stored?.submission==='SEND_FAILED')return reviewRejected();
+    }
+    await advance(s, {save, inspect: () => inspectSequence(s), deliver: inspection => deliverStage(s, inspection, stored)});
   } catch (e) {
-    if (e.message === 'Gmail rejected the follow-up. Review this sequence.') return save({status:'paused', last_error:e.message});
+    if (e.providerRejected===true) return reviewRejected();
     if (e.message === 'Outreach to this recipient is suppressed.') return save({status:'cancelled',next_at:null});
     await save({last_error:'Gmail check or settlement incomplete.', retry_at:new Date(Date.now()+60000).toISOString()});
   }

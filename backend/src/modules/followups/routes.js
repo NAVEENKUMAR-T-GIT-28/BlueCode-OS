@@ -17,7 +17,7 @@ r.use(requireAuth,requireRole('owner'),(req,res,next)=>{
 const table='followup_sequences';
 r.get('/automation/status',wrap(async(req,res)=>{
   const scoped=()=>db.from(table).select('id',{count:'exact',head:true}).eq('startup_id',req.user.startupId);
-  const results=await Promise.all([scoped().eq('stage',1).eq('status','due'),scoped().in('stage',[2,3]).eq('status','waiting'),
+  const results=await Promise.all([scoped().eq('stage',1).eq('followup_actionable',true),scoped().in('stage',[2,3]).eq('status','waiting'),
     scoped().eq('status','completed_no_reply'),scoped().eq('status','paused')]);
   const [first,second,completed,paused]=results.map(result=>{ok(result);return result.count;});
   const next=ok(await db.from(table).select('available_at').eq('startup_id',req.user.startupId)
@@ -29,14 +29,14 @@ r.get('/',wrap(async(req,res,next)=>{
   const {stage,limit,offset,view}=parse(z.object({stage:z.coerce.number().int().min(1).max(2).optional(),
     limit:z.coerce.number().int().min(1).max(100).default(20),offset:z.coerce.number().int().nonnegative().default(0),
     view:z.enum(['due','all']).default('due')}),req.query);
-  let q=db.from(table).select(queueFields+',generation_epoch',{count:'exact'}).eq('startup_id',req.user.startupId);
+  let q=db.from(table).select(queueFields+',generation_epoch,actionable:followup_actionable',{count:'exact'}).eq('startup_id',req.user.startupId);
   if (stage && view === 'all') {
     // Preserve first-send history after the workflow advances to its final check.
     q = stage === 1
       ? q.or('and(stage.eq.1,status.neq.completed_no_reply),first_sent_at.not.is.null')
       : q.or('stage.in.(2,3),status.eq.completed_no_reply');
   } else if (stage) q = q.eq('stage', stage);
-  if(view==='due') q=q.eq('status','due');
+  if(view==='due') q=q.eq('followup_actionable',true);
   const result=await q.order('next_at',{nullsFirst:false}).order('id').range(offset,offset+limit-1);
   res.json({followUps:ok(result).map(row=>({...row,generationScope:{workspace:req.user.startupId,founder:req.user.id}})),total:result.count});
 }));

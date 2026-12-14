@@ -85,7 +85,8 @@ $applications=(Get-Content -Raw supabase/upgrade_37_to_38.sql).Replace("`r","").
 $commercial=(Get-Content -Raw supabase/upgrade_38_to_39.sql).Replace("`r","").TrimEnd()
 $suppression=(Get-Content -Raw supabase/upgrade_39_to_40.sql).Replace("`r","").TrimEnd()
 $tracking=(Get-Content -Raw supabase/upgrade_40_to_41.sql).Replace("`r","").TrimEnd()
-if (!$canonical.Contains($upgrade) -or !$canonical.Contains($next) -or !$canonical.Contains($latest) -or !$canonical.Contains($oauth) -or !$canonical.Contains($mailbox) -or !$canonical.Contains($emailUsage) -or !$canonical.Contains($revisions) -or !$canonical.Contains($conversation) -or !$canonical.Contains($followups) -or !$canonical.Contains($analytics) -or !$canonical.Contains($recovery) -or !$canonical.Contains($lifecycle) -or !$canonical.Contains($accounting) -or !$canonical.Contains($ownership) -or !$canonical.Contains($results) -or !$canonical.Contains($applications) -or !$canonical.Contains($commercial) -or !$canonical.Contains($suppression) -or !$canonical.EndsWith($tracking,[StringComparison]::Ordinal)) {throw 'Schema and upgrade differ'}
+$review=(Get-Content -Raw supabase/upgrade_41_to_42.sql).Replace("`r","").TrimEnd()
+if (!$canonical.Contains($upgrade) -or !$canonical.Contains($next) -or !$canonical.Contains($latest) -or !$canonical.Contains($oauth) -or !$canonical.Contains($mailbox) -or !$canonical.Contains($emailUsage) -or !$canonical.Contains($revisions) -or !$canonical.Contains($conversation) -or !$canonical.Contains($followups) -or !$canonical.Contains($analytics) -or !$canonical.Contains($recovery) -or !$canonical.Contains($lifecycle) -or !$canonical.Contains($accounting) -or !$canonical.Contains($ownership) -or !$canonical.Contains($results) -or !$canonical.Contains($applications) -or !$canonical.Contains($commercial) -or !$canonical.Contains($suppression) -or !$canonical.Contains($tracking) -or !$canonical.EndsWith($review,[StringComparison]::Ordinal)) {throw 'Schema and upgrade differ'}
 
 $name='bc03-3a3-'+[guid]::NewGuid().ToString('N')
 $root=Join-Path $env:TEMP $name
@@ -299,6 +300,17 @@ select public.bluecode_schema_version(),
  $v41=psql @pgArgs -d upgrade_test -Atc $snapshot37
  Assert-LocalCommand
  if ($v41 -cne ($v40 -replace '^40','41')) {throw 'Historical accounting changed in schema 41'}
+ psql @pgArgs -d upgrade_test -q -f supabase/upgrade_41_to_42.sql
+ Assert-LocalCommand
+ $v42=psql @pgArgs -d upgrade_test -Atc $snapshot37
+ Assert-LocalCommand
+ if ($v42 -cne ($v41 -replace '^41','42')) {throw 'Historical accounting changed in schema 42'}
+ $repeat42=psql @pgArgs -d upgrade_test -f supabase/upgrade_41_to_42.sql 2>&1
+ if ($LASTEXITCODE -eq 0 -or ($repeat42 -join ' ') -notmatch 'Expected schema 41') {throw 'Expected schema 42 replay rejection'}
+ $after42=psql @pgArgs -d upgrade_test -Atc $snapshot37
+ Assert-LocalCommand
+ if ($after42 -cne $v42) {throw 'Schema 42 replay changed data'}
+ 'PASS schema 42 upgrade, replay refusal and historical accounting'
  psql @pgArgs -d fresh_test -q -f supabase/01_schema.sql -f supabase/02_seed.sql
  Assert-LocalCommand
  foreach($database in @('upgrade_test','fresh_test')) {
@@ -356,7 +368,7 @@ select public.bluecode_schema_version(),
  $snapshot38=$snapshot37.Replace('public.bluecode_schema_version(),','public.bluecode_schema_version(), (select md5(jsonb_agg(to_jsonb(a) order by a.id)::text) from public.ai_business_applications a),')
  $saved38=psql @pgArgs -d upgrade_test -Atc $snapshot38
  Assert-LocalCommand
- if ($saved38 -notmatch '^41\|' -or ($OwnershipOnly -and $saved38 -notmatch '^41\|[a-f0-9]{32}\|')) { throw 'Missing schema 38 fixtures' }
+ if ($saved38 -notmatch '^42\|' -or ($OwnershipOnly -and $saved38 -notmatch '^42\|[a-f0-9]{32}\|')) { throw 'Missing schema 38 fixtures' }
  $repeat38=psql @pgArgs -d upgrade_test -f supabase/upgrade_37_to_38.sql 2>&1
  if ($LASTEXITCODE -eq 0 -or ($repeat38 -join ' ') -notmatch 'Expected schema 37') { throw 'Expected schema 38 replay rejection' }
  $after38=psql @pgArgs -d upgrade_test -Atc $snapshot38

@@ -47,7 +47,11 @@ export async function submit(user,draft,reply=null){
  const saved=await rpc(action,details);
  if(saved.error||!['settled','duplicate'].includes(saved.data)||action==='uncertain')
   throw new HttpError(502,'Submission uncertain. Reconcile Gmail Sent before further delivery.');
- if(action==='failed')throw new HttpError(502,'Gmail rejected the submission.');
+ if(action==='failed'){
+  const error=new HttpError(502,'Gmail rejected the submission.');
+  error.providerRejected=true; // only after durable failed settlement
+  throw error;
+ }
  return findOwned('mail_messages',claim,sid,'id,submission,accepted_at');
 }
 

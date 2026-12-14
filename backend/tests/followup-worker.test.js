@@ -39,6 +39,7 @@ function setup(t,scenario) {
   const thread=[{id:original.gmail_id,labelIds:['SENT'],payload:{headers:[{name:'Message-ID',value:'<original@example.org>'}]}}];
   if(scenario==='bounce')thread.push({id:'failure',internalDate:'1000',snippet:'5.1.1 address not found',
     payload:{headers:[{name:'From',value:'postmaster@example.org'}]}});
+  let failures=0;
   let stored, sends=0, reads=0, grants=0, failReceipt=scenario==='lost receipt';
   const response=data=>Response.json(data);
   t.mock.method(globalThis,'fetch',async(input,init)=>{
@@ -55,6 +56,7 @@ function setup(t,scenario) {
       assert.ok(url.pathname.endsWith('/messages/send'));
       assert.equal(JSON.parse(init.body).threadId,'thread');
       sends++;
+      if(scenario?.status) return new Response(null,{status:scenario.status});
       thread.push({id:'sent-followup',threadId:'thread',labelIds:['SENT'],internalDate:String(Date.now()),payload:{headers:[
         {name:'From',value:original.sender},{name:'To',value:original.recipient},{name:'Subject',value:original.subject},
         {name:'Message-ID',value:'<'+stored.id+'@example.org>'}]}});
@@ -92,8 +94,13 @@ function setup(t,scenario) {
           stored={...original,id:body.payload.claim,internet_message_id:'<'+body.payload.claim+'@example.org>',draft_revision_id:id,submission:'SENDING'};
           return response('claimed');
         }
+        if(body.action==='failed'){
+          assert.equal(body.payload.proof,'provider_rejection');
+          failures++;stored.submission='SEND_FAILED';
+          return scenario.lostAck?responseError():response('settled');
+        }
         if(failReceipt){failReceipt=false;return responseError();}
-        if(scenario==='malformed receipt'&&body.action==='uncertain'){
+        if((scenario==='malformed receipt'||scenario.status===503)&&body.action==='uncertain'){
           stored.submission='DELIVERY_UNKNOWN';return response('settled');
         }
         assert.equal(body.action,'confirmed');
@@ -111,7 +118,7 @@ function setup(t,scenario) {
     }
   });
   function responseError(){return Response.json({code:'XX000',message:'fixture write failure'},{status:500});}
-  return { row, run:()=>processClaim({...row,lease_id:lease}), sends:()=>sends, reads:()=>reads, grants:()=>grants };
+  return { row, failures:()=>failures, run:()=>processClaim({...row,lease_id:lease}), sends:()=>sends, reads:()=>reads, grants:()=>grants };
 }
 
 for(const [scenario,status] of [['missing connection','due'],['gmail unavailable','due'],['unsubscribed','cancelled'],['suppressed','cancelled'],['bounce','cancelled']]){
@@ -155,4 +162,27 @@ test('malformed Gmail acknowledgement remains uncertain and recovers without res
   assert.equal(f.row.stage,1);assert.equal(f.sends(),1);assert.ok(f.row.retry_at);
   f.row.lease_id=lease;await f.run();
   assert.equal(f.row.stage,2);assert.equal(f.sends(),1);
+});
+
+for(const status of [400,401,403,404,429]){
+ test('definitive Gmail '+status+' pauses the rejected revision without retry',async t=>{
+  const f=setup(t,{status});await f.run();
+  assert.equal(f.row.status,'paused');assert.equal(f.row.retry_at,null);
+  assert.equal(f.row.send_revision,null);assert.equal(f.row.approved,false);
+  assert.match(f.row.last_error,/Gmail rejected/);
+  await f.run();assert.equal(f.sends(),1);assert.equal(f.failures(),1);
+ });
+}
+test('restart after lost rejection acknowledgement reads SEND_FAILED without Gmail or resettlement',async t=>{
+ const f=setup(t,{status:400,lostAck:true});const lease=f.row.lease_id;
+ await f.run();assert.ok(f.row.retry_at);assert.equal(f.row.status,'due');
+ f.row.lease_id=lease;await f.run();
+ assert.equal(f.row.status,'paused');assert.equal(f.row.retry_at,null);
+ assert.equal(f.sends(),1);assert.equal(f.reads(),1);assert.equal(f.failures(),1);
+});
+test('Gmail 503 lacking a receipt stays uncertain across worker retries',async t=>{
+ const f=setup(t,{status:503});const lease=f.row.lease_id;
+ await f.run();f.row.lease_id=lease;await f.run();
+ assert.equal(f.sends(),1);assert.equal(f.failures(),0);assert.equal(f.row.status,'due');
+ assert.ok(f.row.retry_at);assert.ok(f.row.send_revision);
 });

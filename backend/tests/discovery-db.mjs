@@ -14,7 +14,7 @@ async function query(sql){
  return (await p).stdout.trim();
 }
 assert.equal(resolve(await query('show data_directory')),resolve(dir));
-assert.equal(await query("select bluecode_schema_version()=41 and inet_server_addr()='127.0.0.1'::inet;"),'t');
+assert.equal(await query("select bluecode_schema_version()=42 and inet_server_addr()='127.0.0.1'::inet;"),'t');
 assert.equal(await query("select has_function_privilege('service_role','public.discovery_step(uuid,uuid,uuid,uuid,text,jsonb)','EXECUTE') and not has_function_privilege('anon','public.discovery_step(uuid,uuid,uuid,uuid,text,jsonb)','EXECUTE') and not has_function_privilege('authenticated','public.discovery_step(uuid,uuid,uuid,uuid,text,jsonb)','EXECUTE');"),'t');
 assert.equal(await query("select has_table_privilege('service_role','public.gmail_oauth_states','SELECT,INSERT,DELETE') and not has_table_privilege('anon','public.gmail_oauth_states','SELECT') and not has_table_privilege('authenticated','public.gmail_oauth_states','SELECT');"),'t');
 const run=sql=>query('set role service_role; '+sql);
@@ -216,9 +216,47 @@ assert.equal(leads.items[0].exact_fit_score,95);
  console.log('PASS',database,'immutable approval, cancellation, concurrent send, uncertain receipt and domain restriction');
  const seq=await run(`select id from followup_sequences where startup_id='${sid}' and outreach_id='${changed.id}';`);
  assert.ok(seq);
+ // PostgREST computed field, dashboard and pipeline read this same live sequence.
+ const whereSeq=`startup_id='${sid}' and id='${seq}'`;
+ async function due(expected,change=''){
+  const sql=`select
+    (select count(*) from followup_sequences f where f.startup_id='${sid}' and followup_actionable(f)),
+    email_overview(${identity},'dashboard')#>>'{counts,followUpsDue}',
+    founder_pipeline_counts('${sid}')->>'followUpsNeeded',
+    (select count(*) from followup_sequences f where f.startup_id='${otherWorkspace}' and followup_actionable(f)),
+    email_overview('${otherWorkspace}','${otherOwner}','dashboard')#>>'{counts,followUpsDue}',
+    founder_pipeline_counts('${otherWorkspace}')->>'followUpsNeeded';`;
+  assert.equal(await query(`begin; ${change} set local role service_role; ${sql} rollback;`),
+   [expected,expected,expected,0,0,0].join('|'),change||'actionable count');
+ }
+ const otherWorkspace=randomUUID(),otherOwner=randomUUID();
+ await run(`insert into startups(id,company_name,product,problem_solved,setup_complete)
+  values('${otherWorkspace}','Other workspace','Fixture','Only',true);
+  insert into users(id,startup_id,name,email,password_hash)
+  values('${otherOwner}','${otherWorkspace}','Other','${otherWorkspace}@example.invalid','unused');`);
+ const {advance}=await import('../src/modules/followups/workflow.js');
  for(const stage of [1,2]){
-  await run(`update followup_sequences set stage=${stage},status='due',send_revision=null,revision_id=null,approved=false,lease_until=null,lease_id=null where id='${seq}';`);
+  const inspected=await advance({stage,status:'waiting',next_at:new Date(0).toISOString(),approved:false},
+   {inspect:async()=>({}),save:patch=>patch});
+  assert.equal(inspected.status,'due');
+  assert.ok(Date.parse(inspected.next_at)>Date.now());
+  await run(`update followup_sequences set stage=${stage},first_sent_at=case when ${stage}=2 then now() end,
+   status='${inspected.status}',next_at='${inspected.next_at}',send_revision=null,revision_id=null,
+   approved=false,lease_until=null,lease_id=null where ${whereSeq};`);
   const act=(action,options={})=>run(`select followup_action(${identity},'${seq}','${action}',${json({stage,...options})});`);
+  await due(1);
+  if(stage===1){
+   for(const patch of ["status='paused'","status='cancelled'","status='replied'","status='waiting'",
+     "stage=3","stage=2,first_sent_at=now()","sync_blocked=true","lease_until=now()+interval '1 minute',lease_id=gen_random_uuid()",
+     "retry_at=now()+interval '1 minute'"]){
+    await due(0,`update followup_sequences set ${patch} where ${whereSeq};`);
+   }
+   await due(1,`update followup_sequences set next_at=now(),lease_until=now()-interval '1 minute' where ${whereSeq};`);
+   await due(0,`update outreach_restrictions set state='suppressed' where startup_id='${sid}';`);
+   await due(0,`insert into hunter_suppressions select lower(split_part(recipient,'@',2)) from mail_messages where id='${payload.claim}';`);
+   await assert.rejects(run(`select email_overview('${otherWorkspace}','${actor}','dashboard');`),/Denied/);
+   console.log('PASS',database,'AUD-02 same queue, dashboard and pipeline, future inspection and eligibility exclusions');
+  }
   // Exercise both stages on the actual submitted thread, before the manual edit.
   const {runFollowupGeneration}=await import('../src/modules/followups/generation.js');
   const {draftEngine}=await import('../src/ai/runtime/outreach.js');
@@ -249,7 +287,9 @@ assert.equal(leads.items[0].exact_fit_score,95);
   assert.equal(await act('edit',{body:'Reminder',revisionId:generated.revisionId}),'edit');
   const revisionId=await run(`select revision_id from followup_sequences where id='${seq}';`);
   assert.equal(await act('approve',{revisionId}),'approve');
+  await due(1);
   assert.equal(await act('send',{revisionId,confirm:true,estimate:0}),'send');
+  await due(0);
   const lease=randomUUID();
   await run(`update followup_sequences set lease_id='${lease}',lease_until=now()+interval '1 minute' where id='${seq}';`);
   const p={...payload,claim:randomUUID(),token:randomUUID(),lease,revision:revisionId,body:'Reminder',thread:'thread',header:'<original@example.invalid>'};
@@ -257,6 +297,40 @@ assert.equal(leads.items[0].exact_fit_score,95);
   assert.equal(await step('claim',{...p,lease:randomUUID()}),'blocked');
   assert.equal(await step('claim',p),'claimed');
   assert.equal(await step('claim',p),'blocked');
+  if(stage===1){
+   const pause=`update followup_sequences set status='paused',approved=false,send_revision=null,
+    lease_id=null,lease_until=null,retry_at=null,last_error='Rejected'
+    where ${whereSeq} and lease_id='${lease}' and send_revision='${revisionId}' returning status;`;
+   await assert.rejects(run(pause),/Follow-up RPC required/);
+   const failure={claim:p.claim,proof:'provider_rejection',cost:0};
+   const ledger=`select subscription_id from usage_events where startup_id='${sid}' and operation_key='mail:${revisionId}';`;
+   const cycle=await run(ledger);
+   assert.equal(await step('failed',failure),'settled');
+   assert.equal(await step('failed',failure),'duplicate');
+   assert.equal(await run(pause.replace(lease,randomUUID())),'');
+   await assert.rejects(run(`begin;update followup_sequences set lease_until=now()-interval '1 minute' where ${whereSeq};${pause}rollback;`),/Follow-up RPC required/);
+   await assert.rejects(run(`begin;update mail_messages set submission='DELIVERY_UNKNOWN' where id='${p.claim}';${pause}rollback;`),/Follow-up RPC required/);
+   assert.equal(await run(pause),'paused');
+   assert.equal(await run(ledger),cycle);
+   await due(0);
+   assert.equal(await run(`select count(*) from usage_events where startup_id='${sid}' and operation_key='mail:${revisionId}'
+       and outcome='failed' and units=0;`),'1');
+   assert.equal(await run(`select submission='SEND_FAILED' and request_key like '%:rejected:%' from mail_messages where id='${p.claim}';`),'t');
+   assert.equal(await run(`begin;select followup_action(${identity},'${seq}','cancel',${json({stage,revisionId})});rollback;`),'cancel');
+   assert.equal(await act('resume',{revisionId}),'resume');
+   const fresh=await run(`select revision_id from followup_sequences where ${whereSeq} and not approved and send_revision is null and last_error is null;`);
+   assert.ok(fresh);assert.notEqual(fresh,revisionId);
+   await run(`update followup_sequences set status='due' where ${whereSeq};`);
+   assert.equal(await act('send',{revisionId:fresh,confirm:true,estimate:0}),'blocked');
+   assert.equal(await act('approve',{revisionId}),'blocked');
+   assert.equal(await act('approve',{revisionId:fresh}),'approve');
+   assert.equal(await act('send',{revisionId:fresh,confirm:true,estimate:0}),'send');
+   Object.assign(p,{claim:randomUUID(),token:randomUUID(),revision:fresh,lease:randomUUID()});
+   await run(`update followup_sequences set lease_id='${p.lease}',lease_until=now()+interval '1 minute' where ${whereSeq};`);
+   assert.equal(await step('claim',p),'claimed');
+   assert.equal(await step('claim',p),'blocked');
+   console.log('PASS',database,'AUD-01 rejection settlement, fenced pause, cancel, resume, new approval and claim');
+  }
   assert.equal(await step('confirmed',{...proof,claim:p.claim,gmail_id:'stage'+stage}),'settled');
  }
  assert.equal(await run(`select sum(units) from usage_events where startup_id='${sid}' and allowance_category in ('initial','first','second');`),'3');
