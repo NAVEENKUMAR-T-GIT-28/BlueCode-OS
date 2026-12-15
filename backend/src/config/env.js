@@ -39,8 +39,8 @@ export function loadConfig() {
     if (port !== 4000) throw new Error('Development API requires PORT=4000');
     for (const origin of origins) {
       const url = new URL(origin);
-      if (['localhost','127.0.0.1','[::1]'].includes(url.hostname) && !['5173','4000'].includes(url.port) && origin !== 'http://127.0.0.1:5172')
-        throw new Error('Development CORS origins require frontend 5173, exact Next.js origin http://127.0.0.1:5172, or API 4000');
+      if (['localhost','127.0.0.1','[::1]'].includes(url.hostname) && !['5173','4000'].includes(url.port) && !['http://127.0.0.1:5172','http://localhost:5172'].includes(origin))
+        throw new Error('Development CORS origins require frontend 5173, Next.js HTTP origin on localhost or 127.0.0.1:5172, or API 4000');
     }
     if (process.env.GOOGLE_REDIRECT_URI) {
       const url = new URL(process.env.GOOGLE_REDIRECT_URI);
