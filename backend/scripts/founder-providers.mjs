@@ -12,10 +12,10 @@ export function settings(source) {
   return config;
 }
 export function gmailCallback(env) {
-  if(env.BC_HOSTED_RC!=='1')return 'http://127.0.0.1:5180/oauth/gmail/callback';
+  if(env.BC_HOSTED_RC!=='1')return 'http://127.0.0.1:5173/oauth/gmail/callback';
   if(env.BC_HOSTED_GMAIL_CONNECT!=='1'||env.BC_HUNTER_10!=='0'||env.BC_TEST_RECIPIENT||
-     env.CORS_ORIGINS!=='http://127.0.0.1:5190')return null;
-  return 'http://127.0.0.1:5190/oauth/gmail/callback';
+     env.CORS_ORIGINS!=='http://127.0.0.1:5173')return null;
+  return 'http://127.0.0.1:5173/oauth/gmail/callback';
 }
 export async function configure(env) {
   let config={};

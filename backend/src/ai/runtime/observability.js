@@ -11,7 +11,7 @@ export function createObservability({env=process.env,fetcher=fetch,logger=consol
   const pk=env.LANGFUSE_PUBLIC_KEY, sk=env.LANGFUSE_SECRET_KEY;
   if(!pk||!sk||!pk.startsWith('pk-lf-')||!sk.startsWith('sk-lf-')) fail();
   const authorization='Basic '+Buffer.from(`${pk}:${sk}`).toString('base64');
-  return Object.freeze({async record({traceId=randomBytes(16).toString('hex'),workflowId,promptVersion,provider,model,usage,code,startedAt,endedAt}) {
+  return Object.freeze({async record({traceId=randomBytes(16).toString('hex'),workflowId,promptVersion,provider,model,usage,code,diagnostic,startedAt,endedAt}) {
     const failed=(reason,status)=>{try {logger.warn(JSON.stringify({code:'AI_TRACE_DELIVERY_FAILED',reason,...(status?{status}:{})}));} catch {} return 'failed';};
     try {
       if (!/^[0-9a-f]{32}$/.test(traceId)) return failed('invalid_trace_id');
@@ -30,6 +30,7 @@ export function createObservability({env=process.env,fetcher=fetch,logger=consol
       for(const [key,value] of [['input',usage?.inputTokens],['output',usage?.outputTokens],['total',usage?.totalTokens]]) if(Number.isSafeInteger(value)&&value>=0) counts[key]=value;
       str('langfuse.observation.usage_details',JSON.stringify(counts));
       if(usage?.costInr===0) str('langfuse.observation.cost_details',JSON.stringify({total:0}));
+      if(['MODEL_MISMATCH','INCOMPLETE_GENERATION','UNEXPECTED_THINKING','INVALID_JSON','INVALID_SCHEMA','CTA_MISMATCH','INVALID_EVIDENCE','UNAUTHORIZED_URL','FOLLOWUP_CONSTRAINT','STORAGE_CONSTRAINT','PROVIDER_MISMATCH'].includes(diagnostic)) str('langfuse.observation.metadata.failureReason',diagnostic);
       if(code){str('langfuse.observation.level','ERROR');str('langfuse.observation.status_message',code);}
       const span={traceId,spanId,name:workflowId,kind:1,startTimeUnixNano:nanos(startedAt),endTimeUnixNano:nanos(endedAt),attributes,status:{code:code?2:1}};
       const payload={resourceSpans:[{resource:{attributes:[{key:'service.name',value:{stringValue:'bluecode-os'}}]},scopeSpans:[{scope:{name:'bluecode.ai'},spans:[span]}]}]};

@@ -15,16 +15,16 @@ The API refuses to start while template credentials remain configured. Get the p
 
 For database installation and upgrades, follow the [baseline and migration instructions](supabase/README.md).
 
-The backend bind address and port come from `HOST` and `PORT` in `.env` (defaults: `0.0.0.0:4000`). Set `VITE_API_URL` in `frontend/.env.local` to the complete API base URL, including `/api` (for example, `http://127.0.0.1:4000/api`). Scalar derives its “Try it” host from the same backend `PORT` value.
+Development requires `PORT=4000` and frontend port 5173. The bind address comes from `HOST`. Set `VITE_API_URL` in `frontend/.env.local` to the complete API base URL, including `/api` (for example, `http://127.0.0.1:4000/api`). Scalar derives its “Try it” host from the same backend `PORT` value.
 
 To load the sample founder workspace and create the separate Super Admin, first register the development Founder through the agreement review screen. Set `DEMO_USER_EMAIL` to that account and `ADMIN_USER_EMAIL`/`ADMIN_USER_PASSWORD` in `.env`, then run `npm run seed:demo`. The seed imports prospects and activities without creating sample email drafts or replies. To create only the administrator, run `npm run seed:admin`. The admin is inserted into `admin_users`, never into founder `users`; rerunning the seed refreshes its password and revokes old sessions. Seeding is disabled in production and founder seeding skips a workspace that already has prospect records.
 
 The sample local admin login from `.env.example` is `admin@bluecode.com` / `admin@123`. This weak sample password is for local development only; replace it before seeding any shared environment. Admin login is at `/admin/login`, uses a separate JWT secret and revocable eight-hour sessions, and does not create a founder workspace. For a one-time SQL seed, see `docs/ADMIN_SEED.sql`.
 
-- Liveness: `GET http://localhost:4000/api/health`
-- Readiness including schema: `GET http://localhost:4000/api/ready`
-- OpenAPI JSON: `GET http://localhost:4000/openapi.json`
-- Interactive API reference: `http://localhost:4000/reference`
+- Liveness: `GET http://127.0.0.1:4000/api/health`
+- Readiness including schema: `GET http://127.0.0.1:4000/api/ready`
+- OpenAPI JSON: `GET http://127.0.0.1:4000/openapi.json`
+- Interactive API reference: `http://127.0.0.1:4000/reference`
 
 ## Architecture
 
@@ -49,9 +49,15 @@ See `docs/API.md` for request/response formats and `docs/SMOKE_TEST.md` for a ma
 
 The campaign schema requires pg_cron for scheduled removal of expired Hunter data. Set HUNTER_API_KEY in backend/.env and restart the API. The existing Prospects and Decision Makers pages use the authenticated search routes. Discover can return domain/name only; missing attributes receive zero points. Fit requires 70/100 for contact selection. A domain-level 451 suppresses the whole domain. Review hunter_requests for upstream attempts and HTTP statuses. A null credit amount means Hunter did not report the cost; reconcile against the Hunter account before setting a production spend budget.
 
+## Development port checks
+
+Local Founder and HostedRC are mutually exclusive. Both use `http://127.0.0.1:5173` and `http://127.0.0.1:4000/api`. The launcher checks both ports before Docker or provider setup. If a port is occupied, inspect the reported PID. Stop only an instance you own with the matching launcher mode. Neither mode changes an existing environment file.
+
+The standalone Admin frontend keeps strict port 5174 and proxies `/api/admin` to Express on port 4000. Its origin and authentication remain separate from Founder. The independent passive Next.js preview uses 5172. The isolated mock backend uses 4199. Neither is an Express fallback or a permitted live Founder origin. From the BlueCode OS root, use `node backend/scripts/check-app-ports.mjs preview` and `node backend/scripts/check-app-ports.mjs mock` before running the separate preview tools. These checks only inspect availability. They do not start either service. Temporary test listeners use ephemeral ports.
+
 ## Gmail and the email tracker
 
-Set EMAIL_PROVIDER=GMAIL_API in backend/.env. Enable the Gmail API in Google Cloud and create a Web application OAuth client. Enter GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET. For the direct backend callback, register http://localhost:4000/api/mail/auth/callback in Google Cloud and set GOOGLE_REDIRECT_URI to that exact value. Set VITE_API_URL=http://localhost:4000/api and use http://localhost:5173 for the frontend so the callback cookie returns to the same host. Use same-site HTTPS URLs for this flow in production. Existing installations using the authenticated frontend callback can keep their registered /oauth/gmail/callback URL and current environment. Add your test mailbox to the consent screen when using Google's testing mode. Gmail requests send and read-only scopes. Set TOKEN_ENCRYPTION_KEY to 32 random bytes encoded as 64 hex characters and retain it across restarts. For public open and click tracking, set PUBLIC_TRACKING_URL to the HTTPS origin forwarding to the backend (omit /api). With this value empty, email and Gmail thread checks still work.
+Set EMAIL_PROVIDER=GMAIL_API in backend/.env. Enable the Gmail API in Google Cloud and create a Web application OAuth client. Enter GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET. For the direct backend callback, register http://127.0.0.1:4000/api/mail/auth/callback in Google Cloud and set GOOGLE_REDIRECT_URI to that exact value. Set VITE_API_URL=http://127.0.0.1:4000/api and use http://127.0.0.1:5173 for the frontend so the callback cookie returns to the same host. Use same-site HTTPS URLs for this flow in production. Existing installations using the authenticated frontend callback can keep their registered /oauth/gmail/callback URL and current environment. Add your test mailbox to the consent screen when using Google's testing mode. Gmail requests send and read-only scopes. Set TOKEN_ENCRYPTION_KEY to 32 random bytes encoded as 64 hex characters and retain it across restarts. For public open and click tracking, set PUBLIC_TRACKING_URL to the HTTPS origin forwarding to the backend (omit /api). With this value empty, email and Gmail thread checks still work.
 
 Connect Gmail in Settings. In Outreach, approve a draft for a controlled recipient and send it. Refresh history reloads saved events. Sync checks Gmail for replies and delivery failures. Send confirmed replies from the same conversation. Submission means Gmail accepted a message. Content scanners and Gmail image proxies can generate tracking events. Disconnecting deletes the local credential. To withdraw the Google-side grant, remove the app from the Google account's third-party connections.
 

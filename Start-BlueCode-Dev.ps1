@@ -16,13 +16,11 @@ $ErrorActionPreference='Stop'
 $OutputEncoding=[Text.UTF8Encoding]::new($false)
 $homeDir=Join-Path $env:LOCALAPPDATA 'BlueCodeOS\founder-dev'
 $state=Join-Path $homeDir 'processes.json'
-$web='http://127.0.0.1:5180'
-$api='http://127.0.0.1:4100'
+$web='http://127.0.0.1:5173'
+$api='http://127.0.0.1:4000'
 if($HostedRC){
     $homeDir=Join-Path $homeDir 'hosted-rc'
     $state=Join-Path $homeDir 'hosted-rc.json'
-    $web='http://127.0.0.1:5190'
-    $api='http://127.0.0.1:4101'
 }
 $database='bluecode-founder-pg42'
 $rest='bluecode-founder-rest42'
@@ -87,6 +85,10 @@ function Stop-DevNodes {
         }
     }
 }
+if(!$Stop){
+    node (Join-Path $PSScriptRoot 'backend/scripts/check-app-ports.mjs')
+    if($LASTEXITCODE){throw 'Application ports unavailable. No processes stopped.'}
+}
 if(!$HostedRC){
     Get-Command docker -ErrorAction Stop | Out-Null
     Invoke-LocalDocker info --format '{{.OSType}}' | Out-Null
@@ -110,7 +112,7 @@ foreach($dir in 'backend','frontend'){
         if($LASTEXITCODE){throw "Missing $dir dependencies. Check the existing installation."}
     } finally {Pop-Location}
 }
-$ports=if($HostedRC){4101,5190}else{4100,5180,54042}
+$ports=if(!$HostedRC){54042}
 foreach($port in $ports){
     $listener=[Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback,$port)
     try{$listener.Start()}catch{throw "Port $port is occupied. No processes stopped. If this is BlueCode, use -Stop first."}finally{$listener.Stop()}

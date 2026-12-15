@@ -1,6 +1,16 @@
 # Internal API contract
 
-Base URL in local development: `http://localhost:4000/api` by default (`PORT` in `backend/.env`). JSON requests and responses use UTF-8. Authenticated routes require `Authorization: Bearer <token>` from register/login. Tokens are stored by the frontend in local storage and sent only to the configured API origin. All tenant reads and writes are constrained by the startup ID in the verified token.
+Base URL in local development: `http://127.0.0.1:4000/api` (fixed port 4000). JSON requests and responses use UTF-8.
+
+## Founder browser sessions
+
+Registration and login return a public `user` object and set two HttpOnly cookies scoped to `/api` with `SameSite=Lax` and `Secure` in production. `bc_access` holds a 15-minute JWT. `bc_refresh` holds an opaque secret that expires with the server session. Protected Founder routes verify the access cookie, live session, user and active workspace. The Founder client removes the Authorization header and does not store session tokens in local storage.
+
+Send requests with `credentials: 'include'` and `X-CSRF-Token: bluecode-browser`. All Founder auth POSTs require this header, including registration, login, refresh, logout and password recovery. The origin guard requires an exact allowed `Origin` for mutations and rejects unlisted origins whenever supplied. Keep the frontend and API on the same hostname for cookies.
+
+On a 401 outside login, registration, refresh, logout and password recovery, the client shares one in-flight refresh and retries the original request once if refresh succeeds. Refresh rotates the secret and replaces both cookies. Logout revokes the matching refresh session and clears both cookies.
+
+Admin and separately supported legacy clients retain their own authentication contracts. The Super Admin Bearer JWT described below does not authenticate Founder routes.
 
 ## Success and errors
 
@@ -10,10 +20,11 @@ Success responses keep a stable resource key and use ISO-8601 timestamps. Errors
 
 | Method and path | Body | Response |
 | --- | --- | --- |
-| `POST /auth/register` | `{name,email,password,legalConsents:[four accepted versioned records]}` | 201 `{token,user}`; creates user, startup, 15-day trial and consent records atomically |
-| `POST /auth/login` | `{email,password}` | `{token,user}` |
-| `GET /auth/me` | — | `{user}` |
-| `POST /auth/logout` | `{}` | `{loggedOut:true}`; frontend clears its stateless token |
+| `POST /auth/register` | `{name,email,password,legalConsents:[four accepted versioned records]}` | 201 `{user}` and session cookies. Creates the user, startup and consent records. Trial activation is separate. |
+| `POST /auth/login` | `{email,password}` | 200 `{user}` and session cookies |
+| `GET /auth/me` | — | `{user}` with optional `navigation` for `?view=founder` |
+| `POST /auth/refresh` | `bc_refresh` cookie | 200 `{success:true}` and rotated cookies |
+| `POST /auth/logout` | `{}` | `{loggedOut:true}` and expired session cookies |
 | `GET /workspace` | — | `{data,meta:{updatedAt,schemaVersion}}` |
 | `PUT /workspace` | `{data:<workspace>}` | `{data:{saved:true},meta:{updatedAt}}` |
 | `GET /startup`, `PATCH /startup` | profile fields | `{startup,subscription}` / `{startup}` |

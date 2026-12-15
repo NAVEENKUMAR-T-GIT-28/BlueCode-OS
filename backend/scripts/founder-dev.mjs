@@ -9,8 +9,9 @@ let database = 'http://127.0.0.1:54042';
 if (env.NODE_ENV !== 'development' || env.HOST !== '127.0.0.1' ||
     env.DOTENV_CONFIG_PATH !== 'NUL' || (!hosted && !env.BC_DEV_REST_SECRET) ||
     !['disabled', 'ollama'].includes(env.AI_PROVIDER)) throw Error('Use Start-BlueCode-Dev.ps1');
+if(env.PORT!=='4000'||env.CORS_ORIGINS!=='http://127.0.0.1:5173')throw Error('Expected Founder 5173 and API 4000');
 if(hosted){
-  if(env.PORT!=='4101'||env.CORS_ORIGINS!=='http://127.0.0.1:5190'||env.BC_LIVE_PROVIDERS!=='1'||
+  if(env.BC_LIVE_PROVIDERS!=='1'||
      !['0','1'].includes(env.BC_HUNTER_10)||env.BC_TEST_RECIPIENT) throw Error('Invalid hosted RC settings');
   const config=parse(readFileSync(new URL('../.env',import.meta.url)));
   if(!/^https:\/\/[a-z0-9]+\.supabase\.co\/?$/.test(config.SUPABASE_URL)||!config.SUPABASE_SERVICE_ROLE_KEY)

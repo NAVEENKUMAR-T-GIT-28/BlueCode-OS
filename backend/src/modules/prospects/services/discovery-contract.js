@@ -1,3 +1,4 @@
+import {normalizeObservedBand} from '../../../infrastructure/providers/hunter/criteria.js';
 import { HttpError } from '../../../core/errors/HttpError.js';
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -32,7 +33,7 @@ export function normalizeDiscoveryCandidate(raw) {
   const company = text(raw?.organization);
   if (!domain || !domainPattern.test(domain) || !company) return null;
   return { domain, company, industry: text(raw.industry), location: text(raw.country),
-    company_size: text(raw.headcount) ?? text(raw.company_size), source: 'Hunter' };
+    company_size: normalizeObservedBand(text(raw.headcount) ?? text(raw.company_size)), source: 'Hunter' };
 }
 
 export function rejectLegacyDiscovery() {

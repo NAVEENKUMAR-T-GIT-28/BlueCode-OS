@@ -10,16 +10,16 @@ import {filters} from '../src/modules/prospects/services/discovery-worker.js';
 const labels=['Technology, Information and Internet','IT Services and IT Consulting','Software Development'];
 const map=industryMapper(labels);
 test('HostedRC mailbox connection is opt-in, same-origin and never authorizes sending or Hunter',()=>{
- const env={BC_HOSTED_RC:'1',BC_HUNTER_10:'0',CORS_ORIGINS:'http://127.0.0.1:5190'};
+ const env={BC_HOSTED_RC:'1',BC_HUNTER_10:'0',CORS_ORIGINS:'http://127.0.0.1:5173'};
  assert.equal(gmailCallback(env),null);
  env.BC_HOSTED_GMAIL_CONNECT='1';
  assert.equal(gmailCallback(env),env.CORS_ORIGINS+'/oauth/gmail/callback');
- for(const bad of [{BC_HUNTER_10:'1'},{CORS_ORIGINS:'http://localhost:5180'},{BC_TEST_RECIPIENT:'test@example.invalid'}])
+ for(const bad of [{BC_HUNTER_10:'1'},{CORS_ORIGINS:'http://localhost:5173'},{BC_TEST_RECIPIENT:'test@example.invalid'}])
    assert.equal(gmailCallback({...env,...bad}),null);
  env.GOOGLE_REDIRECT_URI=gmailCallback(env);
  assert.equal(permitted(new URL('https://gmail.googleapis.com/gmail/v1/users/me/messages/send'),'POST','',env),false);
  assert.equal(permitted(new URL('https://api.hunter.io/v2/domain-search'),'GET',null,env),false);
- assert.equal(gmailCallback({}),'http://127.0.0.1:5180/oauth/gmail/callback');
+ assert.equal(gmailCallback({}),'http://127.0.0.1:5173/oauth/gmail/callback');
 });
 test('Hunter projection translates categories, deduplicates and leaves ICP untouched',()=>{
  const industries=Object.freeze([' Technology ','IT SERVICES','it services','Software Development']);

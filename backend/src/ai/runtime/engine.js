@@ -6,6 +6,7 @@ import {createObservability} from './observability.js';
 import {getWorkflow} from './workflows.js';
 // Shared within one Node process, including separately constructed engines.
 let busy = false;
+const diagnostics = new Set(['MODEL_MISMATCH','INCOMPLETE_GENERATION','UNEXPECTED_THINKING','INVALID_JSON','INVALID_SCHEMA','CTA_MISMATCH','INVALID_EVIDENCE','UNAUTHORIZED_URL','FOLLOWUP_CONSTRAINT','STORAGE_CONSTRAINT','PROVIDER_MISMATCH']);
 const safeCodes = new Set(['AI_BUSY','AI_INVALID_RESPONSE','AI_PROVIDER_ERROR','AI_INVALID_INPUT']);
 // Match octet_length(result::text) for PostgreSQL JSONB, including spaces
 // after separators, escaped text and the expanded decimal form of numbers.
@@ -86,7 +87,7 @@ export function createEngine({provider = configuredProvider(), observability = c
     const {name, model} = provider;
     busy = true;
     const startedAt = new Date().toISOString();
-    let outcome, failure, claim, dispatched = false;
+    let outcome, failure, claim, diagnostic, dispatched = false;
     const identity={operationKey,workflowId,promptVersion:workflow.version,model,requestHash};
     let applicationId;
     async function recover(executionId, state) {
@@ -123,8 +124,11 @@ export function createEngine({provider = configuredProvider(), observability = c
       }
       dispatched = true;
       const result = await provider.generate({prompt,schema,traceId});
-      if ((name && result?.provider !== name) || (model && result?.model !== model) ||
-          !workflow.validateOutput(result?.content) || !storageCompatible(result.content)) throw Object.assign(new Error('AI_INVALID_RESPONSE'),{usage:result?.usage});
+      const invalid=reason=>{throw Object.assign(new Error('AI_INVALID_RESPONSE'),{usage:result?.usage,diagnostic:reason});};
+      if(name && result?.provider !== name) invalid('PROVIDER_MISMATCH');
+      if(model && result?.model !== model) invalid('MODEL_MISMATCH');
+      if(!workflow.validateOutput(result?.content)) invalid(workflow.outputDiagnostic?.(result?.content)??'INVALID_SCHEMA');
+      if(!storageCompatible(result.content)) invalid('STORAGE_CONSTRAINT');
       outcome = {workflowId,promptVersion:workflow.version,provider:result.provider,model:result.model,
         ...(applicationId?{executionId:claim.executionId}:{}),output:structuredClone(result.content),usage:normalizeUsage(result.usage,name),traceId};
       if (billable) await accounting.complete(user,{operationKey,token:claim.token,usage:outcome.usage,output:outcome.output});
@@ -139,6 +143,7 @@ export function createEngine({provider = configuredProvider(), observability = c
       }
       if (outcome) { failure = Object.assign(new Error('AI_SETTLEMENT_UNCERTAIN'),{usage:outcome.usage,operationKey}); outcome = undefined; throw failure; }
       const code = error?.name === 'TimeoutError' || error?.name === 'AbortError' ? 'AI_TIMEOUT' : safeCodes.has(error?.message) ? error.message : 'AI_PROVIDER_ERROR';
+      if(code==='AI_INVALID_RESPONSE' && diagnostics.has(error?.diagnostic)) diagnostic=error.diagnostic;
       failure = Object.assign(new Error(code),{usage:normalizeUsage(error?.usage,name)});
       if (claim) {
         try { await accounting.settle(user,{operationKey,token:claim.token,state:code === 'AI_INVALID_RESPONSE' ? 'failed' : 'uncertain',usage:failure.usage}); }
@@ -151,7 +156,7 @@ export function createEngine({provider = configuredProvider(), observability = c
       try {
         if (dispatched) status = await observability.record({
           traceId,workflowId,promptVersion:workflow.version,provider:name,model,
-          usage:outcome?.usage??failure?.usage,code:failure?.message,startedAt,endedAt:new Date().toISOString()
+          usage:outcome?.usage??failure?.usage,code:failure?.message,diagnostic,startedAt,endedAt:new Date().toISOString()
         });
       } catch {}
       if(outcome) outcome.observability = status;

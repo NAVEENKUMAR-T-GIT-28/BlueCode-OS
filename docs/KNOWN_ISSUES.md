@@ -26,3 +26,33 @@ Replace the temporary mechanism with approved evidence acquisition, provenance a
 ### Current verification limits
 
 Patch 1 save and retrieval after refresh were observed in the Founder UI. On December 14, 2026 schema 43 passed populated upgrade and fresh disposable tests including concurrent recovery, tenant isolation, immutable history, rollback and exactly-once accounting. The interrupted discovery fixture now cancels its own third lease after its recovery assertions so it cannot consume a later ownership claim. Hosted cutover and live Founder qualification require separate verification. The local schema 42 session does not support Patch 2.
+
+
+## RC1 Outreach and Gmail Acceptance
+
+Recorded: 2026-12-15
+
+| Issue | Priority | Status / Decision |
+|---|---|---|
+| Abandoned OAuth attempt requires manual cancellation | Medium | Open - add Founder cancellation workflow |
+| AI-generated unsupported factual claims | High | Open - mandatory Founder review |
+| Duplicate CTA in generated drafts | Medium | Open - refine generation boundaries |
+| Gmail OAuth redirect mismatch | Medium | Resolved - canonical callback configured |
+| Gmail delivery acceptance | Current | Passed - actual recipient inbox verified |
+| Incoming Gmail reply detection | Current | Passed - actual reply displayed in Mail Activity |
+| Email accounting and follow-up suppression | High | Pending database audit |
+
+### Controlled acceptance evidence
+
+- Local Founder development environment.
+- Hunter remained locked.
+- Gmail delivery restricted to approved test recipient.
+- Ollama outreach generation completed.
+- AI usage: 461 input, 195 output, 656 total tokens.
+- Founder reviewed, revised and approved the draft.
+- Gmail accepted the email at 08:01:00.
+- Actual recipient inbox receipt verified.
+- Incoming reply recorded at 08:01:34.
+- Gmail thread synchronization succeeded.
+- Exactly-once accounting and follow-up suppression remain pending.
+- Production delivery is not authorized by this acceptance.

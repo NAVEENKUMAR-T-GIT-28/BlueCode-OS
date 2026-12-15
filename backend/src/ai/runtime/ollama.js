@@ -27,13 +27,20 @@ export function createOllama({config = runtimeConfig(), fetcher = fetch} = {}) {
       }, name);
       // Even a failed HTTP request can report usage. Never accept its output.
       if (!response.ok) throw Object.assign(new Error('AI_PROVIDER_ERROR'),{usage});
+      let diagnostic='INVALID_JSON';
       try {
+        diagnostic='MODEL_MISMATCH';
         if (r.model !== undefined && r.model !== config.model) throw new Error();
-        if (r.done !== true || r.done_reason !== 'stop' || r.thinking?.trim()) throw new Error();
+        diagnostic='INCOMPLETE_GENERATION';
+        if (r.done !== true || r.done_reason !== 'stop') throw new Error();
+        diagnostic='UNEXPECTED_THINKING';
+        if (r.thinking?.trim()) throw new Error();
+        diagnostic='INVALID_JSON';
         const content = JSON.parse(r.response);
+        diagnostic='INVALID_SCHEMA';
         if (!content || typeof content !== 'object' || Array.isArray(content)) throw new Error();
         return {provider:name,model:config.model,content,usage};
-      } catch { throw Object.assign(new Error('AI_INVALID_RESPONSE'),{usage}); }
+      } catch { throw Object.assign(new Error('AI_INVALID_RESPONSE'),{usage,diagnostic}); }
     } finally { busy = false; }
   }});
 }

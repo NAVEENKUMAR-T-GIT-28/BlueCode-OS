@@ -35,6 +35,20 @@ export function loadConfig() {
   if (nodeEnv === 'production' && (supabaseUrl.protocol !== 'https:' || !supabaseConfigured || !origins.length)) throw new Error('Production requires HTTPS Supabase and explicit CORS origins');
   const positive = (key, fallback) => { const value = Number(process.env[key] || fallback); if (!Number.isSafeInteger(value) || value < 1) throw new Error(`Invalid ${key}`); return value; };
   const port = Number(process.env.PORT || 4000);
+  if (nodeEnv === 'development') {
+    if (port !== 4000) throw new Error('Development API requires PORT=4000');
+    for (const origin of origins) {
+      const url = new URL(origin);
+      if (['localhost','127.0.0.1','[::1]'].includes(url.hostname) && !['5173','4000'].includes(url.port))
+        throw new Error('Development CORS origins require frontend 5173 or API 4000');
+    }
+    if (process.env.GOOGLE_REDIRECT_URI) {
+      const url = new URL(process.env.GOOGLE_REDIRECT_URI);
+      if (['localhost','127.0.0.1','[::1]'].includes(url.hostname) &&
+          !['5173/oauth/gmail/callback','4000/api/mail/auth/callback'].includes(url.port+url.pathname))
+        throw new Error('Check the development Gmail redirect port and path');
+    }
+  }
   if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('PORT must be an integer from 1 to 65535');
   return Object.freeze({
     apiRateLimit: positive('API_RATE_LIMIT',300),

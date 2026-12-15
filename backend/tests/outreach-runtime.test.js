@@ -70,3 +70,26 @@ test('workspace imports cannot assert AI provenance on manual drafts',async()=>{
  assert.equal(row.body,'Preserve');
  for(const k of ['draft_provider','draft_model','draft_generated_at'])assert.equal(Object.hasOwn(row,k),false);
 });
+
+ test('draft evidence schema enumerates exact server keys and preserves rejection',async()=>{
+  for(const prior of [undefined,[{subject:'Hello',body:'Sent'}]]){
+   const context={company:'Fixture',position:'CEO',product:'Test',settings:{callToAction:'reply'},evidence:{company:'Fixture',product:'Test'},prior};
+   const keys=prior?['company']:['company','product'];
+   const content={subject:'Hello',body:'Text',personalizationReason:'Test',evidenceReferences:keys,callToAction:'reply',warnings:[]};
+   const calls=[];
+   const db={rpc:async(name,args)=>{calls.push(args);return {data:ownershipReply(name)};}};
+   const provider={name:'ollama',model:'fixture',generate:async({prompt,schema})=>{
+    assert.deepEqual(schema.properties.evidenceReferences.items.enum,keys);
+    assert.ok(prompt.includes(JSON.stringify(keys)));
+    return {provider:'ollama',model:'fixture',content,usage:{inputTokens:2,outputTokens:3}};
+   }};
+   const engine=draftEngine(db,context,{provider,observability:{record:async()=>true}});
+   const execute=()=>engine.execute({user:{id:'a',startupId:'s'},operationKey:randomUUID(),workflowId:'outreach.generate',input:context});
+   assert.deepEqual((await execute()).output.evidenceReferences,keys);
+   content.evidenceReferences=[];
+   assert.deepEqual((await execute()).output.evidenceReferences,[]);
+   content.evidenceReferences=[prior?'product':'Fixture'];
+   await assert.rejects(execute(),/AI_INVALID_RESPONSE/);
+   assert.equal(calls.at(-1).final_state,'failed');
+  }
+ });

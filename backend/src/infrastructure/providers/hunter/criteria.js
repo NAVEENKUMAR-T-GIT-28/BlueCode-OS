@@ -35,10 +35,19 @@ for(let i=0;i<676;i++){
 }
 export const country=value=>countries.get(key(value));
 
+const bandSeparator=value=>value.replace(/\s*[-‐‑‒–—−]\s*/g,'-');
+// Normalize new observations before both scorers see them. Unlike a search filter,
+// evidence must never expand a combined range or infer a band from a partial one.
+export function normalizeObservedBand(value){
+  if(value==null)return value;
+  const band=bandSeparator(value);
+  return bands.includes(band)?band:value;
+}
+
 export function headcounts(value){
   const selected=new Set();
   for(const part of key(value).split(/\s*(?:[,;]|\band\b|\bor\b)\s*/)){
-    const range=part.replace(/\s+employees?$/,'').replace(/\s*[-‐‑‒–—−]\s*/g,'-');
+    const range=bandSeparator(part.replace(/\s+employees?$/,''));
     if(bands.includes(range)){selected.add(range);continue;}
     // Only combine contiguous whole bands. Never round outwards to include more companies.
     const match=/^(\d+)-(\d+)$/.exec(range);
