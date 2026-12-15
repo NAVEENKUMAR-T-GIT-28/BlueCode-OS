@@ -12,16 +12,14 @@ import {
   Clock,
 } from "lucide-react";
 import { Link } from "react-router-dom";
-import {dashboardView} from "./dashboardView.js";
+import {dashboardView,nextReview} from "./dashboardView.js";
 import { PageHeader, Pill } from "../components/UI";
 
 export default function NextBestAction() {
-  const request=useFounderRead('/dashboard?view=founder');
+  const request=useFounderRead('/dashboard?view=actions');
   if(request.loading||request.error)return <RequestState request={request}/>;
   const {qualified,high,due}=dashboardView(request.data);
-  const next=due>0?{text:'Review due follow-ups',to:'/follow-ups',label:'View follow-ups'}:
-    qualified>0?{text:'Check eligible contacts for qualified companies',to:'/leads',label:'View leads'}:
-    {text:'Review saved companies and their ICP fit evidence',to:'/prospects',label:'View prospects'};
+  const next=nextReview(request.data);
   const picks = [
     {icon:Search,title:"Review high-priority prospects",detail:"Check company fit and evidence before targeting.",to:"/prospects",label:"View prospects"},
     {icon:Target,title:"Review qualified leads",detail:"Prioritize accounts aligned with your ICP.",to:"/leads",label:"View leads"},
@@ -29,7 +27,6 @@ export default function NextBestAction() {
     {icon:Mail,title:"Review draft revisions",detail:"Approve individual drafts and review mail history.",to:"/outreach",label:"Review emails"},
     {icon:CalendarDays,title:"Review interested prospects",detail:"Check positive replies and booking status.",to:"/pipeline",label:"Review interest"},
     {icon:Clock,title:"Monitor follow-ups",detail:"Review reminders and stopped sequences.",to:"/follow-ups",label:"View follow-ups"},
-    {icon:CheckCircle2,title:"Prepare for booked meetings",detail:"Review confirmed meetings and prospect context.",to:"/pipeline?filter=booked",label:"View pipeline"},
   ];
 
   return (
@@ -98,9 +95,8 @@ export default function NextBestAction() {
             </h3>
 
             <p>
-              Start with high-fit companies, validate their available
-              information, and personalize your outreach. Low-fit prospects
-              are excluded from this targeting recommendation.
+              Check the latest conversation and current eligibility before acting.
+              Sending always requires your approval.
             </p>
           </div>
 

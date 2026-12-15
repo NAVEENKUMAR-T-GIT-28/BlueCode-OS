@@ -10,6 +10,8 @@ test('live next actions use persisted stage and exact intent without invented fo
   assert.equal(livePipelineRow({stage:'Contacted',followUpDue:true}).nextAction.label,'Review follow-up');
   assert.equal(livePipelineRow({stage:'Not interested',followUpDue:true}).nextAction.to,null);
   assert.equal(livePipelineRow({stage:'Contacted',intent:'positive-ish'}).intentLabel,'');
+  assert.equal(livePipelineRow({stage:'Contacted',intent:'unknown',followUpDue:true}).nextAction.label,'Review reply');
+  assert.equal(livePipelineRow({stage:'Interested',intent:'positive'}).nextAction.label,'Review positive reply');
 });
 test('workspace metrics preserve zero and never fall back to page counts or unverified meetings',()=>{
   assert.equal(livePipelineMetrics().positiveReplies,'Unavailable');

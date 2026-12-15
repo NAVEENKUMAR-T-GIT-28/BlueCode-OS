@@ -20,7 +20,7 @@ const server=createServer(async(req,res)=>{
  if(method!=='GET'){unexpected.push(method+' '+path);res.writeHead(405);res.end('{}');return;}
  if(path==='/auth/me')data={user:{id:'founder',startupId:'workspace',name:'Fixture Founder'},navigation:{onboardingComplete:true,setupComplete:true,startup:{companyName:'Fixture Startup'}}};
  else if(path==='/ready')data={localProviders:{delivery:'blocked',hunter:'used',ollama:'available'}};
- else if(path==='/settings'||path==='/startup')data={account:{name:'Fixture Founder',email:'founder@example.invalid'},startup:{product:'x'.repeat(599),problemSolved:'y'},bookingUrl:'https://example.invalid/meeting'};
+ else if(path==='/settings'||path==='/startup')data={subscription:{plan_code:'trial',status:'trialing'},account:{name:'Fixture Founder',email:'founder@example.invalid'},startup:{product:'x'.repeat(599),problemSolved:'y'},bookingUrl:'https://example.invalid/meeting'};
  else if(path==='/mail/auth/status')data={mode:'GMAIL_API',configured:true,connected:false};
  else if(path==='/subscriptions/plans')data={plans:[]};
  else if(path==='/subscriptions/history')data={items:[],hasMore:false};
@@ -28,6 +28,7 @@ const server=createServer(async(req,res)=>{
  else if(path==='/icp')data={startup:{product:'Fixture offering'}};
  else if(path==='/icp/profiles')data={items:[{id:'profile',name:'Saved profile',industries:['Software'],roles:['CEO'],company_size:'11-50',geography:'India',pain_points:'Fixture problem'}]};
  else if(path==='/subscriptions/current')data={trialEligible:false};
+ else if(path==='/dashboard'&&u.searchParams.get('view')==='actions')data={active:true,counts:{qualified:0,followUpsDue:0},stages:{Interested:0,'Ready to contact':0}};
  else if(path==='/dashboard')data={counts:{total:0,qualified:0,highFit:null,contactedStage:0,followUpsDue:0},messages:{accepted:0,failed:0,uncertain:0,pending:0},usage:{categories:[]},priorityProspects:[{id:'b',company:'Fixture Lower',score:91},{id:'a',company:'Fixture Higher',score:99}],activities:[]};
  else if(path==='/pipeline')data={data:[],pagination:{total:0},summary:{positiveReplies:7,bookingLinksSent:2,meetingsBooked:99,followUpsNeeded:0,stages:{}}};
  else if(path==='/reports')data=u.searchParams.get('type')==='pilot'&&readyReport?{eligibility:{pilotReportReady:true},period:{from:'2026-01-01T00:00:00Z',to:'2026-01-16T00:00:00Z'},summary:{total:0,qualified:0,replies:0,booked:99,drafts:null,fitRate:null}}:{eligibility:{pilotReportReady:false,monthlyReportReady:false,monthlyReason:'Verified completed paid cycle required.'}};
@@ -73,7 +74,7 @@ try{
  assert.equal(await evaluate('location.search'),'');
  assert(!calls.some(c=>c.path==='/mail/auth/callback'));pass('Gmail callback rejects missing session state without exchange');
  await navigate('/startup-setup');await text('601/600');
- await navigate('/settings');await text('601/600');await text('Connect Gmail');
+ await navigate('/settings');await text('601/600');await text('Connect Gmail');await text('Free Trial · trialing');
  assert.equal(await evaluate("document.querySelector('#problemSolved').value"),'y');
  assert(!calls.some(c=>c.path==='/mail/auth/connect'));
  await evaluate("(()=>{const field=document.querySelector('#problemSolved');Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set.call(field,'yy');field.dispatchEvent(new Event('input',{bubbles:true}))})()");
@@ -89,6 +90,7 @@ try{
  await navigate('/next-best-action');await text('Review saved companies and their ICP fit evidence');
  assert.equal(await evaluate("document.querySelector('.nba-daily-recommendation a')?.pathname"),'/prospects');
  assert.equal(await evaluate("document.body.innerText.includes('prototype data')"),false);
+ assert(calls.some(c=>c.path==='/dashboard'&&c.query==='?view=actions'));
  pass('workspace actions use dashboard counts');
  await navigate('/pipeline?filter=booked');await wait(()=>calls.some(c=>c.path==='/pipeline'&&c.query.includes('filter=booked')),'booked filter');
  await wait(()=>evaluate(`[...document.querySelectorAll('.meeting-metric-value')].map(e=>e.textContent).join(',')==='7,2,Unavailable,0'`),'workspace metrics');await text('Submitted messages matching the current booking URL; older links may be missing');pass('B02 pipeline evidence');

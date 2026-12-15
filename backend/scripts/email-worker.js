@@ -14,25 +14,34 @@ if(process.env.NODE_ENV==='production'&&!['FOLLOWUP_1_DELAY_SECONDS','FOLLOWUP_F
 const seconds=Number(process.env.EMAIL_INTERVAL_SECONDS??60);
 if(!Number.isSafeInteger(seconds)||seconds<1)throw Error('Invalid delivery interval');
 let running=true,offset=0;
-for(const signal of ['SIGINT','SIGTERM'])process.once(signal,()=>{running=false;});
+const shutdown=new AbortController();
+for(const signal of ['SIGINT','SIGTERM'])process.once(signal,()=>{
+ running=false;
+ shutdown.abort();
+});
 while(running){
  try{
   const rows=ok(await db.from('outreach').select('id,startup_id').eq('status','queued').order('created_at').order('id').range(offset,offset));
+  if(!running)break;
   if(!rows.length)offset=0;
   else{
    offset++;
    const row=rows[0];
    const draft=ok(await db.from('outreach_draft_revisions').select('id,approved_by')
     .eq('startup_id',row.startup_id).eq('outreach_id',row.id).eq('stage',0).order('revision',{ascending:false}).limit(1).single());
+   if(!running)break;
    await deliverQueued({startupId:row.startup_id,id:draft.approved_by},draft.id);
    offset=0;
   }
  }catch{console.warn('Queued email held. Review current status before retrying.');}
  try{
-  if(config.enabled){
+  if(running&&config.enabled){
    const [job]=ok(await db.rpc('claim_due_followup'));
-   if(job)await processClaim(job);
+   // A claim returned during shutdown is recovered by normal lease expiry.
+   if(running&&job)await processClaim(job);
   }
  }catch{console.warn('Follow-up check interrupted.');}
- await wait(seconds*1000);
+ if(running)await wait(seconds*1000,undefined,{signal:shutdown.signal}).catch(error=>{
+  if(error.name!=='AbortError')throw error;
+ });
 }

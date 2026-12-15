@@ -23,4 +23,11 @@ export async function activeUser(claims){
  return {id:user.id,startupId:user.startup_id,role:user.role,sessionId:session.id};
 }
 export async function requireAuth(req,res,next){try{let claims;try{claims=jwt.verify(cookie(req,'bc_access'),process.env.JWT_SECRET,{issuer,audience,algorithms:['HS256']});if(!claims.sub||!claims.sid||!claims.session)throw denied();}catch{throw denied();}req.user=await activeUser(claims);next();}catch(e){next(e);}}
+// Applied after session verification on Founder profile, subscription and ICP writes.
+export function requireFounderWrite(req,res,next){
+ if(['GET','HEAD','OPTIONS'].includes(req.method))return next();
+ if(req.user?.role!=='owner')return next(new HttpError(403,'Forbidden'));
+ if(req.get('X-CSRF-Token')!=='bluecode-browser')return next(new HttpError(403,'CSRF header required'));
+ next();
+}
 export const requireRole=(...roles)=>(req,res,next)=>req.user&&roles.includes(req.user.role)?next():next(new HttpError(403,'Forbidden'));

@@ -11,8 +11,8 @@ export function livePipelineRow(row){
   let nextAction={label:'Review status',to:null};
   if(stage==='Not interested')nextAction={label:'Outreach stopped',to:null};
   else if(stage==='Booking link sent')nextAction={label:'Check booking status',to:'/follow-ups'};
-  else if(stage==='Interested'&&row.intent==='positive')nextAction={label:'Share booking link',to:'/outreach'};
-  else if(stage==='Contacted')nextAction=row.intent==='neutral'?{label:'Review reply',to:'/outreach'}:row.followUpDue===true?{label:'Review follow-up',to:'/follow-ups'}:{label:'Check reply status',to:'/follow-ups'};
+  else if(stage==='Interested'&&row.intent==='positive')nextAction={label:'Review positive reply',to:'/outreach'};
+  else if(stage==='Contacted')nextAction=['neutral','unknown'].includes(row.intent)?{label:'Review reply',to:'/outreach'}:row.followUpDue===true?{label:'Review follow-up',to:'/follow-ups'}:{label:'Check reply status',to:'/follow-ups'};
   else if(stage==='Ready to contact')nextAction={label:'Prepare outreach',to:'/outreach'};
   return {...row,pipelineStage:stage,intentLabel,nextAction};
 }

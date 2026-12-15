@@ -10,7 +10,7 @@ Hunter Discover returned company names and domains but the ten saved observation
 
 The existing `begin_fit_evaluation` / `reserve_fit_snapshot` SQL contract builds server-owned snapshots and rejects duplicate evaluations for the same prospect, ICP revision and scoring/prompt version. Recovery must preserve these protections, historical snapshots, tenant ownership, subscription accounting and request idempotency. Do not bypass the contract through client-supplied scores or direct evaluation writes.
 
-### Required safeguards for the proposed schema 43 change
+### Required safeguards for schema 43
 
 - Explicit development-only gating; production must reject provisional qualification.
 - Preserve original Hunter observations and evidence provenance; distinguish Founder-supplied facts from independently verified evidence.
@@ -25,7 +25,7 @@ Replace the temporary mechanism with approved evidence acquisition, provenance a
 
 ### Current verification limits
 
-Patch 1 save and retrieval after refresh were observed in the Founder UI. On December 14, 2026 schema 43 passed populated upgrade and fresh disposable tests including concurrent recovery, tenant isolation, immutable history, rollback and exactly-once accounting. The interrupted discovery fixture now cancels its own third lease after its recovery assertions so it cannot consume a later ownership claim. Hosted cutover and live Founder qualification require separate verification. The local schema 42 session does not support Patch 2.
+Patch 1 save and retrieval after refresh were observed in the Founder UI. On December 14, 2026 schema 43 passed populated upgrade and fresh disposable tests including concurrent recovery, tenant isolation, immutable history, rollback and exactly-once accounting. The interrupted discovery fixture now cancels its own third lease after its recovery assertions so it cannot consume a later ownership claim. Hosted cutover and live Founder qualification require separate verification. The original schema 42 session did not support Patch 2. The December 15 local acceptance database reports schema 46.
 
 
 ## RC1 Outreach and Gmail Acceptance
@@ -40,7 +40,10 @@ Recorded: 2026-12-15
 | Gmail OAuth redirect mismatch | Medium | Resolved - canonical callback configured |
 | Gmail delivery acceptance | Current | Passed - actual recipient inbox verified |
 | Incoming Gmail reply detection | Current | Passed - actual reply displayed in Mail Activity |
-| Email accounting and follow-up suppression | High | Pending database audit |
+| Email accounting and follow-up suppression | Verified locally | One confirmed initial unit, one reply, no pending send or due follow-up. See Phase 10 audit below. |
+| Historical employee-band mismatch | Open | Normalization now handles equivalent labels. Old failed evaluations remain immutable. No historical repair or broadened recovery. |
+| ICP relevance | Open | Local model reliability is unresolved. Retain prompt and scoring v1, threshold 70, null final production scores in fit-only mode. |
+| RC1 acceptance workspace contains a synthetic downstream fixture | High | The qualified company and its contact are fixture data. Preserve the records. Do not claim real Hunter-to-qualified-lead acceptance or use these totals for commercial calibration. |
 
 ### Controlled acceptance evidence
 
@@ -54,5 +57,5 @@ Recorded: 2026-12-15
 - Actual recipient inbox receipt verified.
 - Incoming reply recorded at 08:01:34.
 - Gmail thread synchronization succeeded.
-- Exactly-once accounting and follow-up suppression remain pending.
+- The read-only Phase 10 audit confirmed one accepted submission and stopped follow-ups.
 - Production delivery is not authorized by this acceptance.

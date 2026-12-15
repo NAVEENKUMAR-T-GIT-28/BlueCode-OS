@@ -1,5 +1,6 @@
 
 import {useFounderRead} from "../context/FounderContext";
+import {Link} from "react-router-dom";
 import MailboxSettings from "../components/MailboxSettings";
 import { useState } from "react";
 import {
@@ -33,7 +34,7 @@ export default function SettingsPage() {
     updateBookingUrl,
     account,
     updateAccount,
-    notificationPreferences,
+    notificationPreferences, subscription,
     updateNotificationPreferences,
     saveForm, saveStatus,
   } = usePrototype();
@@ -317,6 +318,12 @@ export default function SettingsPage() {
               <Pill>{demo?'Demo':!localProviders?waiting:localProviders.ollama==='available'?'Ollama':'Disabled'}</Pill>
             </div>
           </section>
+          {!demo && <section className="panel settings-panel">
+            <h2>Subscription</h2>
+            <p>{subscription ? <>{subscription.plan_code === 'trial' ? 'Free Trial' : subscription.plan_code} · {subscription.status}
+              {subscription.cancel_at_period_end && ' · Cancellation scheduled'}</> : 'No subscription recorded'}</p>
+            <Link className="inline-link" to="/plans-pricing">Review plan and usage</Link>
+          </section>}
           {!demo && <MailboxSettings delivery={localProviders?.delivery} />}
         </aside>
       </div>

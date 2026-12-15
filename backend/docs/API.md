@@ -25,59 +25,51 @@ Success responses keep a stable resource key and use ISO-8601 timestamps. Errors
 | `GET /auth/me` | — | `{user}` with optional `navigation` for `?view=founder` |
 | `POST /auth/refresh` | `bc_refresh` cookie | 200 `{success:true}` and rotated cookies |
 | `POST /auth/logout` | `{}` | `{loggedOut:true}` and expired session cookies |
-| `GET /workspace` | — | `{data,meta:{updatedAt,schemaVersion}}` |
-| `PUT /workspace` | `{data:<workspace>}` | `{data:{saved:true},meta:{updatedAt}}` |
-| `GET /startup`, `PATCH /startup` | profile fields | `{startup,subscription}` / `{startup}` |
-| `GET /icp`, `PUT /icp`, `POST /icp/approve` | ICP fields | `{icp}` |
+| `GET/PATCH /startup`, `GET/PATCH /settings` | Scoped profile changes | Founder and company profile. Settings also returns subscription and notification preferences. |
+| `GET /icp/profiles` | — | Workspace profiles and discovery compatibility |
+| `GET /subscriptions/current`, `GET /subscriptions/usage` | — | Entitlement and current allowance categories |
 
-The workspace contract is an adapter over normalized Postgres tables, not a single JSONB workspace document. Presentation-only fields remain in small `ui` JSONB columns while relationships and queryable fields are stored normally.
+Founder mutations require the browser header and an allowed origin. Profile, ICP and subscription writes require the owner. Global workspace import and autosave are outside the mounted RC1 API.
 
 ## Founder work flows
 
-| Method and path | Body/query | Response |
-| --- | --- | --- |
-| `GET /prospects` | filters `q`, `priority`, `status`, `sort`, `order`, `page`, `limit` | `{data,total,page,limit}` |
-| `POST /prospects` | one prospect or `{prospects:[...]}` | 201 `{created,skippedDuplicates}` |
-| `GET/PATCH/DELETE /prospects/:id` | UUID and patch fields | `{prospect}` / `{deleted:true}` |
-| `GET/POST/PATCH/DELETE /prospects/:id/decision-makers` | contact fields | `{contacts}` |
-| `PUT /prospects/:id/signals` | `{signals:[...]}` | `{signals}` |
-| `GET /outreach?limit=25&offset=0` | Optional prospect_id and status filters | Page of id, company, subject and status, with total, limit and offset |
-| `POST /outreach` | prospect_id, optional subject and body | New draft |
-| `GET /outreach/:id` | - | Content, company, contacts, replies, follow-ups, messages and timestamped observations |
-| `PATCH /outreach/:id` | subject and/or body | Save editable content; returns 409 after approval |
-| `POST /outreach/ai/generate/:id` | - | Save timestamped mock content to a draft |
-| `PATCH /outreach/:id` | `{status:"approved"}` | `{outreach}`; approval does not send |
-| `GET /dashboard`, `/activities`, `/follow-ups`, `/usage` | optional filters | resource-specific counters and records |
+Use the paths under `/api` in [OpenAPI](openapi.json). Counts, accepted submissions and customer allowance units measure different things.
 
-## Follow-up automation
-
-Apply migrations through 0018. The backend schedules a one-time reply check after original submission. An unanswered message creates one suggested follow-up. Approval enables delivery after a fresh reply check. At the final deadline an unanswered sequence becomes `completed_no_reply`, including sequences that never received approval. Development uses two configurable 60-second waits. The scheduler recovers persisted deadlines on startup and sleeps when there is no work.
-
-| Endpoint | Purpose |
+| Method and path | Contract |
 | --- | --- |
-| `GET /follow-ups?stage=1&limit=20&offset=0` | Use view=due for the review queue or view=all for the full sequence history. |
-| `GET /follow-ups/:id` | Tenant-owned sequence, original outreach, Gmail messages, replies and transition history |
-| `PATCH /follow-ups/:id` | Supply action approve, edit, pause, resume or cancel. Approve and edit accept first_body for the unsent follow-up. |
-| `GET /follow-ups/automation/status` | Worker configuration, counts and next scheduled check for the workspace |
+| `GET /dashboard?view=founder` | Workspace counts, distinct current approved qualifications, pilot metrics, submission states and active usage. |
+| `GET /dashboard?view=actions` | Owner-only counts, active entitlement and pipeline stages for review. No execution authority. |
+| `GET /pipeline` | Workspace summary plus filtered, paged rows. Confirmed meetings remain unavailable. |
+| `GET /reports` | Completed trial window only. Monthly reports remain gated. The compatibility period parameter does not override server dates. |
+| `POST /prospects/discover` | Explicit approved ICP, requested count and idempotency key. Browsing never dispatches. |
+| `GET /prospects`, `GET /leads`, `GET /decision-makers` | Scoped discovery projections. Historical rows do not confer current approval. |
+| `GET/PUT /prospects/:id/company-evidence`, `POST /prospects/:id/re-evaluate` | KI-001 development-only owner controls. Saving evidence alone never triggers evaluation. |
+| `POST /prospects/:id/decision-makers` | Requires the exact eligible evaluation and separately authorized provider capacity. |
+| `GET /outreach`, `GET /outreach/:id` | Workspace list and conversation detail with revisions and observed activity. |
+| `POST /outreach/generate` | Stable request key and selections. AI generates reviewable drafts only. |
+| `POST /outreach/revisions` | Edit, regenerate, approve, revoke or explicitly enqueue a specific revision. Enqueue requires confirm=true. |
 
-The worker rechecks the Gmail thread before delivery. An uncertain submission is reconciled against the sent message's RFC Message-ID. An unresolved reservation defers further delivery. Legacy record-only clients can still list follow_ups without a stage and update their records without an action.
+## Follow-ups and Gmail
 
-## Provider and administration routes
+Schema 46 supports two separately authorized stages. A due reminder or an approved draft alone cannot send. Workers recheck Gmail before sending and retain ambiguous submissions for reconciliation. Incoming replies stop the sequence without consuming an email unit.
 
-Hunter routes require an approved ICP, schema 9 and a configured backend key.
+| Endpoint | Contract |
+| --- | --- |
+| `GET /follow-ups`, `GET /follow-ups/:id` | Due or all sequences, stage filters, tenant-scoped details and message history. |
+| `PATCH /follow-ups/:id` | Stage and revision ID with generate, edit, approve, send, pause, resume or cancel. Generate requires a stable request ID. Send requires explicit confirmation. |
+| `GET /follow-ups/automation/status` | Workspace queue and scheduler status. |
+| `GET /mail/auth/status`, `POST /mail/auth/connect` | Check mailbox or begin session-bound OAuth. Register the exact Founder redirect `http://127.0.0.1:5173/oauth/gmail/callback`. |
+| `GET /mail/auth/callback` | Consume the single-use state and finish the owner exchange. |
+| `POST /mail/auth/disconnect` | Fence mailbox use and attempt revocation. Reconcile interrupted revocation before reuse. |
+| `POST /outreach/messages/:id/sync` | Use a stored message ID and an empty object to sync or reconcile. Manual replies require action=reply, confirm=true, eventKey, requestId and body. This route cannot enqueue initial mail. |
+| `GET /mail/track/open/:token.gif`, `GET /mail/track/click/:token/:link` | Tracking observations only. Legacy outreach tracking links use the same handlers. |
 
-| Method and path | Body | Response |
+## Separate Admin contract
+
+The following Admin inventory is historical and is not mounted by the RC1 Founder server.
+
+| Method and path | Authorization | Purpose |
 | --- | --- | --- |
-| `POST /discover` | `{domain?,filters?,limit?,offset?}` | `{companies,nextOffset,source:"Hunter"}` from Hunter discovery or domain lookup |
-| `POST /contacts/find` | `{domain}` | `{contacts,source:"Hunter",reason?}` with up to one role-matched contact |
-| `GET /integrations/status` | — | provider configuration, Gmail connection and tracking status |
-| `POST /mail/auth/connect` | — | Returns a consent URL and signed state, and sets the callback cookie. |
-| `GET /mail/auth/callback` | Query parameters from Google | Validates the browser and founder, exchanges the code and stores the encrypted refresh token. |
-| `POST /mail/auth/disconnect` | — | Clears this workspace's Gmail credential. |
-| `POST /outreach/messages/:id/sync` | `{}` or `{action:"sync"}` | Use a stored message ID to check Gmail and load recorded events. |
-| Same endpoint, send | `{action:"send",confirm:true,to,subject,body}` | Use the outreach ID. Submits the approved draft once and checks its thread. |
-| Same endpoint, reply | `{action:"reply",confirm:true,eventKey,requestId,body}` | Use the parent message ID and a stable request UUID for retries. Returns `{synced,message}`. A submitted message with `synced:false` can be checked later using its message ID. |
-| `GET /mail/track/open/:token.gif`, `GET /mail/track/click/:token/:link` | Public email callbacks | Record opens and clicks. Previously sent `/outreach/track` URLs use the same handlers. |
 | `POST /admin/auth/login` | Public credentials | Dedicated Super Admin sign-in; creates an eight-hour revocable admin session |
 | `GET /admin/auth/me` | Super Admin Bearer JWT | Validates admin identity and current database-backed session |
 | `POST /admin/auth/logout` | Super Admin Bearer JWT | Revokes the current admin session |

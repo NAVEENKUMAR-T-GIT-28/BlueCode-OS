@@ -4,11 +4,11 @@ import {icpSchema} from '../criteria.js';
 import { Router } from "express";
 import { z } from "zod";
 import { db } from "../../../infrastructure/database/supabase.js";
-import { requireAuth } from "../../../core/middleware/auth.js";
+import { requireAuth, requireFounderWrite } from "../../../core/middleware/auth.js";
 import { wrap, parse, ok, HttpError } from "../../../shared/helpers.js";
 
 const r = Router();
-r.use(requireAuth);
+r.use(requireAuth,requireFounderWrite);
 
 const current = async (startupId) =>
   ok(await db.from("icps").select("id,startup_id,name,industries,company_size,geography,roles,pain_points,exclusions,target_company_types,objective,is_approved,approved_at,created_at,updated_at").eq("startup_id", startupId)

@@ -231,6 +231,26 @@ assert.equal(leads.items[0].exact_fit_score,95);
   assert.equal(await query(`begin; ${change} set local role service_role; ${sql} rollback;`),
    [expected,expected,expected,0,0,0].join('|'),change||'actionable count');
  }
+ // Exercise the same two conflict keys as Gmail sync, on the actual submitted fixture.
+ // Roll back each timing variant so both normal follow-up stages still run.
+ const replyProbe=async sql=>(await run(sql)).replaceAll('\r\n','\n');
+ const observeReply=`
+   insert into mail_observations(message_id,event_key,kind,provider_message_id)
+    values('${payload.claim}','incoming-1','REPLIED','incoming-1')
+    on conflict(message_id,event_key) do nothing;
+   insert into outreach_replies(startup_id,outreach_id,provider_message_id,body,intent)
+    values('${sid}','${changed.id}','incoming-1','Thanks','positive')
+    on conflict(startup_id,provider_message_id) do nothing;
+   update outreach set status='replied' where startup_id='${sid}' and id='${changed.id}';`;
+ const stopped=`select status='replied' and lease_id is null and lease_until is null and not followup_actionable(f)
+   and (select count(*) from mail_observations where message_id='${payload.claim}' and kind='REPLIED')=1
+   and (select count(*) from outreach_replies where startup_id='${sid}' and outreach_id='${changed.id}')=1
+   and (email_overview(${identity},'dashboard')#>>'{counts,followUpsDue}')='0'
+   and (founder_pipeline_counts('${sid}')->>'followUpsNeeded')='0'
+   from followup_sequences f where ${whereSeq};`;
+ assert.equal(await replyProbe(`begin;${observeReply}${observeReply}${stopped}
+   select (founder_report('${sid}',now()-interval '1 hour',now()+interval '1 second')->>'replies')='1';
+   rollback;`),'t\nt');
  const otherWorkspace=randomUUID(),otherOwner=randomUUID();
  await run(`insert into startups(id,company_name,product,problem_solved,setup_complete)
   values('${otherWorkspace}','Other workspace','Fixture','Only',true);
@@ -296,9 +316,26 @@ assert.equal(leads.items[0].exact_fit_score,95);
   await run(`update followup_sequences set lease_id='${lease}',lease_until=now()+interval '1 minute' where id='${seq}';`);
   const p={...payload,claim:randomUUID(),token:randomUUID(),lease,revision:revisionId,body:'Reminder',thread:'thread',header:'<original@example.invalid>'};
   const step=(action,data)=>run(`select followup_dispatch(${identity},'${seq}','${action}',${json(data)});`);
+  const operation='mail:'+revisionId;
+  assert.equal(await replyProbe(`begin;${observeReply}${stopped}
+   select send_revision is null and not approved and exists(select from usage_events
+     where startup_id='${sid}' and operation_key='${operation}' and outcome='failed' and units=0)
+     from followup_sequences where ${whereSeq};rollback;`),'t\nt','reply after lease releases only unclaimed reservation');
   assert.equal(await step('claim',{...p,lease:randomUUID()}),'blocked');
   assert.equal(await step('claim',p),'claimed');
   assert.equal(await step('claim',p),'blocked');
+  const settled={...proof,claim:p.claim,gmail_id:'late'+stage};
+  const dispatchSql=(action,data)=>`select followup_dispatch(${identity},'${seq}','${action}',${json(data)});`;
+  assert.equal(await replyProbe(`begin;${observeReply}${stopped}
+    ${dispatchSql('claim',p)}
+    ${dispatchSql('uncertain',{claim:p.claim})}
+    select outcome from usage_events where startup_id='${sid}' and operation_key='${operation}';
+    ${dispatchSql('confirmed',settled)}${dispatchSql('confirmed',settled)}
+    ${stopped}
+    select count(*)=1 and sum(units)=1 from usage_events where startup_id='${sid}'
+      and operation_key='${operation}' and outcome='confirmed';rollback;`),
+    ['t','blocked','settled','uncertain','settled','duplicate','t','t'].join('\n'));
+  console.log('PASS',database,'stage',stage,'duplicate sync, reply before/after claim, uncertain hold and late settlement');
   if(stage===1){
    const pause=`update followup_sequences set status='paused',approved=false,send_revision=null,
     lease_id=null,lease_until=null,retry_at=null,last_error='Rejected'

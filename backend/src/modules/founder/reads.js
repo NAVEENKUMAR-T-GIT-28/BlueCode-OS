@@ -2,7 +2,7 @@ import {Router} from 'express';
 import { z } from 'zod';
 import { db } from '../../infrastructure/database/supabase.js';
 import { wrap,parse,ok,HttpError } from '../../shared/helpers.js';
-import { requireAuth } from '../../core/middleware/auth.js';
+import { requireAuth, requireRole } from '../../core/middleware/auth.js';
 import { UUID,prospectToUi } from '../workspace/shared/workspaceMap.js';
 import { subscription } from './profile.js';
 import { dashboardDiscoveryOptions, dashboardPriority } from './dashboard.js';
@@ -36,10 +36,18 @@ async function resolve(sid,ref){
 export function mountReads(router,projection){
   function get(path,handler,projected=false){
     if(router===analytics&&!['/dashboard','/reports','/pipeline'].includes(path))return;
-    router.get(path,...(projected?[projection]:[]),requireAuth,wrap(async(req,res)=>res.json(await handler(req.user.startupId,req))));
+    router.get(path,...(projected?[projection]:[]),requireAuth,...(router===analytics?[requireRole('owner')]:[]),wrap(async(req,res)=>res.json(await handler(req.user.startupId,req))));
   }
   get('/dashboard',async(sid,req)=>{
     const actor=req.user.id;
+    if(req.query.view==='actions'){
+      // Match the actionable pipeline rather than treating every high score as a contact.
+      const [overview,pipeline]=await Promise.all([
+        db.rpc('email_overview',{sid,actor,kind:'dashboard'}).then(ok),
+        db.rpc('founder_pipeline_counts',{p_startup:sid}).then(ok)
+      ]);
+      return {counts:overview.counts,active:overview.usage?.active===true,stages:pipeline.stages};
+    }
     const [overview,leads,activities,subscription]=await Promise.all([
       db.rpc('email_overview',{sid,actor,kind:'dashboard'}).then(ok),
       db.rpc('read_discovery',{sid,actor,options:dashboardDiscoveryOptions(process.env.NODE_ENV)}).then(ok),

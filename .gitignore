@@ -11,6 +11,14 @@ out/
 # Environment and secrets
 .env
 .env.*
+*.env
+*.env.*
+*.bak
+*.backup
+*.dump
+*.pem
+*.p12
+*.pfx
 !.env.example
 !.env.local.example
 

@@ -14,7 +14,19 @@
     "/api/dashboard": {
       "get": {
         "summary": "Read workspace dashboard",
-        "parameters": [],
+        "parameters": [
+          {
+            "name": "view",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "founder",
+                "actions"
+              ]
+            }
+          }
+        ],
         "security": [
           {
             "accessCookie": []
@@ -27,13 +39,58 @@
           "default": {
             "description": "Request rejected"
           }
-        }
+        },
+        "description": "Founder overview. The actions view returns only counts, active entitlement and pipeline stages for review. It does not authorize execution."
       }
     },
     "/api/pipeline": {
       "get": {
         "summary": "Read workspace pipeline",
-        "parameters": [],
+        "parameters": [
+          {
+            "name": "filter",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "all",
+                "positive",
+                "booking",
+                "booked",
+                "contacted",
+                "followup"
+              ]
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100000,
+              "default": 1
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 25
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "maxLength": 200
+            }
+          }
+        ],
         "security": [
           {
             "accessCookie": []
@@ -52,7 +109,29 @@
     "/api/reports": {
       "get": {
         "summary": "Read workspace reports",
-        "parameters": [],
+        "parameters": [
+          {
+            "name": "type",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "pilot",
+                "monthly"
+              ]
+            }
+          },
+          {
+            "name": "period",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 90,
+              "default": 30
+            }
+          }
+        ],
         "security": [
           {
             "accessCookie": []
@@ -65,13 +144,56 @@
           "default": {
             "description": "Request rejected"
           }
-        }
+        },
+        "description": "Compatibility period is validated but never selects a custom date range. Server gates the completed trial window. Paid monthly reports remain unavailable."
       }
     },
     "/api/follow-ups": {
       "get": {
         "summary": "List follow-up stages",
-        "parameters": [],
+        "parameters": [
+          {
+            "name": "stage",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "enum": [
+                1,
+                2
+              ]
+            }
+          },
+          {
+            "name": "view",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "all",
+                "due"
+              ]
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0
+            }
+          }
+        ],
         "security": [
           {
             "accessCookie": []
@@ -178,7 +300,6 @@
                     "enum": [
                       "generate",
                       "edit",
-                      "regenerate",
                       "approve",
                       "send",
                       "pause",
@@ -187,22 +308,88 @@
                     ]
                   },
                   "stage": {
-                    "type": "integer"
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 2
                   },
                   "revisionId": {
                     "type": "string",
-                    "nullable": true
+                    "nullable": true,
+                    "format": "uuid"
                   },
                   "body": {
-                    "type": "string"
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 10000
                   },
                   "requestId": {
-                    "type": "string"
+                    "type": "string",
+                    "format": "uuid"
                   },
                   "confirm": {
-                    "type": "boolean"
+                    "type": "boolean",
+                    "enum": [
+                      true
+                    ]
                   }
-                }
+                },
+                "additionalProperties": false,
+                "oneOf": [
+                  {
+                    "properties": {
+                      "action": {
+                        "enum": [
+                          "generate"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "action",
+                      "requestId"
+                    ]
+                  },
+                  {
+                    "properties": {
+                      "action": {
+                        "enum": [
+                          "edit"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "action",
+                      "body"
+                    ]
+                  },
+                  {
+                    "properties": {
+                      "action": {
+                        "enum": [
+                          "send"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "action",
+                      "confirm"
+                    ]
+                  },
+                  {
+                    "properties": {
+                      "action": {
+                        "enum": [
+                          "approve",
+                          "pause",
+                          "resume",
+                          "cancel"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "action"
+                    ]
+                  }
+                ]
               }
             }
           }
@@ -315,29 +502,54 @@
                       "required": [
                         "evaluationId",
                         "contactId"
-                      ]
+                      ],
+                      "additionalProperties": false
                     }
                   },
                   "tone": {
-                    "type": "string"
+                    "type": "string",
+                    "enum": [
+                      "professional",
+                      "conversational",
+                      "friendly",
+                      "direct"
+                    ]
                   },
                   "instructions": {
-                    "type": "string"
+                    "type": "string",
+                    "maxLength": 1500
                   },
                   "template": {
-                    "type": "string"
+                    "type": "string",
+                    "enum": [
+                      "default",
+                      "product introduction",
+                      "problem–solution",
+                      "custom"
+                    ]
                   },
                   "length": {
-                    "type": "string"
+                    "type": "string",
+                    "enum": [
+                      "short",
+                      "standard",
+                      "detailed"
+                    ]
                   },
                   "callToAction": {
-                    "type": "string"
+                    "type": "string",
+                    "enum": [
+                      "discovery_conversation",
+                      "reply",
+                      "booking"
+                    ]
                   }
                 },
                 "required": [
                   "requestKey",
                   "selections"
-                ]
+                ],
+                "additionalProperties": false
               }
             }
           }
@@ -405,18 +617,99 @@
                     ]
                   },
                   "subject": {
-                    "type": "string"
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
                   },
                   "body": {
-                    "type": "string"
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 20000
                   },
                   "confirm": {
-                    "type": "boolean"
+                    "type": "boolean",
+                    "enum": [
+                      true
+                    ]
                   }
                 },
                 "required": [
                   "revisionId",
                   "action"
+                ],
+                "additionalProperties": false,
+                "oneOf": [
+                  {
+                    "properties": {
+                      "action": {
+                        "enum": [
+                          "regenerate"
+                        ]
+                      },
+                      "outreachId": {},
+                      "requestId": {},
+                      "revisionId": {}
+                    },
+                    "required": [
+                      "action",
+                      "outreachId",
+                      "requestId"
+                    ],
+                    "additionalProperties": false,
+                    "type": "object"
+                  },
+                  {
+                    "properties": {
+                      "action": {
+                        "enum": [
+                          "edit"
+                        ]
+                      },
+                      "subject": {},
+                      "body": {},
+                      "revisionId": {}
+                    },
+                    "required": [
+                      "action",
+                      "subject",
+                      "body"
+                    ],
+                    "additionalProperties": false,
+                    "type": "object"
+                  },
+                  {
+                    "properties": {
+                      "action": {
+                        "enum": [
+                          "enqueue"
+                        ]
+                      },
+                      "confirm": {},
+                      "revisionId": {}
+                    },
+                    "required": [
+                      "action",
+                      "confirm"
+                    ],
+                    "additionalProperties": false,
+                    "type": "object"
+                  },
+                  {
+                    "properties": {
+                      "action": {
+                        "enum": [
+                          "approve",
+                          "revoke"
+                        ]
+                      },
+                      "revisionId": {}
+                    },
+                    "required": [
+                      "action"
+                    ],
+                    "additionalProperties": false,
+                    "type": "object"
+                  }
                 ]
               }
             }
@@ -469,23 +762,47 @@
                 "type": "object",
                 "properties": {
                   "action": {
-                    "type": "string"
+                    "type": "string",
+                    "enum": [
+                      "reply"
+                    ]
                   },
                   "confirm": {
-                    "type": "boolean"
+                    "type": "boolean",
+                    "enum": [
+                      true
+                    ]
                   },
                   "body": {
-                    "type": "string"
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 10000
                   },
                   "eventKey": {
-                    "type": "string"
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
                   },
                   "requestId": {
                     "type": "string",
                     "format": "uuid"
                   }
                 },
-                "required": []
+                "additionalProperties": false,
+                "oneOf": [
+                  {
+                    "maxProperties": 0
+                  },
+                  {
+                    "required": [
+                      "action",
+                      "confirm",
+                      "body",
+                      "eventKey",
+                      "requestId"
+                    ]
+                  }
+                ]
               }
             }
           }
@@ -2295,6 +2612,17 @@
               "type": "string"
             },
             "description": "Browser supplies an allowed origin. For Scalar mutations add the exact backend origin to CORS_ORIGINS."
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "bluecode-browser"
+              ]
+            }
           }
         ],
         "requestBody": {
@@ -2568,6 +2896,17 @@
               "type": "string"
             },
             "description": "Browser supplies an allowed origin. For Scalar mutations add the exact backend origin to CORS_ORIGINS."
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "bluecode-browser"
+              ]
+            }
           }
         ],
         "requestBody": {
@@ -2889,6 +3228,17 @@
               "type": "string"
             },
             "description": "Browser supplies an allowed origin. For Scalar mutations add the exact backend origin to CORS_ORIGINS."
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "bluecode-browser"
+              ]
+            }
           }
         ],
         "requestBody": {
@@ -3064,6 +3414,17 @@
               "type": "string"
             },
             "description": "Browser supplies an allowed origin. For Scalar mutations add the exact backend origin to CORS_ORIGINS."
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "bluecode-browser"
+              ]
+            }
           }
         ],
         "requestBody": {
@@ -3183,6 +3544,17 @@
               "type": "string"
             },
             "description": "Browser supplies an allowed origin. For Scalar mutations add the exact backend origin to CORS_ORIGINS."
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "bluecode-browser"
+              ]
+            }
           }
         ]
       }
@@ -3285,6 +3657,17 @@
               "type": "string"
             },
             "description": "Browser supplies an allowed origin. For Scalar mutations add the exact backend origin to CORS_ORIGINS."
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "bluecode-browser"
+              ]
+            }
           }
         ]
       }
@@ -3490,6 +3873,17 @@
               "type": "string"
             },
             "description": "Browser supplies an allowed origin. For Scalar mutations add the exact backend origin to CORS_ORIGINS."
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "bluecode-browser"
+              ]
+            }
           }
         ]
       }
@@ -3798,6 +4192,17 @@
               "type": "string"
             },
             "description": "Browser supplies an allowed origin. For Scalar mutations add the exact backend origin to CORS_ORIGINS."
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "bluecode-browser"
+              ]
+            }
           }
         ]
       }
@@ -3828,6 +4233,17 @@
               "type": "string"
             },
             "description": "Browser supplies an allowed origin. For Scalar mutations add the exact backend origin to CORS_ORIGINS."
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "bluecode-browser"
+              ]
+            }
           }
         ]
       }
@@ -4165,6 +4581,17 @@
               "type": "string"
             },
             "description": "Browser supplies an allowed origin. For Scalar mutations add the exact backend origin to CORS_ORIGINS."
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "bluecode-browser"
+              ]
+            }
           }
         ],
         "requestBody": {
@@ -4348,6 +4775,17 @@
             "schema": {
               "type": "string",
               "format": "uuid"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "bluecode-browser"
+              ]
             }
           }
         ],
@@ -4545,6 +4983,17 @@
             "schema": {
               "type": "string",
               "format": "uuid"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "bluecode-browser"
+              ]
             }
           }
         ],
@@ -6086,6 +6535,210 @@
             }
           }
         ]
+      }
+    },
+    "/api/prospects/{id}/company-evidence": {
+      "get": {
+        "summary": "Read staged Founder evidence and version (development only)",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "security": [
+          {
+            "accessCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Founder request"
+          },
+          "default": {
+            "description": "Request rejected or unconfirmed"
+          }
+        }
+      },
+      "put": {
+        "summary": "Stage at least one Founder fact with a public HTTPS citation (development only)",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "bluecode-browser"
+              ]
+            }
+          }
+        ],
+        "security": [
+          {
+            "accessCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Founder request"
+          },
+          "default": {
+            "description": "Request rejected or unconfirmed"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "version": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 80
+                  },
+                  "input": {
+                    "type": "object",
+                    "properties": {
+                      "sourceUrl": {
+                        "type": "string",
+                        "format": "uri",
+                        "pattern": "^https://",
+                        "maxLength": 2048
+                      },
+                      "industry": {
+                        "type": "string",
+                        "maxLength": 200,
+                        "nullable": true
+                      },
+                      "location": {
+                        "type": "string",
+                        "maxLength": 200,
+                        "nullable": true
+                      },
+                      "company_size": {
+                        "type": "string",
+                        "maxLength": 200,
+                        "nullable": true
+                      },
+                      "company_type": {
+                        "type": "string",
+                        "maxLength": 200,
+                        "nullable": true
+                      },
+                      "description": {
+                        "type": "string",
+                        "maxLength": 1200,
+                        "nullable": true
+                      }
+                    },
+                    "required": [
+                      "sourceUrl"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "required": [
+                  "version",
+                  "input"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/prospects/{id}/re-evaluate": {
+      "post": {
+        "summary": "Request eligible insufficient-data recovery on the approved revision (development only)",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "bluecode-browser"
+              ]
+            }
+          }
+        ],
+        "security": [
+          {
+            "accessCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Founder request"
+          },
+          "default": {
+            "description": "Request rejected or unconfirmed"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "icpId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "previousId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "suppliedAt": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "revision": {
+                    "type": "string",
+                    "format": "date-time"
+                  }
+                },
+                "required": [
+                  "icpId",
+                  "previousId",
+                  "suppliedAt",
+                  "revision"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
       }
     }
   },
