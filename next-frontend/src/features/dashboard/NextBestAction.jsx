@@ -37,7 +37,7 @@ export default function NextBestAction() {
 
   return (
     <div className="next-best-action-page">
-      {!readEnabled&&<p role="status">Passive mode — workspace metrics unavailable.</p>}
+      {!readEnabled&&<p role="status">Workspace metrics unavailable.</p>}
       <PageHeader
         eyebrow="RECOMMENDED NEXT STEP"
         title="Next Best Action"

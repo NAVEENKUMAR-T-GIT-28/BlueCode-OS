@@ -2,7 +2,7 @@
 import {createContext,useContext,useEffect,useMemo,useSyncExternalStore} from 'react';
 import {SessionQueryProvider} from '../../shared/query/SessionQueryProvider.jsx';
 import {createAuthLifecycle} from './session-lifecycle.js';
-import {restrictedCapabilities,restrictedBrowserOptions,browserMode} from '../../config/restricted-browser.js';
+import {restrictedCapabilities,restrictedBrowserOptions,liveBrowserOptions,browserMode} from '../../config/restricted-browser.js';
 import {fixtureBrowserOptions} from '../../config/fixture-browser.js';
 import {session} from '../../shared/api/session.js';
 const Context=createContext(null);
@@ -13,9 +13,9 @@ const passiveController=createAuthLifecycle();
 let browserController;
 export function AuthProvider({children,controller=passiveController}) {
   const mode=browserMode({restricted:process.env.NEXT_PUBLIC_BLUECODE_RESTRICTED,
-    fixture:process.env.NEXT_PUBLIC_BLUECODE_FIXTURE,development:process.env.NODE_ENV==='development'});
+    fixture:process.env.NEXT_PUBLIC_BLUECODE_FIXTURE,live:process.env.NEXT_PUBLIC_BLUECODE_LIVE,development:process.env.NODE_ENV==='development'});
   if(mode!=='passive' && typeof window!=='undefined' && controller===passiveController){
-    const options=mode==='restricted-local'?restrictedBrowserOptions:fixtureBrowserOptions;
+    const options=mode==='restricted-local'?restrictedBrowserOptions:mode==='live'?liveBrowserOptions:fixtureBrowserOptions;
     browserController??=createAuthLifecycle(options(window.location.origin,window.fetch.bind(window)));
     controller=browserController;
   }

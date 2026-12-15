@@ -11,6 +11,7 @@ export function executionMode({mode='passive',base,fixtureFetch,localFetch,autho
     if(base!==undefined&&base!==API_BASE&&base!==FIXTURE_API_BASE) throw Error('Unexpected API base');
     return Object.freeze({mode,base:base??API_BASE,fetcher:fixtureFetch});
   }
+  if(mode==='live'&&base===API_BASE&&typeof localFetch==='function'&&authorization==='full-local-development'&&fixtureFetch===undefined) return Object.freeze({mode,base,fetcher:localFetch});
   if(mode==='restricted-local'&&base===API_BASE&&typeof localFetch==='function'&&authorization==='read-only-local-test'&&fixtureFetch===undefined) {
     return Object.freeze({mode,base,fetcher(url,options){
       const target=new URL(url);

@@ -38,7 +38,7 @@ export default function Dashboard() {
     { label: "Approve outreach drafts", detail: "Review before any real sending", done: false, to: "/outreach", icon: Mail }
   ];
   return <div className="dashboard-redesign">
-    {!readEnabled&&<p role="status" className="workspace-passive-notice"><Info size={16} aria-hidden="true"/>Passive mode — workspace metrics unavailable.</p>}
+    {!readEnabled&&<p role="status" className="workspace-passive-notice"><Info size={16} aria-hidden="true"/>Workspace metrics unavailable.</p>}
     <PageHeader eyebrow="FOUNDER WORKSPACE" title={`Welcome, ${account?.name?.trim() || "Founder"}.`} description={data.subscription ? [state.startup?.companyName,data.subscription.plan_code+" · "+data.subscription.status,state.bookingUrl && "Booking link saved"].filter(Boolean).join(" · ") : "A clear view of who to focus on, why it matters, and what to do next."} action={<Link className="button button-primary" href="/prospects"><Sparkles size={16} /> Explore prospects</Link>} />
     {subscription.data?.trialEligible&&!subscription.data.trialOfferDismissed&&<section className="panel">
       <h2>Start your 15-day trial</h2>

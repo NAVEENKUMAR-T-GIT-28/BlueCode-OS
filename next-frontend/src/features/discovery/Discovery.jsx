@@ -247,7 +247,7 @@ function DiscoveryContent({view,id}){
  return <div className="prospects-page discovery-page">
   {heading}
   {history&&<Link className="button button-secondary" href={'/prospects'+(icpId?'?'+new URLSearchParams({icpId}):'')}>Back to prospects</Link>}
-  {!liveApiEnabled&&<p role="status">{list.enabled?'Saved results are available. Provider operations remain locked.':'Passive mode — saved results and provider operations are unavailable.'}</p>}
+  {!liveApiEnabled&&<p role="status">{list.enabled?'Saved results are available. Provider operations remain locked.':'Saved results and provider operations are unavailable.'}</p>}
   {profiles.error&&<RequestNotice request={profiles} label="ICP profiles"/>}
   {localLive&&prospects&&<div className="info-strip"><Target size={18}/><p>
    {providers.error?'Could not check provider readiness. Refresh the page.':providers.loading?'Checking Hunter…':hunter==='ready'?

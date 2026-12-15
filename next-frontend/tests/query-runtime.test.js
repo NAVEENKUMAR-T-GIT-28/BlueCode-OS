@@ -21,3 +21,10 @@ test('runtime invalidation marks only affected keys and rejects replacement sess
 test('fixture logout and same-owner login replace scope and reject old read',async()=>{
  let release,started;const ready=new Promise(r=>{started=r;});const gate=new Promise(r=>{release=r;});const c=createAuthLifecycle({mode:'fixture',fixtureFetch:async(url)=>{const p=url.pathname;if(p.endsWith('/auth/me'))return new Response(JSON.stringify(identity('a')));if(p.endsWith('/auth/logout'))return new Response(JSON.stringify({loggedOut:true}));if(p.endsWith('/auth/login'))return new Response('{}');started();await gate;return new Response(JSON.stringify({private:true}));}});const a=client(),b=client();try{await c.restore();const before={...c.snapshot(),read:c.read};const pending=a.fetchQuery(readOptions(before,'/dashboard'));const rejected=assert.rejects(pending);await ready;await c.logout();await c.login('fixture@example.invalid','fixture');assert.notEqual(cacheScope(c.snapshot()),cacheScope(before));await retireCache(a);release();await rejected;assert.equal(a.getQueryData(key),undefined);assert.equal(b.getQueryData(key),undefined);}finally{release();a.clear();b.clear();c.dispose();}
 });
+test('catalog reads share a fresh cache while mutable reads revalidate',async()=>{
+ const a=client();let calls=0;const owner={...auth('a'),read:async()=>++calls};try{
+ const plans=readOptions(owner,'/subscriptions/plans');await Promise.all([a.fetchQuery(plans),a.fetchQuery(plans)]);await a.fetchQuery(plans);assert.equal(calls,1);
+ const dashboard=readOptions(owner,'/dashboard');await a.fetchQuery(dashboard);await a.fetchQuery(dashboard);assert.equal(calls,3);
+ await retireCache(a);assert.equal(a.getQueryData(plans.queryKey),undefined);
+ }finally{a.clear();}
+});

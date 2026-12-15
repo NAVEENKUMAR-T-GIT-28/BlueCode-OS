@@ -115,7 +115,7 @@ export default function Pipeline() {
         <Activity size={18} />
 
         <div>
-          <strong>Passive workspace · No live data</strong>
+          <strong>Workspace metrics unavailable</strong>
           <span>
             Hunter, AI, email, and calendar connections are
             not connected. Metrics are unavailable.

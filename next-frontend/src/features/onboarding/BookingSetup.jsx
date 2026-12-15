@@ -68,7 +68,7 @@ export default function BookingSetup() {
             </div>
           </div>
 
-          {auth.passive && <p role="status">Passive mode — booking saves and onboarding completion are disabled.</p>}
+          {auth.passive && <p role="status">Booking saves and onboarding completion are currently unavailable.</p>}
           <form onSubmit={submit} className="booking-clean-form">
             <label className="booking-clean-label" htmlFor="booking-url">Public booking URL</label>
             <div className="input-with-icon booking-clean-input">

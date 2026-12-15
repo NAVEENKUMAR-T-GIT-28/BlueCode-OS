@@ -237,11 +237,11 @@ export default function Outreach() {
     action={<div className="email-editor-actions">
     <button type="button" className="button button-primary" ref={generationTrigger} aria-haspopup="dialog" aria-expanded={generationOpen} aria-controls="outreach-generation" onClick={()=>setGenerationOpen(true)}>Generate drafts</button>
 </div>}/>
-    {!liveApiEnabled&&<p role="status">{list.enabled?"Saved conversations are available. Delivery and Gmail operations are locked.":"Passive mode — outreach and Gmail operations are disabled."}</p>}
+    {!liveApiEnabled&&<p role="status">{list.enabled?"Saved conversations are available. Delivery and Gmail operations are locked.":"Outreach and Gmail operations are unavailable."}</p>}
     <p className="field-help">Campaign scheduling is unavailable. Each draft requires individual approval and send authorization.</p>
     {deliveryBlocked&&<p role="status">Local delivery, replies and Gmail synchronization are locked.</p>}
     <details className="panel bc-mailbox-panel">
-      <summary><strong>Gmail mailbox</strong><span>{!mailboxRequest.enabled?'Passive review':!mailbox?'Status unavailable':mailbox.connected?'Connected':mailbox.status==='reauthorization_required'?'Reauthorization required':'Not connected'}</span></summary>
+      <summary><strong>Gmail mailbox</strong><span>{!mailboxRequest.enabled?'Status unavailable':!mailbox?'Status unavailable':mailbox.connected?'Connected':mailbox.status==='reauthorization_required'?'Reauthorization required':'Not connected'}</span></summary>
       <div className="bc-mailbox-content">
         {mailboxRequest.error&&<p role="alert">Mailbox status unavailable. <button onClick={mailboxRequest.retry}>Retry</button></p>}
         {mailbox?.connected && <p>{mailbox.email || 'Mailbox address unavailable'}</p>}

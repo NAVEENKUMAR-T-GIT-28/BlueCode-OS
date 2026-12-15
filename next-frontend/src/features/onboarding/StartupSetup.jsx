@@ -137,7 +137,7 @@ function StartupForm({startup,account}) {
         <div className="document-list">
           <p className="document-empty">Document uploads and portfolio links are deferred during onboarding.</p>
         </div>
-        {typeof auth.updateStartup!=="function" && <p role="status">Passive mode: saving is disabled.</p>}
+        {typeof auth.updateStartup!=="function" && <p role="status">Saving is currently unavailable.</p>}
         {fileError && <p className="file-error" role="alert">{fileError}</p>}
         <div className="form-note"><Check size={16} /> Continue without adding documents or portfolio links.</div>
         <div className="form-actions">
