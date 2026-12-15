@@ -1,0 +1,66 @@
+﻿method,path,summary,tags,runtime caveat
+GET,/api/dashboard,Read workspace dashboard,,verify mounted route
+GET,/api/pipeline,Read workspace pipeline,,verify mounted route
+GET,/api/reports,Read workspace reports,,verify mounted route
+GET,/api/follow-ups,List follow-up stages,,verify mounted route
+GET,/api/follow-ups/automation/status,Read queue timing,,verify mounted route
+GET,/api/follow-ups/{id},Read sent history and sequence,,verify mounted route
+PATCH,/api/follow-ups/{id},Manage current revision or authorize a follow-up,,verify mounted route
+GET,/api/outreach,List workspace drafts,,verify mounted route
+GET,/api/outreach/{id},Review draft revisions and message history,,verify mounted route
+POST,/api/outreach/generate,Generate one to ten drafts,,verify mounted route
+POST,/api/outreach/revisions,"Edit, regenerate, approve, revoke or explicitly send a revision",,verify mounted route
+POST,/api/outreach/messages/{id}/sync,Synchronize a thread or explicitly reply,,verify mounted route
+GET,/api/mail/track/open/{token}.gif,Observe pixel load,,verify mounted route
+GET,/api/mail/track/click/{token}/{link},Redirect stored link,,verify mounted route
+GET,/api/outreach/track/open/{token}.gif,Observe pixel load,,verify mounted route
+GET,/api/outreach/track/click/{token}/{link},Redirect stored link,,verify mounted route
+GET,/api/health,Service health,Core,verify mounted route
+GET,/api/ready,Database readiness,Core,verify mounted route
+POST,/api/auth/register,Register Founder,Identity,verify mounted route
+POST,/api/auth/forgot-password,Request password recovery,Identity,verify mounted route
+POST,/api/auth/verify-otp,Verify recovery OTP,Identity,verify mounted route
+POST,/api/auth/reset-password,Reset password and revoke sessions,Identity,verify mounted route
+POST,/api/auth/login,Login,Identity,verify mounted route
+GET,/api/auth/me,Current Founder,Identity,verify mounted route
+POST,/api/auth/refresh,Rotate refresh session,Identity,verify mounted route
+POST,/api/auth/logout,Revoke session and clear cookies,Identity,verify mounted route
+GET,/api/startup,Read startup,Onboarding,verify mounted route
+PATCH,/api/startup,Update startup,Onboarding,verify mounted route
+GET,/api/settings,Read settings,Onboarding,verify mounted route
+PATCH,/api/settings,Update settings,Onboarding,verify mounted route
+GET,/api/icp,Read current ICP,ICP,verify mounted route
+PUT,/api/icp,Save current ICP,ICP,verify mounted route
+POST,/api/icp/approve,Approve reviewed ICP,ICP,verify mounted route
+POST,/api/onboarding/complete,Complete onboarding,Onboarding,verify mounted route
+POST,/api/onboarding/dismiss-trial,Dismiss trial offer,Onboarding,verify mounted route
+GET,/api/subscriptions/current,Current subscription,Subscription,verify mounted route
+POST,/api/subscriptions/claim-trial,Explicitly claim trial,Subscription,verify mounted route
+GET,/api/subscriptions/plans,Public plan catalog,Subscription,verify mounted route
+GET,/api/subscriptions/history,Subscription history,Subscription,verify mounted route
+POST,/api/subscriptions/cancel,Cancel active trial,Subscription,verify mounted route
+POST,/api/billing/checkout,Disabled payment checkout,Subscription,verify mounted route
+GET,/api/subscriptions/usage,Current period allowance usage,Subscription,verify mounted route
+GET,/api/icp/profiles,List workspace ICP profiles,ICP,verify mounted route
+POST,/api/icp/profiles,Create ICP profile,ICP,verify mounted route
+PUT,/api/icp/profiles/{id},Edit selected ICP profile,ICP,verify mounted route
+POST,/api/icp/profiles/{id}/approve,Approve selected ICP revision,ICP,verify mounted route
+POST,/api/prospects/discover,Queue approved ICP search,Discovery,verify mounted route
+GET,/api/prospects/discovery-jobs/{id},Read stored progress,Discovery,verify mounted route
+POST,/api/prospects/discovery-jobs/{id}/cancel,Cancel undispatched work,Discovery,verify mounted route
+GET,/api/prospects,List persisted companies,Discovery,verify mounted route
+GET,/api/prospects/{id},Company by prospect ID,Discovery,verify mounted route
+GET,/api/prospects/{id}/intelligence,History by prospect ID,Discovery,verify mounted route
+POST,/api/prospects/{id}/decision-makers,Request one evaluation-bound Hunter Domain Search,Discovery,verify mounted route
+GET,/api/prospects/{id}/decision-makers,Eligible company contacts,Discovery,verify mounted route
+GET,/api/leads,Qualified evaluations,Discovery,verify mounted route
+GET,/api/leads/{id},Lead by evaluation ID,Discovery,verify mounted route
+GET,/api/decision-makers,Companies with contacts,Discovery,verify mounted route
+PATCH,/api/decision-makers/{id},Choose primary contact,Discovery,verify mounted route
+GET,/api/mail/auth/status,Read Gmail mailbox status,Gmail,verify mounted route
+POST,/api/mail/auth/connect,Start Gmail OAuth,Gmail,verify mounted route
+GET,/api/mail/auth/callback,Complete Gmail OAuth,Gmail,verify mounted route
+POST,/api/mail/auth/disconnect,Disconnect Gmail and request Google revocation once,Gmail,verify mounted route
+GET,/api/prospects/{id}/company-evidence,Read staged Founder evidence and version (development only),,verify mounted route
+PUT,/api/prospects/{id}/company-evidence,Stage at least one Founder fact with a public HTTPS citation (development only),,verify mounted route
+POST,/api/prospects/{id}/re-evaluate,Request eligible insufficient-data recovery on the approved revision (development only),,verify mounted route

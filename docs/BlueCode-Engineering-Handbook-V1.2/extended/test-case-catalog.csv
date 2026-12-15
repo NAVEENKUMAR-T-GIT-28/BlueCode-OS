@@ -1,0 +1,302 @@
+source,line,declared_test_title
+backend/tests/ai-engine.test.js,70,lost dispatch acknowledgement cannot call a provider or finish the business evaluation
+backend/tests/ai-engine.test.js,81,lost evaluation save acknowledgement retains settled tokens and cannot repeat inference
+backend/tests/ai-engine.test.js,104,"registered fit binds tenant, actor and prompt version and settles only actual AI usage"
+backend/tests/ai-engine.test.js,115,"retired engine, disabled workflows, invalid identities and injected context never dispatch"
+backend/tests/ai-engine.test.js,127,"production, mock provider and invalid flags fail closed, diagnostic readiness is unbilled"
+backend/tests/ai-engine.test.js,141,"accounting absence, errors, denial and limits never fall back"
+backend/tests/ai-engine.test.js,156,concurrent duplicates dispatch once and replay is blocked by the ledger
+backend/tests/ai-engine.test.js,166,invalid structured output retains actual tokens without business acceptance
+backend/tests/ai-engine.test.js,172,HTTP failure never falls back and retains reported usage without accepting output
+backend/tests/ai-engine.test.js,186,unknown transport usage stays uncertain and partial counts survive
+backend/tests/ai-engine.test.js,201,"interrupted reservation, aborted provider and configured deadline never retry"
+backend/tests/ai-engine.test.js,221,lost settlement acknowledgement preserves receipt and does not replay
+backend/tests/ai-foundation.test.js,11,"defaults, strict flags and invalid optional settings are isolated"
+backend/tests/ai-foundation.test.js,29,"production rejects real and mock selection, even with valid options"
+backend/tests/ai-foundation.test.js,46,development mock is offline and deterministic
+backend/tests/ai-foundation.test.js,54,health validates tags and distinguishes missing models
+backend/tests/ai-foundation.test.js,67,"record usage before validation or draft persistence, including failed HTTP responses"
+backend/tests/ai-observability.test.js,9,a stalled exporter aborts at its configured deadline
+backend/tests/ai-observability.test.js,18,"correlates metadata and omits content, raw identity, credentials and unknown counters"
+backend/tests/ai-observability.test.js,32,"disabled, rejected and unavailable exports are isolated"
+backend/tests/ai-runtime-accounting.test.js,6,reservation binds server identity and metadata
+backend/tests/ai-runtime-accounting.test.js,7,duplicate and entitlement fail closed
+backend/tests/ai-runtime-accounting.test.js,8,settlement preserves unknown tokens and excludes private content
+backend/tests/ai-runtime-accounting.test.js,9,lost RPC response is sanitized and never retried
+backend/tests/ai-runtime-accounting.test.js,11,retrieval binds identity and never calls settlement or dispatch
+backend/tests/ai-runtime-accounting.test.js,15,retrieval states and malformed responses fail closed
+backend/tests/ai-runtime-accounting.test.js,20,retrieval rejects invalid execution identifiers before RPC and sanitizes RPC failures
+backend/tests/ai-runtime-accounting.test.js,29,"atomic completion binds owner, claim, validated output and measured receipt"
+backend/tests/ai-runtime-accounting.test.js,38,atomic completion rejects malformed input and never retries ambiguous acknowledgement
+backend/tests/ai-runtime-accounting.test.js,48,recovery rejects malformed receipts without exposing stored content
+backend/tests/ai-runtime-accounting.test.js,56,strict retrieval accepts only canonical bigint text and the exact response shape
+backend/tests/ai-runtime-commercial.test.js,28,"strict chat schema, cached subset and reasoning counted once, metadata only trace"
+backend/tests/ai-runtime-commercial.test.js,45,trace outage cannot interrupt settlement
+backend/tests/ai-runtime-commercial.test.js,50,invalid evidence and truncation retain measured failed usage
+backend/tests/ai-runtime-commercial.test.js,59,sanitized transport failures remain uncertain without fallback
+backend/tests/ai-runtime-commercial.test.js,69,malformed counts remain unknown and partial receipts keep only measured components
+backend/tests/ai-runtime-commercial.test.js,76,provider activation requires fixture transport and explicit version
+backend/tests/ai-runtime-commercial.test.js,81,B1-07 request identity changes on generation settings but ignores credential rotation
+backend/tests/ai-runtime-commercial.test.js,95,reservation cannot change the fingerprinted response schema before dispatch
+backend/tests/ai-runtime-contract.test.js,18,"schema 36 rejects unnamed, mock and incompatible adapters before reservation or dispatch"
+backend/tests/ai-runtime-contract.test.js,28,prompt construction errors are sanitized before reservation and dispatch
+backend/tests/ai-runtime-contract.test.js,38,"only local direct cost is known, counts are rechecked and supplied totals are ignored"
+backend/tests/ai-runtime-contract.test.js,46,"one random ID per attempt links adapter, OTLP and success or sanitized timeout"
+backend/tests/ai-runtime-contract.test.js,75,a mismatched provider or model cannot become a confirmed result or trace identity
+backend/tests/ai-runtime-contract.test.js,98,malformed endpoint and oversized accounting model produce safe configuration errors
+backend/tests/ai-runtime-contract.test.js,104,Ollama preserves actual counts when a different model answers and never retries
+backend/tests/ai-runtime-diagnostics.test.js,17,metadata allowlist excludes arbitrary diagnostic content
+backend/tests/ai-runtime-engine.test.js,10,versioned allowlisted workflow through actual adapter
+backend/tests/ai-runtime-engine.test.js,14,disabled workflows and invalid input never dispatch
+backend/tests/ai-runtime-engine.test.js,15,strict output rejects extra fields and preserves usage
+backend/tests/ai-runtime-engine.test.js,16,process-wide concurrency across engines and release
+backend/tests/ai-runtime-engine.test.js,17,sanitized provider failure and timeout release
+backend/tests/ai-runtime-engine.test.js,18,registry schema immutable and unknown counts remain null
+backend/tests/ai-runtime-fit.test.js,8,weighted score computed by backend and accounting ordered
+backend/tests/ai-runtime-fit.test.js,9,threshold inclusive and below threshold fails
+backend/tests/ai-runtime-fit.test.js,10,confirmed exclusion short circuits even with missing evidence
+backend/tests/ai-runtime-fit.test.js,11,unknown and unconstrained criteria do not award points
+backend/tests/ai-runtime-fit.test.js,12,unknown AI evidence or extra keys rejected and settled failed
+backend/tests/ai-runtime-fit.test.js,13,AI insufficient evidence stays null
+backend/tests/ai-runtime-fit.test.js,14,fit generation binds each status to its scores and rejects a contradictory receipt
+backend/tests/ai-runtime-fit.test.js,31,production and unapproved threshold fail closed
+backend/tests/ai-runtime-fit.test.js,33,direct scorer rejects caller configuration and enforces the server environment
+backend/tests/ai-runtime-fit.test.js,45,offering includes the snapshot separator and never truncates
+backend/tests/ai-runtime-integration.test.js,11,reservation precedes dispatch and settlement precedes return
+backend/tests/ai-runtime-integration.test.js,12,duplicate and denied never dispatch
+backend/tests/ai-runtime-integration.test.js,13,provider failure settles uncertain without replay
+backend/tests/ai-runtime-integration.test.js,14,lost settlement never redispatches or resettles
+backend/tests/ai-runtime-integration.test.js,15,missing identity and retired engine fail closed
+backend/tests/ai-runtime-integration.test.js,17,only a valid claim and an acknowledged one-time marker permit inference
+backend/tests/ai-runtime-integration.test.js,30,duplicates preserve execution identity without disclosure of a claim or replay
+backend/tests/ai-runtime-integration.test.js,41,request fingerprint binds rendered prompt and schema independently of trace and ownership
+backend/tests/ai-runtime-integration.test.js,68,duplicate and lost completion acknowledgement recover original receipt and result without replay
+backend/tests/ai-runtime-integration.test.js,79,recovery rejects invalid stored output and never dispatches
+backend/tests/ai-runtime-integration.test.js,85,"lost acknowledgement rejects contradictory recovered output, trace or receipt without replay"
+backend/tests/ai-runtime-integration.test.js,93,historical missing fingerprint and noncompleted recovery never redispatch
+backend/tests/ai-runtime-integration.test.js,101,duplicate recovery rejects mismatched identity and impossible terminal completion without dispatch
+backend/tests/ai-runtime-integration.test.js,115,malformed or contradictory claim identity never triggers recovery or dispatch
+backend/tests/ai-runtime-integration.test.js,125,"JSONB byte boundary includes separator spaces, UTF-8, escaping and numeric expansion"
+backend/tests/ai-runtime-integration.test.js,144,outreach storage failures retain measured usage once without exposing or storing the draft
+backend/tests/ai-runtime-integration.test.js,193,B3 registers server identity and matching fingerprint and checks binding before dispatch
+backend/tests/ai-runtime-integration.test.js,205,B3 missing intent or conflicting binding stops before provider dispatch
+backend/tests/ai-runtime-integration.test.js,212,B3 duplicate and lost acknowledgements read only the bound result without redispatch or settlement
+backend/tests/ai-runtime-integration.test.js,222,B3 provider-free read preserves exact execution ID and holds uncertainty
+backend/tests/ai-runtime-observability.test.js,8,configuration fails closed
+backend/tests/ai-runtime-observability.test.js,9,OTLP metadata-only trace and unknown usage
+backend/tests/ai-runtime-observability.test.js,10,partial ingestion rejected
+backend/tests/ai-runtime-observability.test.js,11,HTTP failure diagnostic excludes secrets
+backend/tests/ai-runtime-observability.test.js,12,trace failure never repeats inference
+backend/tests/ai-runtime-observability.test.js,13,provider failure traces sanitized code
+backend/tests/ai-runtime-pricing.test.js,9,"uncached + cached subset + output, exact FX without rounding"
+backend/tests/ai-runtime-pricing.test.js,16,cache extremes and estimated provenance
+backend/tests/ai-runtime-pricing.test.js,22,exact arithmetic beyond floating point precision
+backend/tests/ai-runtime-pricing.test.js,28,missing inputs never silently become free usage
+backend/tests/ai-runtime-pricing.test.js,36,"no cache split needed for equal rates, explicit zero remains zero"
+backend/tests/ai-runtime-pricing.test.js,42,"malformed decimals, identity, FX and inconsistent usage rejected"
+backend/tests/ai-runtime-provider.test.js,9,HostedRC selects CPU before dispatch and never retries a failed model load
+backend/tests/ai-runtime-provider.test.js,23,defaults and fail closed configuration
+backend/tests/ai-runtime-provider.test.js,24,real request contract and receipt
+backend/tests/ai-runtime-provider.test.js,25,invalid output preserves usage
+backend/tests/ai-runtime-provider.test.js,26,single instance concurrency and release
+backend/tests/ai-runtime-provider.test.js,27,unknown usage is not zero
+backend/tests/ai-runtime-qualification.test.js,6,missing evidence persisted without inference
+backend/tests/ai-runtime-qualification.test.js,7,duplicate reservation prevents execution
+backend/tests/ai-runtime-qualification.test.js,8,lost persistence response never retries
+backend/tests/ai-runtime-qualification.test.js,10,caller cannot supply snapshot or revision
+backend/tests/ai-runtime-qualification.test.js,11,unmapped exclusions persist insufficient data without inference
+backend/tests/ai-runtime-qualification.test.js,12,unknown company type is not inferred
+backend/tests/ai-runtime-qualification.test.js,14,job-linked requests and scoring overrides stop before RPC or inference
+backend/tests/ai-runtime-qualification.test.js,24,jobless qualification persists only the reserved snapshot result and keeps unknown type unknown
+backend/tests/ai-runtime-qualification.test.js,63,a failed revision check at finish suppresses a synthetic provisional pass
+backend/tests/ai-runtime-qualification.test.js,69,"duplicate, unknown and incompatible completions never return the proposed fit or retry"
+backend/tests/ai-runtime-qualification.test.js,78,only confirmed qualification or known allowance blocks retain a passing fit
+backend/tests/ai-runtime-qualification.test.js,87,insufficient data cannot complete as qualified or allowance blocked
+backend/tests/ai-runtime-qualification.test.js,94,missing completion acknowledgement is uncertain and never replayed
+backend/tests/ai-runtime-qualification.test.js,101,job-linked mandatory description is held before inference even with an observed legal type
+backend/tests/ai-runtime-smoke.test.js,17,smoke diagnostics identify a refused listener without fallback
+backend/tests/ai-runtime-smoke.test.js,27,smoke reports HTTP status only and never repeats inference
+backend/tests/ai-runtime-smoke.test.js,39,smoke does not print secrets from invalid provider configuration
+backend/tests/ai-runtime-token-usage.test.js,5,measured totals include the cached subset exactly once
+backend/tests/ai-runtime-token-usage.test.js,10,"unknown, partial and estimated counts retain their meaning"
+backend/tests/ai-runtime-token-usage.test.js,16,invalid counts and overflowing sums fail closed
+backend/tests/ai-runtime-token-usage.test.js,22,"reject contradictory totals, cache and provenance"
+backend/tests/ai-runtime-token-usage.test.js,27,Ollama receipt and existing engine output retain their exact shapes
+backend/tests/ai-usage.integration.js,20,"Founder generation endpoint saves owned drafts and accounts for real, mock and offline providers"
+backend/tests/ai-usage.integration.js,167,separate clients race for quota and duplicate keys without repeated inference
+backend/tests/ai-usage.integration.js,183,"tenant, subscription, expiration and start checks fail closed before dispatch"
+backend/tests/ai-usage.integration.js,198,"pending and uncertain hold quota until evidenced reconciliation, including after renewal"
+backend/tests/ai-usage.integration.js,226,"invalid output retains provider counts, mock consumes zero, DB03 metrics remain separate"
+backend/tests/ai-usage.integration.js,249,settlement interruption leaves one pending row and recovers without new inference
+backend/tests/ai-usage.integration.js,273,live qwen3:4b response equals saved receipt and subscription period
+backend/tests/app-import.test.js,6,core routes only; legacy routes disabled; exact origin guard
+backend/tests/company-evidence.test.js,7,stages facts without inferring missing fields or verified status
+backend/tests/company-evidence.test.js,11,rejects score injection and unsupported fields
+backend/tests/company-evidence.test.js,12,requires HTTPS citation and facts
+backend/tests/company-evidence.test.js,13,bounds input and rejects null bytes
+backend/tests/company-evidence.test.js,18,only exact supported employee bands are canonicalized before the snapshot
+backend/tests/company-evidence.test.js,34,v1 fit gives equivalent employee bands the same 20 points with fixed zero relevance
+backend/tests/company-evidence.test.js,53,"correction comparator rejects equivalent bands, casing, whitespace and metadata changes"
+backend/tests/company-evidence.test.js,56,correction comparator accepts changed effective facts but not incomplete snapshots
+backend/tests/controlled-dm.test.js,10,"DM default locked, explicit verified pricing and exclusive permissions"
+backend/tests/controlled-dm.test.js,18,"one exact request only for the authorized provider domain, no redirects or pagination"
+backend/tests/controlled-dm.test.js,28,"controlled receipt ranks exact personal role matches, strips unrelated domains, replay cannot fetch"
+backend/tests/controlled-dm.test.js,48,"lost provider response, oversized response and lost reservation acknowledgment never auto-retry"
+backend/tests/controlled-dm.test.js,66,shared capacity exhaustion cannot dispatch or disclose commercial values
+backend/tests/controlled-dm.test.js,88,"headerless Domain Search keeps the returned page, total and exact ranked subset separate"
+backend/tests/controlled-dm.test.js,97,documented empty page and unsupported domain are zero only with evidence
+backend/tests/controlled-dm.test.js,104,malformed or conflicting Domain Search responses remain uncertain
+backend/tests/controlled-dm.test.js,113,measured zero repeat and measured one are independent of eligible contacts
+backend/tests/controlled-dm.test.js,120,HostedRC tariff accepts documented Hunter pools without using total or eligible count as consumption
+backend/tests/controlled-dm.test.js,150,"controlled diagnostics distinguish decode, malformed records, totals, pagination, units and lost RPCs"
+backend/tests/core-readiness.test.js,6,customer DM limits cannot be replaced with the provider credit pool
+backend/tests/core-readiness.test.js,9,valid schema and catalog
+backend/tests/core-readiness.test.js,10,wrong schema
+backend/tests/core-readiness.test.js,11,missing or duplicate plans
+backend/tests/core-readiness.test.js,13,rejects the historical Starter and Pro catalog drift independently
+backend/tests/dashboard-read.test.js,5,dashboard requests Hot leads before the RPC limit without enabling production provisional mode
+backend/tests/dashboard-read.test.js,9,dashboard displays exact fit rather than final qualification score and only the selected primary contact
+backend/tests/dev-ports.test.js,8,occupied port reports its owner without stopping the listener
+backend/tests/dev-ports.test.js,17,Vite rejects port overrides and fallback in serve and preview
+backend/tests/dev-ports.test.js,25,"development enforces API, CORS and callback ports while test fixtures retain isolated ports"
+backend/tests/discovery-contract.test.js,5,approved batch sizes and remaining cap
+backend/tests/discovery-contract.test.js,10,"rejects legacy, malformed and client-owned allowance fields"
+backend/tests/discovery-contract.test.js,15,unknown and exhausted allowances fail closed
+backend/tests/discovery-contract.test.js,19,normalizes observed evidence without generating scores or missing facts
+backend/tests/discovery-contract.test.js,23,legacy dispatch is explicitly unavailable
+backend/tests/discovery-worker.test.js,6,"exact filters only, no widening or inferred B2B classification"
+backend/tests/discovery-worker.test.js,11,no provider dispatch without a claim
+backend/tests/discovery-worker.test.js,14,Hunter request is structured and limited to the reserved page
+backend/tests/discovery-worker.test.js,22,"transport loss is uncertain, explicit rate limit records retry delay, no replay"
+backend/tests/discovery-worker.test.js,35,"role match and dominance, deduplication, maximum three and no arbitrary tie break"
+backend/tests/discovery-worker.test.js,44,malformed contact entries do not discard valid observed contacts
+backend/tests/discovery-worker.test.js,49,malformed email cannot displace a valid primary or create a tie
+backend/tests/discovery-worker.test.js,56,broken snapshot filters and unsupported region identifiers cannot widen discovery
+backend/tests/discovery-worker.test.js,76,missing or malformed credit measurements cannot become a free contact search
+backend/tests/discovery-worker.test.js,85,"Discover separates empty, incomplete, malformed and oversized pages without inventing evidence"
+backend/tests/discovery-worker.test.js,99,"a lost receipt write retries only the same operation, never the provider"
+backend/tests/email-accounting.test.js,5,email claims bind the actor and revision and preserve unknown cost
+backend/tests/email-accounting.test.js,20,"duplicate, uncertain and missing acknowledgements never authorize dispatch"
+backend/tests/error-mapping.test.js,7,database unique violations map to HTTP 409
+backend/tests/error-mapping.test.js,14,missing database rows map to HTTP 404
+backend/tests/error-mapping.test.js,20,database connectivity failures map to HTTP 503
+backend/tests/error-mapping.test.js,26,shared helper re-exports HttpError for all feature modules
+backend/tests/error-mapping.test.js,31,raw database errors omit row details while public validation errors retain feedback
+backend/tests/error-mapping.test.js,46,untrusted upstream 4xx cannot serialize provider financial information
+backend/tests/error-mapping.test.js,65,origin rejection retains its explicit public contract
+backend/tests/fit-recovery-error.test.js,4,uncertain duplicate requires reconciliation
+backend/tests/fit-recovery-error.test.js,5,other duplicate and identity conflict are safe conflicts
+backend/tests/fit-recovery-error.test.js,6,provider failures remain unavailable and unknown details are redacted
+backend/tests/followup-generation.test.js,9,historical follow-up replay never constructs provider or writes
+backend/tests/followup-generation.test.js,13,lost application acknowledgement reads durable effect without provider
+backend/tests/followup-generation.test.js,21,pending or failed execution cannot dispatch or apply
+backend/tests/followup-generation.test.js,28,renewal recovery forwards exact period and bigint execution without inference
+backend/tests/followup-generation.test.js,39,stale application denial cannot be reported as success or retry inference
+backend/tests/followup-generation.test.js,48,lost settlement acknowledgement reads durable state without repeating execution
+backend/tests/followup-generation.test.js,58,application response alone cannot establish durable success
+backend/tests/followup-generation.test.js,69,"Founder retries across reload preserve the exact request, isolate identity and clear terminal results"
+backend/tests/followup-generation.test.js,97,stale follow-up acknowledgement cannot erase a newer recovery identity
+backend/tests/followup-generation.test.js,114,manual follow-up body validates raw length and Unicode before trimming
+backend/tests/followup-incoming.test.js,9,ambiguous incoming headers cannot hide a human reply
+backend/tests/followup-incoming.test.js,19,automatic reply token must be complete
+backend/tests/followup-worker.test.js,11,follow-up generation rejects missing and mock provenance before saving
+backend/tests/followup-worker.test.js,18,automatic replies do not count as human and ambiguous messages block dispatch
+backend/tests/followup-worker.test.js,125,worker handles
+backend/tests/followup-worker.test.js,130,worker refreshes credentials and sends an approved stage within the original thread
+backend/tests/followup-worker.test.js,133,worker recovers the Gmail receipt after a database write failure without resending
+backend/tests/followup-worker.test.js,140,"approval alone never sends, explicit send rechecks Gmail and the next stage waits"
+backend/tests/followup-worker.test.js,160,malformed Gmail acknowledgement remains uncertain and recovers without resending
+backend/tests/followup-worker.test.js,168,definitive Gmail
+backend/tests/followup-worker.test.js,176,restart after lost rejection acknowledgement reads SEND_FAILED without Gmail or resettlement
+backend/tests/followup-worker.test.js,183,Gmail 503 lacking a receipt stays uncertain across worker retries
+backend/tests/followups.test.js,18,"original submission waits, requires review, sends once and finishes after the final check"
+backend/tests/followups.test.js,40,a reply stops stage
+backend/tests/followups.test.js,55,a failed Gmail check leaves the persisted stage retryable
+backend/tests/followups.test.js,63,permanent ineligibility cancels a scheduled send
+backend/tests/followups.test.js,69,unapproved draft remains due after two checks
+backend/tests/followups.test.js,78,invalid schedules and stages fail closed before inspection or delivery
+backend/tests/founder-acceptance.test.js,10,"Founder actions and write guards use the active session, role and workspace"
+backend/tests/founder-providers.test.js,12,"HostedRC mailbox connection is opt-in, same-origin and never authorizes sending or Hunter"
+backend/tests/founder-providers.test.js,24,"Hunter projection translates categories, deduplicates and leaves ICP untouched"
+backend/tests/founder-providers.test.js,31,local settings exclude unrelated credentials and arbitrary destinations
+backend/tests/founder-providers.test.js,36,"one explicit Founder request, bound to its own job, limited to one Discover page"
+backend/tests/founder-providers.test.js,59,Gmail requires the authorized recipient before reservation and again at transport
+backend/tests/founder-providers.test.js,78,approved ICP projects to both exact bands while the narrative stays mandatory
+backend/tests/founder-providers.test.js,90,"only whole employee bands are translated, without widening or inferred geography"
+backend/tests/founder-providers.test.js,100,"unsupported filters produce field-specific guidance, including mixed restrictions"
+backend/tests/founder-providers.test.js,105,a legal classification cannot prove a narrative or a composite size in schema 42
+backend/tests/founder-providers.test.js,111,display separates the provider limit from the immutable ledger ceiling
+backend/tests/founder-providers.test.js,119,only a matching empty pre-dispatch pause is retired and cancellation must be confirmed
+backend/tests/founder-providers.test.js,132,Founder profile validates the paired offering before writes and keeps unrelated patches narrow
+backend/tests/gmail-lifecycle.test.js,12,legacy send cannot submit even if imported directly
+backend/tests/gmail-lifecycle.test.js,21,disconnect after message reservation prevents Gmail dispatch
+backend/tests/gmail-lifecycle.test.js,53,"Gmail OAuth state is session-bound, one-use and mailbox-safe across connect, reconnect and disconnect"
+backend/tests/gmail-recovery.test.js,9,"OAuth state binds user, tenant and session; PKCE is stable"
+backend/tests/gmail-recovery.test.js,18,refresh token encryption is tenant bound; incomplete grants fail
+backend/tests/gmail-recovery.test.js,24,state is stored as a one-way digest and grants need both scopes
+backend/tests/gmail-recovery.test.js,31,concurrent refresh calls share one provider exchange
+backend/tests/gmail-recovery.test.js,38,Gmail pricing is bound to the verified client
+backend/tests/gmail-recovery.test.js,45,only invalid_grant marks the grant as requiring reauthorization
+backend/tests/hunter-discovery.test.js,10,approved ICP discovers a company and retrieves its highest-confidence matching personal contact
+backend/tests/hunter-discovery.test.js,49,Hunter records reported credits on rejection and never redispatches after a receipt write failure
+backend/tests/icp-compatibility.test.js,8,compatible ICP projects without changing approved input
+backend/tests/icp-compatibility.test.js,14,reject incompatible
+backend/tests/icp-compatibility.test.js,16,offering boundary includes newline
+backend/tests/openapi.test.js,4,active BC-01 API inventory and cookie security
+backend/tests/outreach-email.test.js,15,receipt matching requires the exact sent envelope and thread
+backend/tests/outreach-email.test.js,29,"Outreach owns Gmail submission, manual tracking, and previously mailed links"
+backend/tests/outreach-hybrid.test.js,22,server closing
+backend/tests/outreach-hybrid.test.js,32,reject unsafe creative content with measured failure receipts
+backend/tests/outreach-hybrid.test.js,40,missing booking link fails before claim
+backend/tests/outreach-hybrid.test.js,45,confirmed application recovered without provider or assembly
+backend/tests/outreach-runtime.test.js,7,strict outreach batch and server context
+backend/tests/outreach-runtime.test.js,18,"draft runtime reserves and records tokens, rejects unknown evidence, header injection and extra fields"
+backend/tests/outreach-runtime.test.js,43,"follow-up output length is rejected before successful settlement, never truncated"
+backend/tests/outreach-runtime.test.js,66,workspace imports cannot assert AI provenance on manual drafts
+backend/tests/outreach-runtime.test.js,74,draft evidence schema enumerates exact server keys and preserves rejection
+backend/tests/password-recovery.test.js,20,OTP HMAC is bound to account and challenge; invalid digest rejected
+backend/tests/password-recovery.test.js,26,request sends only a created challenge and records SMTP acceptance
+backend/tests/password-recovery.test.js,33,unknown account and failed SMTP receive identical generic response
+backend/tests/password-recovery.test.js,38,"IP denial, account denial and missing config fail closed"
+backend/tests/password-recovery.test.js,43,reset rejects duplicate recovery cookies and mismatched passwords
+backend/tests/pipeline-read.test.js,5,pipeline summary masks unsupported meetings without changing workspace counts
+backend/tests/pipeline-read.test.js,10,pipeline filters preserve exact persisted evidence and never query booked meetings
+backend/tests/pipeline-read.test.js,14,positive list excludes stopped prospects just like the workspace summary
+backend/tests/prospect-read.test.js,16,Founder loads workspace context and resolves outreach identity through scoped prospect reads
+backend/tests/prospect-read.test.js,136,Founder can browse draft and stale profiles but search only a current approval
+backend/tests/registration-contract.test.js,14,registration and OpenAPI agree with each Founder policy file
+backend/tests/registration-contract.test.js,26,rejects
+backend/tests/subscription-lifecycle.test.js,4,expiry boundary and private reference
+backend/tests/subscription-lifecycle.test.js,11,internal activation forwards confirmation and rejects invalid plan
+backend/tests/subscription-lifecycle.test.js,19,trial RPC composite cannot serialize internal subscription or accounting fields
+backend/tests/tenant-isolation.integration.test.js,7,tenant-scoped repository helper cannot return another startup record
+backend/tests/tracking.test.js,5,tracking accepts only canonical indices into stored link arrays
+backend/tests/tracking.test.js,13,observation failures are isolated and diagnostics contain no private values
+backend/tests/transactional-smtp.test.js,5,unconfigured SMTP remains optional and fails closed on send
+backend/tests/transactional-smtp.test.js,9,production requires authenticated TLS and validates configuration
+backend/tests/transactional-smtp.test.js,15,mock delivery uses platform sender and preserves leading zero
+backend/tests/transactional-smtp.test.js,22,SMTP errors are sanitized and rejected recipients fail closed
+frontend/tests/dashboard-view.test.mjs,4,"action review needs live eligibility, never an old score or a stopped conversation"
+frontend/tests/dashboard-view.test.mjs,13,pilot contacts and replies distinguish unavailable totals from observed zero
+frontend/tests/dashboard-view.test.mjs,19,dashboard never substitutes qualification or list length for missing counts
+frontend/tests/dashboard-view.test.mjs,25,priority list excludes invalid scores and sorts ties deterministically
+frontend/tests/dashboard-view.test.mjs,31,pilot preserves zero and unavailable values without inventing a period
+frontend/tests/discovery.test.mjs,11,historical profiles remain browsable but cannot initiate discovery
+frontend/tests/discovery.test.mjs,17,explicit retry after reload reuses one exact request and success clears it
+frontend/tests/discovery.test.mjs,31,"ambiguous search never crosses Founder, workspace, selection, revision or quantity"
+frontend/tests/discovery.test.mjs,40,fit evidence separates saved details from missing fields and search criteria
+frontend/tests/discovery.test.mjs,50,offering guidance matches the fit input limit
+frontend/tests/discovery.test.mjs,57,Domain Search requires a current qualified evaluation on the authorized domain
+frontend/tests/outreach-request.test.mjs,4,existing recovery key survives reload and stale completion cannot erase a newer request
+frontend/tests/outreach-request.test.mjs,15,only complete terminal acknowledgements release recovery identity
+frontend/tests/outreach-request.test.mjs,23,"send requires the current initial revision approval, not just an approved status"
+frontend/tests/outreach-request.test.mjs,33,contact navigation requires the current exact projection and a deliverable address
+frontend/tests/pipeline-view.test.mjs,4,live stages never infer submission or meetings from legacy status
+frontend/tests/pipeline-view.test.mjs,9,live next actions use persisted stage and exact intent without invented follow-up number
+frontend/tests/pipeline-view.test.mjs,16,workspace metrics preserve zero and never fall back to page counts or unverified meetings
+frontend/tests/report-view.test.mjs,5,"export requires exact eligibility, summary and valid period"
+frontend/tests/report-view.test.mjs,9,period uses UTC dates and rejects reversed bounds
+frontend/tests/report-view.test.mjs,13,unsupported meetings and absent values never become zero
+frontend/tests/subscription-view.test.mjs,4,remaining days round up and never go negative
+frontend/tests/subscription-view.test.mjs,9,usage belongs to displayed active period
+frontend/tests/subscription-view.test.mjs,16,trial and paid cancellation have distinct consequences

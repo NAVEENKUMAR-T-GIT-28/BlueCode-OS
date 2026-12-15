@@ -1,0 +1,358 @@
+﻿kind,name,line,declaration
+function,set_updated_at,12,create or replace function set_updated_at() returns trigger language plpgsql as $$
+table,startups,16,create table startups (
+table,users,30,create table users (
+unique index,users_email_key,40,create unique index users_email_key on users (lower(email));
+unique index,users_one_user_per_startup_key,41,create unique index users_one_user_per_startup_key on users (startup_id);
+table,plans,44,create table plans (
+table,subscriptions,62,create table subscriptions (
+index,subscriptions_startup_idx,71,"create index subscriptions_startup_idx on subscriptions (startup_id, status);"
+table,usage_events,73,create table usage_events (
+index,usage_startup_kind_idx,82,"create index usage_startup_kind_idx on usage_events (startup_id, kind, created_at);"
+table,icps,85,create table icps (
+index,icps_startup_idx,102,create index icps_startup_idx on icps (startup_id);
+table,prospects,105,create table prospects (
+unique index,prospects_domain_key,137,"create unique index prospects_domain_key on prospects (startup_id, lower(domain)) where domain is not null;"
+index,prospects_rank_idx,138,"create index prospects_rank_idx   on prospects (startup_id, icp_fit_score desc);"
+index,prospects_status_idx,139,"create index prospects_status_idx on prospects (startup_id, pipeline_status);"
+index,prospects_expiry_idx,140,create index prospects_expiry_idx on prospects (data_expires_at);
+table,prospect_signals,143,create table prospect_signals (
+index,signals_prospect_idx,156,"create index signals_prospect_idx on prospect_signals (prospect_id, signal_type);"
+table,decision_makers,158,create table decision_makers (
+index,dm_prospect_idx,180,create index dm_prospect_idx on decision_makers (prospect_id);
+unique index,dm_email_key,181,"create unique index dm_email_key on decision_makers (prospect_id, lower(email)) where email is not null;"
+unique index,dm_one_primary_idx,182,create unique index dm_one_primary_idx on decision_makers (prospect_id) where is_primary;
+table,outreach,185,create table outreach (
+index,outreach_prospect_idx,204,"create index outreach_prospect_idx on outreach (startup_id, prospect_id);"
+index,outreach_status_idx,205,"create index outreach_status_idx   on outreach (startup_id, status);"
+table,outreach_replies,207,create table outreach_replies (
+index,replies_outreach_idx,222,"create index replies_outreach_idx on outreach_replies (outreach_id, received_at desc);"
+table,follow_ups,224,create table follow_ups (
+index,followups_due_idx,238,"create index followups_due_idx on follow_ups (startup_id, status, due_at);"
+table,email_events,241,create table email_events (
+unique index,email_events_idem_key,251,"create unique index email_events_idem_key on email_events (provider_id, event_type) where provider_id is not null;"
+table,activities,254,create table activities (
+index,activities_feed_idx,264,"create index activities_feed_idx on activities (startup_id, created_at desc);"
+table,audit_events,266,create table audit_events (
+trigger,trg_startups_upd,276,create trigger trg_startups_upd  before update on startups  for each row execute function set_updated_at();
+trigger,trg_icps_upd,277,create trigger trg_icps_upd      before update on icps      for each row execute function set_updated_at();
+trigger,trg_prospects_upd,278,create trigger trg_prospects_upd before update on prospects for each row execute function set_updated_at();
+trigger,trg_outreach_upd,279,create trigger trg_outreach_upd  before update on outreach  for each row execute function set_updated_at();
+function,purge_expired_provider_data,283,create or replace function purge_expired_provider_data() returns void language plpgsql as $$
+unique index,prospects_client_ref_key,323,"create unique index prospects_client_ref_key on prospects(startup_id, client_ref) where client_ref is not null;"
+unique index,outreach_client_ref_key,324,"create unique index outreach_client_ref_key on outreach(startup_id, client_ref) where client_ref is not null;"
+unique index,activities_client_ref_key,325,"create unique index activities_client_ref_key on activities(startup_id, client_ref) where client_ref is not null;"
+index,prospect_signals_tenant_idx,326,"create index prospect_signals_tenant_idx on prospect_signals(startup_id, prospect_id);"
+index,decision_makers_tenant_idx,327,"create index decision_makers_tenant_idx on decision_makers(startup_id, prospect_id);"
+table,documents,330,create table if not exists documents (
+index,documents_startup_order_idx,344,"create index if not exists documents_startup_order_idx on documents (startup_id, uploaded_at, id);"
+trigger,trg_documents_upd,345,create trigger trg_documents_upd before update on documents for each row execute function set_updated_at();
+table,legal_acceptances,348,create table if not exists legal_acceptances (
+index,legal_acceptances_startup_idx,365,create index if not exists legal_acceptances_startup_idx
+table,mailbox_connections,369,create table if not exists mailbox_connections (
+function,public.register_startup_user,379,create or replace function public.register_startup_user(
+table,public.admin_users,463,create table if not exists public.admin_users (
+unique index,admin_users_email_key,475,create unique index if not exists admin_users_email_key on public.admin_users (lower(email));
+table,public.admin_sessions,477,create table if not exists public.admin_sessions (
+index,admin_sessions_user_expiry_idx,487,"create index if not exists admin_sessions_user_expiry_idx on public.admin_sessions (admin_user_id, expires_at desc);"
+table,public.admin_audit_events,489,create table if not exists public.admin_audit_events (
+index,admin_audit_events_created_idx,500,create index if not exists admin_audit_events_created_idx on public.admin_audit_events (created_at desc);
+index,admin_audit_events_user_idx,501,"create index if not exists admin_audit_events_user_idx on public.admin_audit_events (admin_user_id, created_at desc);"
+trigger,admin_users_set_updated_at,503,create trigger admin_users_set_updated_at before update on public.admin_users
+table,hunter_allowances,514,create table hunter_allowances (
+table,hunter_requests,519,create table hunter_requests (
+table,hunter_suppressions,524,create table hunter_suppressions(domain text primary key);
+function,billing_cycle_start,528,"create function billing_cycle_start(anchor_at timestamptz, at_time timestamptz)"
+function,hunter_charge,535,"create function hunter_charge(sid uuid, period_start timestamptz, metric text, item text, allowance int)"
+function,hunter_save,543,"create function hunter_save(p_sid uuid,p_icp uuid,p_company jsonb,p_contact jsonb)"
+function,hunter_suppress,586,create function hunter_suppress(p_domain text) returns void language plpgsql set search_path=public as $$
+table,campaign_templates,597,create table campaign_templates (
+table,campaign_deliveries,602,create table campaign_deliveries (
+function,approve_campaign_template,609,"create function approve_campaign_template(sid uuid, founder uuid, title text, content text)"
+table,campaign_senders,628,"create table campaign_senders(startup_id uuid primary key references startups on delete cascade, address text not null);"
+function,claim_campaign_delivery,631,create function claim_campaign_delivery() returns jsonb language plpgsql set search_path=public as $$
+table,mail_messages,674,create table mail_messages (
+index,mail_messages_recent,692,"create index mail_messages_recent on mail_messages(startup_id, created_at desc);"
+table,mail_observations,694,create table mail_observations (
+unique index,outreach_replies_provider_message_key,709,"create unique index outreach_replies_provider_message_key on outreach_replies(startup_id, provider_message_id);"
+index,mail_messages_due,710,create index mail_messages_due on mail_messages(next_check_at) where thread_id is not null;
+function,claim_gmail_thread,712,create function claim_gmail_thread() returns jsonb
+function,bluecode_schema_version,726,create or replace function bluecode_schema_version() returns integer
+table,followup_sequences,746,create table followup_sequences (
+index,followup_sequences_queue,765,"create index followup_sequences_queue on followup_sequences(startup_id,stage,status,next_at);"
+index,followup_sequences_work,766,"create index followup_sequences_work on followup_sequences(next_at) where status in ('new','waiting','due');"
+function,followup_history,768,create function followup_history() returns trigger language plpgsql as $$
+trigger,followup_history,775,create trigger followup_history before insert or update on followup_sequences for each row execute function followup_history();
+function,queue_gmail_followup,777,"create function queue_gmail_followup(mid uuid, submitted timestamptz) returns void language sql set search_path=public,pg_temp as $$"
+function,queue_submitted_outreach,790,create function queue_submitted_outreach() returns trigger language plpgsql as $$
+trigger,followup_start,792,create trigger followup_start after update of submission on mail_messages for each row
+function,stop_followup_observation,798,create function stop_followup_observation() returns trigger language plpgsql as $$
+trigger,followup_stop,806,create trigger followup_stop after insert on mail_observations for each row
+function,claim_due_followup,809,"create function claim_due_followup() returns setof followup_sequences language sql set search_path=public,pg_temp as $$"
+function,reserve_followup_message,821,"create function reserve_followup_message(sequence_id uuid, lease uuid, payload jsonb)"
+index,followup_sequences_deadline,841,create index followup_sequences_deadline on followup_sequences(available_at)
+function,claim_due_followup,844,"create or replace function claim_due_followup() returns setof followup_sequences language sql set search_path=public,pg_temp as $$"
+function,hunter_save,857,"create or replace function hunter_save(p_sid uuid,p_icp uuid,p_company jsonb,p_contact jsonb)"
+function,founder_profile_compat,932,create function founder_profile_compat() returns trigger
+trigger,founder_profile_sync,968,"create trigger founder_profile_sync before update of ui,industry,custom_industry,company_size,country,business_address,website,problem_solved,portfolio_url,portfolio_link_name,sender_email,sending_domain"
+function,founder_save_profile,972,"create function founder_save_profile(p_startup uuid, p_user uuid, p_account jsonb, p_company jsonb,"
+function,public.guard_usage_transition,1053,create function public.guard_usage_transition() returns trigger
+trigger,usage_transition,1071,create trigger usage_transition before insert or update on public.usage_events
+view,public.usage_accounting,1074,create view public.usage_accounting with (security_invoker=true) as
+function,public.allowance_usage,1082,"create function public.allowance_usage(tenant uuid, since_at timestamptz, until_at timestamptz)"
+function,founder_usage,1099,"create function founder_usage(p_startup uuid,p_since timestamptz,p_until timestamptz)"
+view,founder_prospect_cards,1107,create view founder_prospect_cards with (security_invoker=true) as
+view,founder_pipeline_rows,1116,create view founder_pipeline_rows with (security_invoker=true) as
+function,founder_pipeline_counts,1140,"create function founder_pipeline_counts(p_startup uuid) returns jsonb language sql stable security invoker set search_path=public,pg_temp as $$"
+function,founder_counts,1153,"create function founder_counts(p_startup uuid) returns jsonb language sql stable security invoker set search_path=public,pg_temp as $$"
+function,founder_report,1168,"create function founder_report(p_startup uuid,p_from timestamptz,p_to timestamptz) returns jsonb"
+view,founder_contacts,1205,create view founder_contacts with (security_invoker=true) as
+function,founder_contact_counts,1210,"create function founder_contact_counts(p_startup uuid) returns jsonb language sql stable security invoker set search_path=public,pg_temp as $$"
+function,public.fill_campaign_delivery_tenant,1264,create function public.fill_campaign_delivery_tenant() returns trigger
+trigger,campaign_delivery_tenant,1273,create trigger campaign_delivery_tenant before insert on public.campaign_deliveries
+view,public.admin_workspace_directory,1299,create view public.admin_workspace_directory with (security_invoker=true) as
+view,public.admin_user_directory,1306,create view public.admin_user_directory with (security_invoker=true) as
+function,public.admin_metrics,1312,"create function public.admin_metrics(section text, since_at timestamptz, until_at timestamptz, tenant uuid default null)"
+function,public.admin_user_usage,1361,"create function public.admin_user_usage(actor uuid, since_at timestamptz, until_at timestamptz)"
+function,public.admin_update_resource,1369,"create function public.admin_update_resource(operator_id uuid, session_id uuid, resource text, target uuid, patch jsonb, correlation text)"
+function,public.admin_start_session,1390,"create function public.admin_start_session(operator_id uuid, expected_version integer, new_session uuid, until_at timestamptz, correlation text)"
+function,public.admin_end_session,1400,"create function public.admin_end_session(operator_id uuid, calling_session uuid, target_session uuid, correlation text)"
+index,usage_ai_subscription_idx,1420,"create index usage_ai_subscription_idx on public.usage_events (startup_id,(ai_run->>'subscriptionId')) where ai_run is not null;"
+unique index,usage_ai_run_idx,1421,create unique index usage_ai_run_idx on public.usage_events ((ai_run->>'runId')) where ai_run is not null;
+function,public.guard_ai_run,1425,create function public.guard_ai_run() returns trigger
+trigger,ai_run_guard,1454,create trigger ai_run_guard before insert or update on public.usage_events
+function,public.reserve_ai_run,1461,"create or replace function public.reserve_ai_run(sid uuid, actor uuid, op_key text, metadata jsonb, budget integer)"
+function,public.finish_ai_run,1511,"create function public.finish_ai_run(sid uuid, actor uuid, op_key text, result_meta jsonb, final_state text, consumed integer)"
+function,public.bluecode_schema_version,1554,create or replace function public.bluecode_schema_version() returns integer
+function,public.founder_write_icp,1558,"create function public.founder_write_icp(sid uuid, actor uuid, criteria jsonb, reviewed_at timestamptz)"
+function,public.guard_founder_booking,1613,create function public.guard_founder_booking() returns trigger language plpgsql
+trigger,founder_booking_stage,1623,create trigger founder_booking_stage before update of booking_url on public.startups
+function,public.bluecode_schema_version,1625,create or replace function public.bluecode_schema_version() returns integer
+unique index,subscription_one_trial,1636,create unique index subscription_one_trial on subscriptions(startup_id) where plan_code='trial';
+unique index,subscription_one_live,1637,"create unique index subscription_one_live on subscriptions(startup_id) where status in ('active','trialing');"
+function,claim_founder_trial,1639,"create function claim_founder_trial(sid uuid, actor uuid) returns subscriptions"
+table,founder_sessions,1652,create table founder_sessions(
+table,auth_challenges,1657,create table auth_challenges(
+index,auth_challenges_user,1663,"create index auth_challenges_user on auth_challenges(user_id,created_at desc);"
+index,founder_sessions_user,1664,"create index founder_sessions_user on founder_sessions(user_id,expires_at);"
+table,discovery_jobs,1665,create table discovery_jobs(
+unique index,discovery_one_running,1671,"create unique index discovery_one_running on discovery_jobs(startup_id,icp_id) where status in ('queued','discovering','qualifying','finding_contacts');"
+table,prospect_icps,1672,create table prospect_icps(
+table,prospect_evaluations,1676,create table prospect_evaluations(
+index,evaluations_latest,1686,"create index evaluations_latest on prospect_evaluations(startup_id,prospect_id,created_at desc);"
+table,outreach_batches,1688,create table outreach_batches(
+table,outreach_draft_revisions,1696,create table outreach_draft_revisions(
+table,outreach_restrictions,1704,create table outreach_restrictions(
+unique index,mail_one_dispatch,1713,"create unique index mail_one_dispatch on mail_messages(startup_id) where submission in ('SENDING','DELIVERY_UNKNOWN');"
+index,mail_accepted_period,1714,"create index mail_accepted_period on mail_messages(startup_id,accepted_at) where submission='SUBMITTED';"
+function,public.complete_founder_onboarding,1733,"create function public.complete_founder_onboarding(sid uuid, actor uuid) returns timestamptz"
+function,public.bluecode_schema_version,1757,create or replace function public.bluecode_schema_version() returns integer
+index,allowance_period_idx,1769,"create index allowance_period_idx on public.usage_events(startup_id,subscription_id,allowance_category);"
+function,public.reserve_allowance,1770,"create function public.reserve_allowance(sid uuid, actor uuid, op text, category text, amount integer, estimate numeric) returns text"
+function,public.settle_allowance,1793,"create function public.settle_allowance(sid uuid, actor uuid, op text, final_state text, consumed integer, actual numeric) returns text"
+function,public.founder_allowance_usage,1808,"create function public.founder_allowance_usage(sid uuid, actor uuid) returns jsonb"
+function,public.bluecode_schema_version,1823,"create or replace function public.bluecode_schema_version() returns integer language sql stable security invoker set search_path=pg_catalog,public,pg_temp as $$ select 16 $$;"
+function,public.founder_manage_icp,1828,"create function public.founder_manage_icp(sid uuid, actor uuid, target uuid, criteria jsonb, reviewed_at timestamptz)"
+function,public.cancel_founder_trial,1885,"create function public.cancel_founder_trial(sid uuid, actor uuid) returns subscriptions"
+function,public.bluecode_schema_version,1898,"create or replace function public.bluecode_schema_version() returns integer language sql stable security invoker set search_path=pg_catalog,public,pg_temp as $$ select 17 $$;"
+function,public.reserve_ai_execution,1905,"create function public.reserve_ai_execution(sid uuid, actor uuid, op text, workflow text, version text, model text) returns text"
+function,public.settle_ai_execution,1916,"create function public.settle_ai_execution(sid uuid, actor uuid, op text, final_state text, receipt jsonb) returns text"
+function,public.bluecode_schema_version,1937,"create or replace function public.bluecode_schema_version() returns integer language sql stable security invoker set search_path=pg_catalog,public,pg_temp as $$ select 18 $$;"
+unique index,evaluation_request_key,1943,"create unique index evaluation_request_key on public.prospect_evaluations(startup_id,request_key) where request_key is not null;"
+function,public.begin_fit_evaluation,1944,"create function public.begin_fit_evaluation(sid uuid, actor uuid, pid uuid, iid uuid, job uuid, revision timestamptz, req text, snapshot jsonb) returns uuid language plpgsql set search_path=pg_catalog,public,pg_temp as $$"
+function,public.finish_fit_evaluation,1955,"create function public.finish_fit_evaluation(sid uuid, actor uuid, eid uuid, result jsonb) returns text language plpgsql set search_path=pg_catalog,public,pg_temp as $$"
+function,public.bluecode_schema_version,1982,"create or replace function public.bluecode_schema_version() returns integer language sql stable security invoker set search_path=pg_catalog,public,pg_temp as $$ select 19 $$;"
+function,public.finish_fit_evaluation,1988,"create or replace function public.finish_fit_evaluation(sid uuid, actor uuid, eid uuid, result jsonb) returns text language plpgsql set search_path=pg_catalog,public,pg_temp as $$"
+function,public.bluecode_schema_version,2019,"create or replace function public.bluecode_schema_version() returns integer language sql stable security invoker set search_path=pg_catalog,public,pg_temp as $$ select 20 $$;"
+function,public.begin_fit_evaluation,2026,"create function public.begin_fit_evaluation(sid uuid, actor uuid, pid uuid, iid uuid, job uuid, req text) returns jsonb"
+function,public.finish_fit_evaluation,2052,"create or replace function public.finish_fit_evaluation(sid uuid, actor uuid, eid uuid, result jsonb) returns text language plpgsql set search_path=pg_catalog,public,pg_temp as $$"
+function,public.bluecode_schema_version,2082,"create or replace function public.bluecode_schema_version() returns integer language sql stable security invoker set search_path=pg_catalog,public,pg_temp as $$ select 21 $$;"
+function,public.advance_icp_revision,2106,create function public.advance_icp_revision() returns trigger
+trigger,trg_icps_upd_revision,2116,create trigger trg_icps_upd_revision before update on public.icps
+function,public.begin_fit_evaluation,2119,"create or replace function public.begin_fit_evaluation(sid uuid, actor uuid, pid uuid, iid uuid, job uuid, req text) returns jsonb"
+function,public.reserve_ai_execution,2149,"create or replace function public.reserve_ai_execution(sid uuid, actor uuid, op text, workflow text, version text, model text) returns text"
+function,public.finish_fit_evaluation,2174,"create or replace function public.finish_fit_evaluation(sid uuid, actor uuid, eid uuid, result jsonb) returns text language plpgsql set search_path=pg_catalog,public,pg_temp as $$"
+function,public.bluecode_schema_version,2214,"create or replace function public.bluecode_schema_version() returns integer language sql stable security invoker set search_path=pg_catalog,public,pg_temp as $$ select 22 $$;"
+function,public.finish_fit_evaluation,2236,"create or replace function public.finish_fit_evaluation(sid uuid, actor uuid, eid uuid, result jsonb) returns text"
+function,public.bluecode_schema_version,2325,"create or replace function public.bluecode_schema_version() returns integer language sql stable security invoker set search_path=pg_catalog,public,pg_temp as $$ select 23 $$;"
+unique index,hunter_attempt_once,2343,"create unique index hunter_attempt_once on hunter_requests(startup_id,discovery_op) where discovery_op is not null;"
+table,public.discovery_items,2346,create table public.discovery_items(
+function,public.guard_discovery_snapshot,2359,"create function public.guard_discovery_snapshot() returns trigger language plpgsql set search_path=pg_catalog,public,pg_temp as $$"
+trigger,immutable_discovery,2366,create trigger immutable_discovery before update on discovery_jobs for each row execute function guard_discovery_snapshot();
+function,public.discovery_progress,2368,"create function public.discovery_progress(sid uuid,actor uuid,jid uuid) returns jsonb"
+function,public.submit_discovery,2380,"create function public.submit_discovery(sid uuid,actor uuid,iid uuid,batch integer,req uuid) returns jsonb"
+function,public.claim_discovery,2414,create function public.claim_discovery() returns jsonb language plpgsql security invoker
+function,public.discovery_step,2434,"create function public.discovery_step(sid uuid,actor uuid,jid uuid,token uuid,action text,payload jsonb)"
+function,public.begin_fit_evaluation,2611,"create or replace function public.begin_fit_evaluation(sid uuid, actor uuid, pid uuid, iid uuid, job uuid, req text) returns jsonb"
+function,public.reserve_ai_execution,2655,"create or replace function public.reserve_ai_execution(sid uuid, actor uuid, op text, workflow text, version text, model text) returns text"
+function,public.finish_fit_evaluation,2685,"create or replace function public.finish_fit_evaluation(sid uuid, actor uuid, eid uuid, result jsonb) returns text"
+function,public.read_discovery,2780,"create function public.read_discovery(sid uuid,actor uuid,options jsonb)"
+function,public.choose_primary,2844,"create function public.choose_primary(sid uuid,actor uuid,contact uuid,development boolean,evaluation uuid)"
+function,public.bluecode_schema_version,2879,"create or replace function public.bluecode_schema_version() returns integer language sql stable security invoker set search_path=pg_catalog,public,pg_temp as $$ select 24 $$;"
+function,public.discovery_step,2886,"create or replace function public.discovery_step(sid uuid,actor uuid,jid uuid,token uuid,action text,payload jsonb)"
+function,public.bluecode_schema_version,3063,"create or replace function public.bluecode_schema_version() returns integer language sql stable security invoker set search_path=pg_catalog,public,pg_temp as $$ select 25 $$;"
+table,public.gmail_oauth_states,3070,create table public.gmail_oauth_states (
+index,gmail_oauth_states_expiry,3085,create index gmail_oauth_states_expiry on public.gmail_oauth_states(expires_at);
+function,public.gmail_mailbox_transition,3088,"create function public.gmail_mailbox_transition(sid uuid, action text, payload jsonb default '{}'::jsonb)"
+function,public.bluecode_schema_version,3132,"create or replace function public.bluecode_schema_version() returns integer language sql stable security invoker set search_path=pg_catalog,public,pg_temp as $$ select 26 $$;"
+function,public.gmail_mailbox_transition,3142,"create or replace function public.gmail_mailbox_transition(sid uuid, action text, payload jsonb default '{}'::jsonb)"
+function,public.confirm_gmail_removal,3218,"create function public.confirm_gmail_removal(sid uuid, op uuid) returns boolean"
+function,public.bluecode_schema_version,3228,"create or replace function public.bluecode_schema_version() returns integer language sql stable security invoker set search_path=pg_catalog,public,pg_temp as $$ select 27 $$;"
+unique index,one_email_dispatch,3237,create unique index one_email_dispatch on public.usage_events(startup_id)
+function,public.email_accounting,3239,"create function public.email_accounting(sid uuid, actor uuid, revision_id uuid, action text, details jsonb default '{}')"
+function,public.bluecode_schema_version,3297,"create or replace function public.bluecode_schema_version() returns integer language sql stable security invoker set search_path=pg_catalog,public,pg_temp as $$ select 28 $$;"
+function,public.outreach_revision,3302,"create function public.outreach_revision(sid uuid, actor uuid, action text, payload jsonb)"
+function,public.outreach_dispatch,3386,"create function public.outreach_dispatch(sid uuid, actor uuid, rid uuid, action text, payload jsonb)"
+function,public.bluecode_schema_version,3426,"create or replace function public.bluecode_schema_version() returns integer language sql stable security invoker set search_path=pg_catalog,public,pg_temp as $$ select 29 $$;"
+function,public.reserve_allowance,3433,"create or replace function public.reserve_allowance(sid uuid, actor uuid, op text, category text, amount integer, estimate numeric) returns text"
+function,public.founder_allowance_usage,3456,"create or replace function public.founder_allowance_usage(sid uuid, actor uuid) returns jsonb"
+function,public.conversation_dispatch,3471,"create function public.conversation_dispatch(sid uuid, actor uuid, mid uuid, action text, payload jsonb)"
+function,public.bluecode_schema_version,3514,"create or replace function public.bluecode_schema_version() returns integer language sql stable security invoker set search_path=pg_catalog,public,pg_temp as $$ select 30 $$;"
+function,public.claim_due_followup,3524,create function public.claim_due_followup() returns setof public.followup_sequences language sql security invoker
+function,public.followup_action,3532,"create function public.followup_action(sid uuid,actor uuid,seq uuid,action text,payload jsonb)"
+function,public.followup_dispatch,3585,"create function public.followup_dispatch(sid uuid,actor uuid,seq uuid,action text,payload jsonb)"
+function,public.bluecode_schema_version,3619,"create or replace function public.bluecode_schema_version() returns integer language sql stable security invoker set search_path=pg_catalog,public,pg_temp as $$ select 31 $$;"
+view,public.founder_pipeline_rows,3625,create or replace view public.founder_pipeline_rows with (security_invoker=true) as
+function,public.founder_report,3656,"create or replace function public.founder_report(p_startup uuid,p_from timestamptz,p_to timestamptz) returns jsonb"
+function,public.email_overview,3681,"create function public.email_overview(sid uuid,actor uuid,kind text)"
+function,public.release_stopped_followup,3720,create function public.release_stopped_followup() returns trigger
+trigger,release_stopped_followup,3734,create trigger release_stopped_followup before update of status on public.followup_sequences
+function,public.bluecode_schema_version,3737,"create or replace function public.bluecode_schema_version() returns integer language sql stable security invoker set search_path=pg_catalog,public,pg_temp as $$ select 32 $$;"
+unique index,auth_challenges_one_open_recovery,3798,create unique index auth_challenges_one_open_recovery
+index,auth_challenges_recovery_expiry,3801,create index auth_challenges_recovery_expiry
+table,public.recovery_limits,3805,create table public.recovery_limits(
+index,recovery_limits_expiry,3816,create index recovery_limits_expiry on public.recovery_limits(window_start);
+function,public.recovery_limit,3818,create or replace function public.recovery_limit(
+function,public.request_password_reset,3878,create or replace function public.request_password_reset(
+function,public.finish_reset_delivery,3946,create or replace function public.finish_reset_delivery(
+function,public.verify_reset_otp,4001,"create or replace function public.verify_reset_otp(p_email text,p_id uuid,p_expected_digest text,p_match boolean,p_reset_digest text)"
+function,public.complete_password_reset,4053,"create or replace function public.complete_password_reset(p_email text,p_id uuid,p_reset_digest text,p_password_hash text)"
+function,public.issue_founder_session,4107,"create or replace function public.issue_founder_session(p_user_id uuid,p_startup_id uuid,p_expected_hash text,p_refresh_digest text,p_login boolean)"
+function,public.rotate_founder_session,4132,"create or replace function public.rotate_founder_session(p_previous_digest text,p_next_digest text)"
+function,public.bluecode_schema_version,4162,"create or replace function public.bluecode_schema_version() returns integer language sql stable security invoker set search_path=pg_catalog,public,pg_temp as $$ select 33 $$;"
+function,public.activate_paid_period,4169,"create function public.activate_paid_period(sid uuid, actor uuid, paid_plan text, payment_ref text) returns public.subscriptions"
+function,public.cancel_founder_subscription,4188,"create function public.cancel_founder_subscription(sid uuid, actor uuid) returns public.subscriptions"
+function,public.bluecode_schema_version,4206,"create or replace function public.bluecode_schema_version() returns integer language sql stable security invoker set search_path=pg_catalog,public,pg_temp as $$ select 34 $$;"
+function,public.guard_allowance_identity,4211,create function public.guard_allowance_identity() returns trigger
+trigger,allowance_identity,4220,create trigger allowance_identity before update on public.usage_events
+function,public.reserve_allowance,4223,"create or replace function public.reserve_allowance(sid uuid, actor uuid, op text, category text, amount integer, estimate numeric) returns text"
+function,public.founder_allowance_usage,4247,"create or replace function public.founder_allowance_usage(sid uuid, actor uuid) returns jsonb"
+function,public.bluecode_schema_version,4262,"create or replace function public.bluecode_schema_version() returns integer language sql stable security invoker set search_path=pg_catalog,public,pg_temp as $$ select 35 $$;"
+function,public.guard_ai_ownership,4293,create function public.guard_ai_ownership() returns trigger
+trigger,ai_ownership,4321,create trigger ai_ownership before insert or update or delete on public.usage_events
+function,public.settle_ai_execution,4334,"create or replace function public.settle_ai_execution(sid uuid, actor uuid, op text, final_state text, receipt jsonb) returns text"
+function,public.lock_ai_execution,4366,"create function public.lock_ai_execution(sid uuid,actor uuid,op text) returns public.usage_events"
+function,public.ai_dispatch_denial,4382,create function public.ai_dispatch_denial(e public.usage_events) returns text
+function,public.claim_ai_execution,4402,"create function public.claim_ai_execution(sid uuid,actor uuid,op text,workflow text,version text,"
+function,public.dispatch_ai_execution,4441,"create function public.dispatch_ai_execution(sid uuid,actor uuid,op text,claim_token uuid) returns text"
+function,public.settle_claimed_ai,4491,"create function public.settle_claimed_ai(sid uuid,actor uuid,op text,claim_token uuid,final_state text,receipt jsonb)"
+function,public.bluecode_schema_version,4508,create or replace function public.bluecode_schema_version() returns integer
+table,public.ai_execution_results,4518,create table public.ai_execution_results (
+function,public.complete_ai_execution,4528,"create function public.complete_ai_execution(sid uuid,actor uuid,op text,claim_token uuid,receipt jsonb,validated_result jsonb)"
+function,public.retrieve_ai_execution_result,4555,"create function public.retrieve_ai_execution_result(sid uuid,actor uuid,op text,execution_id bigint,"
+function,public.settle_claimed_ai,4579,"create or replace function public.settle_claimed_ai(sid uuid,actor uuid,op text,claim_token uuid,final_state text,receipt jsonb)"
+function,public.bluecode_schema_version,4592,create or replace function public.bluecode_schema_version() returns integer
+table,public.ai_business_applications,4603,create table public.ai_business_applications (
+function,public.guard_ai_application,4682,create function public.guard_ai_application() returns trigger
+trigger,guard_ai_application,4725,create trigger guard_ai_application before insert or update or delete on public.ai_business_applications
+trigger,retain_ai_applications,4727,create trigger retain_ai_applications before truncate on public.ai_business_applications
+function,public.lock_ai_domains,4734,"create function public.lock_ai_domains(company text,recipient text default null) returns void"
+function,public.outreach_input,4744,"create function public.outreach_input(sid uuid,actor uuid,eid uuid,cid uuid,settings jsonb,development boolean)"
+function,public.fence_followup_generation,4791,create function public.fence_followup_generation() returns trigger
+trigger,followup_generation_epoch,4804,create trigger followup_generation_epoch before update on public.followup_sequences
+trigger,mailbox_generation_identity,4808,"create trigger mailbox_generation_identity before insert or update of email,generation_identity on public.mailbox_connections"
+trigger,mailbox_generation_connection,4810,create trigger mailbox_generation_connection before update of connected on public.mailbox_connections
+function,public.serialize_followup_suppression,4814,create function public.serialize_followup_suppression() returns trigger
+trigger,tenant_followup_suppression,4821,create trigger tenant_followup_suppression before insert or update on public.outreach_restrictions
+trigger,global_followup_suppression,4823,create trigger global_followup_suppression before insert or update on public.hunter_suppressions
+function,public.followup_input,4827,create function public.followup_input(a public.ai_business_applications) returns jsonb
+function,public.ai_application_source,4858,"create function public.ai_application_source(a public.ai_business_applications, recovery_token uuid default null) returns text"
+function,public.prepare_ai_application,4965,"create function public.prepare_ai_application(sid uuid, actor uuid, op text, application_kind text,"
+function,public.bind_ai_application,5040,create function public.bind_ai_application() returns trigger
+trigger,bind_ai_application,5070,"create trigger bind_ai_application after update of ai_request_hash,ai_dispatched_at on public.usage_events"
+function,public.read_ai_application,5075,"create function public.read_ai_application(sid uuid,actor uuid,application_id uuid,op text,execution_id bigint default null)"
+function,public.guard_managed_business_write,5099,create function public.guard_managed_business_write() returns trigger
+trigger,managed_followup_write,5111,create trigger managed_followup_write before insert or update of context_snapshot on public.outreach_draft_revisions
+function,public.begin_fit_evaluation,5121,"create function public.begin_fit_evaluation(sid uuid,actor uuid,pid uuid,iid uuid,job uuid,req text) returns jsonb"
+function,public.guard_fit_allowance,5143,create function public.guard_fit_allowance() returns trigger
+trigger,guard_fit_allowance,5154,create trigger guard_fit_allowance before insert or update or delete on public.usage_events
+function,public.fit_label,5166,create function public.fit_label(v text) returns text
+function,public.write_fit_evaluation,5175,"create function public.write_fit_evaluation(sid uuid, actor uuid, eid uuid, result jsonb, worker_token uuid) returns text"
+function,public.finish_fit_evaluation,5274,"create or replace function public.finish_fit_evaluation(sid uuid,actor uuid,eid uuid,result jsonb) returns text"
+function,public.derive_fit_result,5299,"create function public.derive_fit_result(snapshot jsonb, payload jsonb, op text) returns jsonb"
+function,public.apply_fit_application,5335,"create function public.apply_fit_application(sid uuid,actor uuid,eid uuid,worker_token uuid,execution_id bigint,"
+function,public.recover_discovery_fit,5390,"create function public.recover_discovery_fit(sid uuid,actor uuid,jid uuid,token uuid) returns text"
+function,public.guard_initial_draft,5417,create function public.guard_initial_draft() returns trigger
+trigger,guard_initial_draft,5439,create trigger guard_initial_draft before insert or update or delete on public.outreach for each row execute function public.guard_initial_draft();
+trigger,guard_initial_revision,5440,create trigger guard_initial_revision before insert or update or delete on public.outreach_draft_revisions for each row execute function public.guard_initial_draft();
+function,public.outreach_revision,5446,"create function public.outreach_revision(sid uuid,actor uuid,action text,payload jsonb) returns jsonb"
+function,public.refresh_initial_batch,5460,create function public.refresh_initial_batch(bid uuid) returns void
+function,public.outreach_generation,5475,"create function public.outreach_generation(sid uuid,actor uuid,request_id uuid,selection jsonb,"
+function,public.apply_outreach_application,5581,"create function public.apply_outreach_application(sid uuid,actor uuid,application_id uuid,execution_id bigint,"
+function,public.guard_followup_state,5662,create function public.guard_followup_state() returns trigger
+trigger,guard_followup_state,5693,create trigger guard_followup_state before insert or update on public.followup_sequences
+function,public.followup_action,5696,"create or replace function public.followup_action(sid uuid,actor uuid,seq uuid,action text,payload jsonb)"
+function,public.followup_generation,5766,"create function public.followup_generation(sid uuid,actor uuid,seq uuid,stage_no integer,revision_id uuid,request_id uuid,development boolean,plan jsonb default null)"
+function,public.followup_text,5804,"create function public.followup_text(v text,max_units integer,header boolean default false) returns boolean"
+function,public.valid_followup_result,5812,create function public.valid_followup_result(payload jsonb) returns boolean
+function,public.apply_followup_application,5830,"create function public.apply_followup_application(sid uuid,actor uuid,application_id uuid,execution_id bigint,recovery_period uuid default null)"
+function,public.bluecode_schema_version,5862,create or replace function public.bluecode_schema_version() returns integer
+table,public.ai_rate_cards,5873,create table public.ai_rate_cards(
+function,public.retain_ai_rate,5890,"create function public.retain_ai_rate() returns trigger language plpgsql set search_path=pg_catalog,pg_temp as $$"
+trigger,retain_ai_rate,5893,create trigger retain_ai_rate before update or delete or truncate on public.ai_rate_cards
+function,public.reserve_priced_ai,5907,"create or replace function public.reserve_priced_ai(sid uuid, actor uuid, op text, workflow text, version text, model text, card public.ai_rate_cards) returns text"
+function,public.claim_ai_execution,5938,"create or replace function public.claim_ai_execution(sid uuid,actor uuid,op text,workflow text,version text,"
+function,public.claim_priced_ai_execution,5977,"create or replace function public.claim_priced_ai_execution(sid uuid,actor uuid,op text,workflow text,version text,"
+function,public.ai_dispatch_denial,6023,create or replace function public.ai_dispatch_denial(e public.usage_events) returns text
+function,public.settle_ai_execution,6044,"create or replace function public.settle_ai_execution(sid uuid, actor uuid, op text, final_state text, receipt jsonb) returns text"
+function,public.retrieve_ai_execution_result,6090,"create or replace function public.retrieve_ai_execution_result(sid uuid,actor uuid,op text,execution_id bigint,"
+function,public.apply_outreach_application,6112,"create or replace function public.apply_outreach_application(sid uuid,actor uuid,application_id uuid,execution_id bigint,"
+function,public.apply_followup_application,6187,"create or replace function public.apply_followup_application(sid uuid,actor uuid,application_id uuid,execution_id bigint,recovery_period uuid default null)"
+function,public.bluecode_schema_version,6216,create or replace function public.bluecode_schema_version() returns integer language sql stable security invoker
+function,public.guard_hunter_dispatched_domain,6226,create function public.guard_hunter_dispatched_domain() returns trigger language plpgsql
+trigger,immutable_hunter_dispatched_domain,6235,create trigger immutable_hunter_dispatched_domain before update on public.hunter_requests
+function,public.discovery_step,6237,"create or replace function public.discovery_step(sid uuid,actor uuid,jid uuid,token uuid,action text,payload jsonb)"
+function,public.bluecode_schema_version,6420,"create or replace function public.bluecode_schema_version() returns integer language sql stable security invoker set search_path=pg_catalog,pg_temp as $$ select 40 $$;"
+view,public.founder_pipeline_rows,6427,create or replace view public.founder_pipeline_rows with (security_invoker=true) as
+function,public.founder_pipeline_counts,6458,"create or replace function public.founder_pipeline_counts(p_startup uuid) returns jsonb language sql stable security invoker set search_path=public,pg_temp as $$"
+function,public.founder_report,6471,"create or replace function public.founder_report(p_startup uuid,p_from timestamptz,p_to timestamptz) returns jsonb"
+function,public.email_overview,6496,"create or replace function public.email_overview(sid uuid,actor uuid,kind text)"
+function,public.read_discovery,6533,"create or replace function public.read_discovery(sid uuid,actor uuid,options jsonb)"
+function,public.bluecode_schema_version,6598,"create or replace function public.bluecode_schema_version() returns integer language sql stable security invoker set search_path=pg_catalog,pg_temp as $$ select 41 $$;"
+function,public.guard_followup_state,6606,create or replace function public.guard_followup_state() returns trigger
+function,public.followup_actionable,6660,create function public.followup_actionable(public.followup_sequences)
+view,public.founder_pipeline_rows,6705,create or replace view public.founder_pipeline_rows with (security_invoker=true) as
+function,public.bluecode_schema_version,6736,"create or replace function public.bluecode_schema_version() returns integer language sql stable security invoker set search_path=pg_catalog,pg_temp as $$ select 42 $$;"
+function,public.reserve_fit_snapshot,6743,"create or replace function public.reserve_fit_snapshot(sid uuid, actor uuid, pid uuid, iid uuid, job uuid, req text, prior uuid, revision timestamptz, supplied text) returns jsonb"
+function,public.reserve_fit_snapshot,6845,"create or replace function public.reserve_fit_snapshot(sid uuid,actor uuid,pid uuid,iid uuid,job uuid,req text) returns jsonb"
+function,public.begin_founder_fit,6850,"create function public.begin_founder_fit(sid uuid,actor uuid,pid uuid,iid uuid,prior uuid,revision timestamptz,supplied text,development boolean)"
+function,public.ai_application_source,6860,"create or replace function public.ai_application_source(a public.ai_business_applications, recovery_token uuid default null) returns text"
+function,public.read_discovery,6973,"create or replace function public.read_discovery(sid uuid,actor uuid,options jsonb)"
+function,public.bluecode_schema_version,7041,"create or replace function public.bluecode_schema_version() returns integer language sql stable security invoker set search_path=pg_catalog,pg_temp as $$ select 43 $$;"
+unique index,controlled_dm_once,7059,create unique index controlled_dm_once on public.hunter_requests(dispatched_domain) where dm_evaluation is not null;
+unique index,controlled_dm_evaluation,7060,create unique index controlled_dm_evaluation on public.hunter_requests(dm_evaluation) where dm_evaluation is not null;
+function,public.guard_controlled_dm,7064,create function public.guard_controlled_dm() returns trigger
+trigger,guard_controlled_dm,7079,create trigger guard_controlled_dm before insert or update or delete on public.hunter_requests
+trigger,guard_controlled_dm,7081,create trigger guard_controlled_dm before insert or update or delete on public.usage_events
+function,public.controlled_domain_search,7085,"create function public.controlled_domain_search(sid uuid,actor uuid,pid uuid,eid uuid,target_domain text,"
+function,public.bluecode_schema_version,7214,"create or replace function public.bluecode_schema_version() returns integer language sql stable security invoker set search_path=pg_catalog,pg_temp as $$ select 44 $$;"
+table,public.hunter_credit_periods,7226,create table public.hunter_credit_periods(
+function,public.guard_hunter_period_history,7240,create function public.guard_hunter_period_history() returns trigger
+trigger,immutable_hunter_periods,7246,create trigger immutable_hunter_periods before update or delete or truncate on public.hunter_credit_periods
+table,public.hunter_credit_pool,7249,create table public.hunter_credit_pool(
+table,public.hunter_credit_reservations,7256,create table public.hunter_credit_reservations(
+index,hunter_allocated_credits,7268,"create index hunter_allocated_credits on public.hunter_credit_reservations(state,period_id) where state<>'released';"
+function,public.renew_hunter_period,7289,create function public.renew_hunter_period(
+function,public.reserve_hunter_credit,7327,create function public.reserve_hunter_credit() returns trigger
+trigger,reserve_hunter_credit,7346,create trigger reserve_hunter_credit after insert on public.usage_events
+function,public.require_hunter_credit,7351,create function public.require_hunter_credit() returns trigger
+trigger,require_hunter_credit,7363,create trigger require_hunter_credit before insert on public.hunter_requests
+function,public.settle_hunter_credit,7368,create function public.settle_hunter_credit() returns trigger
+trigger,settle_controlled_hunter_credit,7391,create trigger settle_controlled_hunter_credit after update of dm_result on public.hunter_requests
+trigger,settle_worker_hunter_credit,7394,create trigger settle_worker_hunter_credit after update of outcome on public.usage_events
+function,public.bluecode_schema_version,7399,"create or replace function public.bluecode_schema_version() returns integer language sql stable security invoker set search_path=pg_catalog,pg_temp as $$ select 45 $$;"
+function,public.controlled_domain_search,7407,"create or replace function public.controlled_domain_search(sid uuid,actor uuid,pid uuid,eid uuid,target_domain text,"
+table,public.hunter_dm_reconciliations,7549,create table public.hunter_dm_reconciliations(
+trigger,immutable_dm_reconciliations,7559,create trigger immutable_dm_reconciliations before update or delete or truncate on public.hunter_dm_reconciliations
+function,public.reconcile_hunter_dm_debit,7562,"create function public.reconcile_hunter_dm_debit(sid uuid,op text,target_domain text,requested timestamptz,"
+function,public.bluecode_schema_version,7609,"create or replace function public.bluecode_schema_version() returns integer language sql stable security invoker set search_path=pg_catalog,pg_temp as $$ select 46 $$;"

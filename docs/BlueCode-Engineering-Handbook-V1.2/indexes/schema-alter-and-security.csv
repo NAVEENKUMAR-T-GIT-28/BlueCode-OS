@@ -1,0 +1,330 @@
+﻿line,statement start
+295,alter table startups enable row level security;
+296,alter table users enable row level security;
+297,alter table plans enable row level security;
+298,alter table subscriptions enable row level security;
+299,alter table usage_events enable row level security;
+300,alter table icps enable row level security;
+301,alter table prospects enable row level security;
+302,alter table prospect_signals enable row level security;
+303,alter table decision_makers enable row level security;
+304,alter table outreach enable row level security;
+305,alter table outreach_replies enable row level security;
+306,alter table follow_ups enable row level security;
+307,alter table email_events enable row level security;
+308,alter table activities enable row level security;
+309,alter table audit_events enable row level security;
+313,alter table startups add column ui jsonb not null default '{}';
+314,alter table prospects add column client_ref text;
+315,alter table prospects add column ui jsonb not null default '{}';
+316,alter table prospects add column sync_hash text;
+317,alter table prospects add column sort_order bigint not null default 0;
+318,alter table outreach add column client_ref text;
+319,alter table outreach add column ui jsonb not null default '{}';
+320,alter table outreach add column sync_hash text;
+321,alter table outreach add column sort_order bigint not null default 0;
+322,alter table activities add column client_ref text;
+346,alter table documents enable row level security;
+367,alter table legal_acceptances enable row level security;
+377,alter table mailbox_connections enable row level security;
+456,"revoke all on function register_startup_user(text, text, text, timestamptz, jsonb, text, text) from public, anon, authenticated;"
+457,"grant execute on function register_startup_user(text, text, text, timestamptz, jsonb, text, text) to service_role;"
+506,alter table public.admin_users enable row level security;
+507,alter table public.admin_sessions enable row level security;
+508,alter table public.admin_audit_events enable row level security;
+509,"revoke all on public.admin_users, public.admin_sessions, public.admin_audit_events from public, anon, authenticated;"
+510,"grant all on public.admin_users, public.admin_sessions, public.admin_audit_events to service_role;"
+511,"grant usage, select on sequence public.admin_audit_events_id_seq to service_role;"
+523,alter table hunter_requests enable row level security;
+525,alter table hunter_allowances enable row level security;
+526,alter table hunter_suppressions enable row level security;
+592,"revoke all on function hunter_save(uuid,uuid,jsonb,jsonb),hunter_charge(uuid,timestamptz,text,text,int),hunter_suppress(text) from public,anon,authenticated;"
+593,"grant execute on function hunter_save(uuid,uuid,jsonb,jsonb),hunter_charge(uuid,timestamptz,text,text,int),hunter_suppress(text) to service_role;"
+596,alter table plans add column monthly_template_approvals integer not null default 0 check(monthly_template_approvals>=0);
+607,alter table campaign_templates enable row level security;
+608,alter table campaign_deliveries enable row level security;
+625,"revoke all on function approve_campaign_template(uuid,uuid,text,text) from public,anon,authenticated;"
+626,"grant execute on function approve_campaign_template(uuid,uuid,text,text) to service_role;"
+629,alter table campaign_senders enable row level security;
+663,"revoke all on function claim_campaign_delivery() from public,anon,authenticated;"
+664,grant execute on function claim_campaign_delivery() to service_role;
+672,alter table mailbox_connections add column gmail_refresh_cipher text;
+704,alter table mail_messages enable row level security;
+705,alter table mail_observations enable row level security;
+706,"revoke all on mail_messages, mail_observations, mailbox_connections from public, anon, authenticated;"
+707,"grant select, insert, update, delete on mail_messages, mail_observations, mailbox_connections to service_role;"
+708,alter table outreach_replies add column provider_message_id text;
+724,"revoke all on function claim_gmail_thread() from public, anon, authenticated;"
+725,grant execute on function claim_gmail_thread() to service_role;
+729,"revoke all on function public.bluecode_schema_version() from public, anon, authenticated;"
+730,grant execute on function public.bluecode_schema_version() to service_role;
+734,grant all privileges on all tables in schema public to service_role;
+735,grant all privileges on all sequences in schema public to service_role;
+739,grant all privileges on tables to service_role;
+741,grant all privileges on sequences to service_role;
+762,alter table followup_sequences enable row level security;
+763,"revoke all on followup_sequences from public,anon,authenticated;"
+764,"grant select,insert,update,delete on followup_sequences to service_role;"
+788,"revoke all on function queue_gmail_followup(uuid,timestamptz) from public,anon,authenticated;"
+789,"grant execute on function queue_gmail_followup(uuid,timestamptz) to service_role;"
+818,"revoke all on function claim_due_followup() from public,anon,authenticated;"
+819,grant execute on function claim_due_followup() to service_role;
+833,"revoke all on function reserve_followup_message(uuid,uuid,jsonb) from public,anon,authenticated;"
+834,"grant execute on function reserve_followup_message(uuid,uuid,jsonb) to service_role;"
+838,"alter table followup_sequences add column review_until timestamptz, add column parent_message_header text;"
+909,alter table icps add column target_company_types text;
+911,alter table users
+917,alter table startups
+1041,alter table public.usage_events
+1078,"revoke all on public.usage_accounting from public,anon,authenticated;"
+1079,grant select on public.usage_accounting to service_role;
+1096,"revoke all on function public.allowance_usage(uuid,timestamptz,timestamptz) from public,anon,authenticated;"
+1097,"grant execute on function public.allowance_usage(uuid,timestamptz,timestamptz) to service_role;"
+1193,"revoke all on function founder_save_profile(uuid,uuid,jsonb,jsonb,jsonb,jsonb) from public,anon,authenticated;"
+1194,"grant execute on function founder_save_profile(uuid,uuid,jsonb,jsonb,jsonb,jsonb) to service_role;"
+1195,"revoke all on function founder_usage(uuid,timestamptz,timestamptz) from public,anon,authenticated;"
+1196,"grant execute on function founder_usage(uuid,timestamptz,timestamptz) to service_role;"
+1197,"revoke all on function founder_report(uuid,timestamptz,timestamptz) from public,anon,authenticated;"
+1198,"grant execute on function founder_report(uuid,timestamptz,timestamptz) to service_role;"
+1199,"revoke all on function founder_counts(uuid) from public,anon,authenticated;"
+1200,grant execute on function founder_counts(uuid) to service_role;
+1201,"revoke all on function founder_pipeline_counts(uuid) from public,anon,authenticated;"
+1202,grant execute on function founder_pipeline_counts(uuid) to service_role;
+1203,"revoke all on founder_pipeline_rows,founder_prospect_cards from public,anon,authenticated;"
+1204,"grant select on founder_pipeline_rows,founder_prospect_cards to service_role;"
+1215,"revoke all on founder_contacts from public,anon,authenticated;"
+1216,grant select on founder_contacts to service_role;
+1217,"revoke all on function founder_contact_counts(uuid) from public,anon,authenticated;"
+1218,grant execute on function founder_contact_counts(uuid) to service_role;
+1221,"revoke execute on function public.purge_expired_provider_data() from public, anon, authenticated;"
+1222,grant execute on function public.purge_expired_provider_data() to service_role;
+1226,"alter table public.users add constraint users_id_tenant_key unique (id, startup_id);"
+1227,"alter table public.decision_makers add constraint decision_makers_id_prospect_tenant_key unique (id, prospect_id, startup_id);"
+1228,"alter table public.mail_messages add constraint mail_messages_id_outreach_tenant_key unique (id, outreach_id, startup_id);"
+1230,alter table public.usage_events
+1234,alter table public.activities
+1238,alter table public.legal_acceptances
+1241,alter table public.campaign_templates
+1244,alter table public.outreach
+1247,alter table public.followup_sequences
+1252,"alter table public.campaign_templates add constraint campaign_templates_id_tenant_key unique (id, startup_id);"
+1253,alter table public.campaign_deliveries add column startup_id uuid;
+1263,alter table public.campaign_deliveries alter column startup_id set not null;
+1272,"revoke execute on function public.fill_campaign_delivery_tenant() from public, anon, authenticated;"
+1275,alter table public.campaign_deliveries
+1283,alter table public.plans add constraint plans_nonnegative_limits check (
+1297,alter table public.usage_events add constraint usage_events_nonnegative check (units >= 0 and cost_inr >= 0 and cost_inr <> 'NaN'::numeric);
+1309,"revoke all on public.admin_workspace_directory, public.admin_user_directory from public,anon,authenticated;"
+1310,"grant select on public.admin_workspace_directory, public.admin_user_directory to service_role;"
+1366,"revoke all on function public.admin_user_usage(uuid,timestamptz,timestamptz) from public,anon,authenticated;"
+1367,"grant execute on function public.admin_user_usage(uuid,timestamptz,timestamptz) to service_role;"
+1388,"revoke all on function public.admin_metrics(text,timestamptz,timestamptz,uuid),public.admin_update_resource(uuid,uuid,text,uuid,jsonb,text) from public,anon,authenticated;"
+1389,"grant execute on function public.admin_metrics(text,timestamptz,timestamptz,uuid),public.admin_update_resource(uuid,uuid,text,uuid,jsonb,text) to service_role;"
+1413,"revoke all on function public.admin_start_session(uuid,integer,uuid,timestamptz,text),public.admin_end_session(uuid,uuid,uuid,text) from public,anon,authenticated;"
+1414,"grant execute on function public.admin_start_session(uuid,integer,uuid,timestamptz,text),public.admin_end_session(uuid,uuid,uuid,text) to service_role;"
+1418,alter table public.subscriptions add column ai_token_limit bigint check (ai_token_limit >= 0);
+1419,alter table public.usage_events add column ai_run jsonb;
+1551,"revoke all on function public.reserve_ai_run(uuid,uuid,text,jsonb,integer),public.finish_ai_run(uuid,uuid,text,jsonb,text,integer) from public,anon,authenticated;"
+1552,"grant execute on function public.reserve_ai_run(uuid,uuid,text,jsonb,integer),public.finish_ai_run(uuid,uuid,text,jsonb,text,integer) to service_role;"
+1610,"revoke all on function public.founder_write_icp(uuid,uuid,jsonb,timestamptz) from public,anon,authenticated;"
+1611,"grant execute on function public.founder_write_icp(uuid,uuid,jsonb,timestamptz) to service_role;"
+1630,"alter table startups add column onboarding_completed_at timestamptz,"
+1632,"alter table subscriptions add column cancelled_at timestamptz,"
+1638,"alter table subscriptions add unique(id,startup_id);"
+1687,"alter table campaign_templates add column name text not null default 'Default',add column settings jsonb not null default '{}',add column version int not null default 1 check(version>0),add column active boolean not null default true;"
+1693,"alter table outreach add column batch_id uuid,add column evaluation_id uuid,"
+1710,"alter table mail_messages add column draft_revision_id uuid,add column body text,add column accepted_at timestamptz,"
+1716,"revoke execute on function claim_campaign_delivery(),claim_due_followup(),reserve_followup_message(uuid,uuid,jsonb) from service_role;"
+1725,"revoke all on function claim_founder_trial(uuid,uuid) from public,anon,authenticated;"
+1726,"grant execute on function claim_founder_trial(uuid,uuid) to service_role;"
+1752,"revoke all on all functions in schema public from public,anon,authenticated;"
+1753,"revoke all on all tables in schema public from public,anon,authenticated;"
+1754,"revoke all on all sequences in schema public from public,anon,authenticated;"
+1755,"grant usage,select on all sequences in schema public to service_role;"
+1756,"grant execute on function public.complete_founder_onboarding(uuid,uuid) to service_role;"
+1764,"alter table public.usage_events add column subscription_id uuid,"
+1821,"revoke all on function public.reserve_allowance(uuid,uuid,text,text,integer,numeric),public.settle_allowance(uuid,uuid,text,text,integer,numeric),public.founder_allowance_usage(uuid,uuid) from public,anon,authenticated;"
+1822,"grant execute on function public.reserve_allowance(uuid,uuid,text,text,integer,numeric),public.settle_allowance(uuid,uuid,text,text,integer,numeric),public.founder_allowance_usage(uuid,uuid) to service_role;"
+1883,"revoke all on function public.founder_manage_icp(uuid,uuid,uuid,jsonb,timestamptz) from public,anon,authenticated;"
+1884,"grant execute on function public.founder_manage_icp(uuid,uuid,uuid,jsonb,timestamptz) to service_role;"
+1896,"revoke all on function public.cancel_founder_trial(uuid,uuid) from public,anon,authenticated;"
+1897,"grant execute on function public.cancel_founder_trial(uuid,uuid) to service_role;"
+1903,alter table public.usage_events add column runtime_ai jsonb;
+1904,alter table public.usage_events add constraint runtime_ai_category check(runtime_ai is null or (allowance_category is not distinct from 'ai' and jsonb_typeof(runtime_ai)='object'));
+1935,"revoke all on function public.reserve_ai_execution(uuid,uuid,text,text,text,text),public.settle_ai_execution(uuid,uuid,text,text,jsonb) from public,anon,authenticated;"
+1936,"grant execute on function public.reserve_ai_execution(uuid,uuid,text,text,text,text),public.settle_ai_execution(uuid,uuid,text,text,jsonb) to service_role;"
+1942,"alter table public.prospect_evaluations add column request_key text, add column icp_revision timestamptz, add column confidence numeric check(confidence between 0 and 100), add column exact_fit_score numeric check(exact_fit_score between 0 and 100), add column trigger_score numeric, add column buying_score numeric, add column intent_score numeric;"
+1980,"revoke all on function public.begin_fit_evaluation(uuid,uuid,uuid,uuid,uuid,timestamptz,text,jsonb),public.finish_fit_evaluation(uuid,uuid,uuid,jsonb) from public,anon,authenticated;"
+1981,"grant execute on function public.begin_fit_evaluation(uuid,uuid,uuid,uuid,uuid,timestamptz,text,jsonb),public.finish_fit_evaluation(uuid,uuid,uuid,jsonb) to service_role;"
+1987,alter table public.prospect_evaluations add column qualification_blocked_reason text;
+2017,"revoke all on function public.finish_fit_evaluation(uuid,uuid,uuid,jsonb) from public,anon,authenticated;"
+2018,"grant execute on function public.finish_fit_evaluation(uuid,uuid,uuid,jsonb) to service_role;"
+2050,"revoke all on function public.begin_fit_evaluation(uuid,uuid,uuid,uuid,uuid,text) from public,anon,authenticated;"
+2051,"grant execute on function public.begin_fit_evaluation(uuid,uuid,uuid,uuid,uuid,text) to service_role;"
+2115,"revoke all on function public.advance_icp_revision() from public,anon,authenticated;"
+2146,"revoke all on function public.begin_fit_evaluation(uuid,uuid,uuid,uuid,uuid,text) from public,anon,authenticated;"
+2147,"grant execute on function public.begin_fit_evaluation(uuid,uuid,uuid,uuid,uuid,text) to service_role;"
+2212,"revoke all on function public.finish_fit_evaluation(uuid,uuid,uuid,jsonb),public.reserve_ai_execution(uuid,uuid,text,text,text,text) from public,anon,authenticated;"
+2213,"grant execute on function public.finish_fit_evaluation(uuid,uuid,uuid,jsonb),public.reserve_ai_execution(uuid,uuid,text,text,text,text) to service_role;"
+2323,"revoke all on function public.finish_fit_evaluation(uuid,uuid,uuid,jsonb) from public,anon,authenticated;"
+2324,"grant execute on function public.finish_fit_evaluation(uuid,uuid,uuid,jsonb) to service_role;"
+2335,alter table discovery_jobs
+2342,"alter table hunter_requests add column discovery_op text, add column credit_unit text;"
+2344,alter table decision_makers add column linkedin_url text;
+2355,alter table discovery_items enable row level security;
+2356,"revoke all on discovery_items from public,anon,authenticated,service_role;"
+2357,"grant select,insert,update(dm_done,issue,contact_ids,preferred_id) on discovery_items to service_role;"
+2652,"revoke all on function public.begin_fit_evaluation(uuid,uuid,uuid,uuid,uuid,text) from public,anon,authenticated;"
+2653,"grant execute on function public.begin_fit_evaluation(uuid,uuid,uuid,uuid,uuid,text) to service_role;"
+2778,"revoke all on function public.finish_fit_evaluation(uuid,uuid,uuid,jsonb) from public,anon,authenticated;"
+3081,alter table public.mailbox_connections add column reauth_required boolean not null default false;
+3082,alter table public.gmail_oauth_states enable row level security;
+3083,"revoke all on public.gmail_oauth_states from public,anon,authenticated;"
+3084,"grant select,insert,delete on public.gmail_oauth_states to service_role;"
+3087,alter table public.gmail_oauth_states add column consumed boolean not null default false;
+3130,"revoke all on function public.gmail_mailbox_transition(uuid,text,jsonb) from public,anon,authenticated;"
+3131,"grant execute on function public.gmail_mailbox_transition(uuid,text,jsonb) to service_role;"
+3137,alter table public.mailbox_connections
+3215,"revoke all on function public.gmail_mailbox_transition(uuid,text,jsonb) from public,anon,authenticated;"
+3216,"grant execute on function public.gmail_mailbox_transition(uuid,text,jsonb) to service_role;"
+3227,"revoke all on function public.confirm_gmail_removal(uuid,uuid) from public,anon,authenticated,service_role;"
+3234,"alter table public.usage_events add column email_operation jsonb,"
+3295,"revoke all on function public.email_accounting(uuid,uuid,uuid,text,jsonb) from public,anon,authenticated;"
+3296,"grant execute on function public.email_accounting(uuid,uuid,uuid,text,jsonb) to service_role;"
+3384,"revoke all on function public.outreach_revision(uuid,uuid,text,jsonb) from public,anon,authenticated;"
+3385,"grant execute on function public.outreach_revision(uuid,uuid,text,jsonb) to service_role;"
+3424,"revoke all on function public.outreach_dispatch(uuid,uuid,uuid,text,jsonb) from public,anon,authenticated;"
+3425,"grant execute on function public.outreach_dispatch(uuid,uuid,uuid,text,jsonb) to service_role;"
+3431,"alter table public.usage_events drop constraint usage_events_allowance_category_check,"
+3469,"revoke all on function public.reserve_allowance(uuid,uuid,text,text,integer,numeric),public.settle_allowance(uuid,uuid,text,text,integer,numeric),public.founder_allowance_usage(uuid,uuid) from public,anon,authenticated;"
+3470,"grant execute on function public.reserve_allowance(uuid,uuid,text,text,integer,numeric),public.settle_allowance(uuid,uuid,text,text,integer,numeric),public.founder_allowance_usage(uuid,uuid) to service_role;"
+3512,"revoke all on function public.conversation_dispatch(uuid,uuid,uuid,text,jsonb) from public,anon,authenticated;"
+3513,"grant execute on function public.conversation_dispatch(uuid,uuid,uuid,text,jsonb) to service_role;"
+3519,"alter table public.followup_sequences add column revision_id uuid,"
+3583,"revoke all on function public.claim_due_followup(),public.followup_action(uuid,uuid,uuid,text,jsonb) from public,anon,authenticated;"
+3584,"grant execute on function public.claim_due_followup(),public.followup_action(uuid,uuid,uuid,text,jsonb) to service_role;"
+3617,"revoke all on function public.followup_dispatch(uuid,uuid,uuid,text,jsonb) from public,anon,authenticated;"
+3618,"grant execute on function public.followup_dispatch(uuid,uuid,uuid,text,jsonb) to service_role;"
+3717,"revoke all on function public.email_overview(uuid,uuid,text) from public,anon,authenticated;"
+3718,"grant execute on function public.email_overview(uuid,uuid,text) to service_role;"
+3733,"revoke all on function public.release_stopped_followup() from public,anon,authenticated;"
+3749,alter table public.auth_challenges
+3754,alter table public.auth_challenges
+3813,alter table public.recovery_limits enable row level security;
+3814,"revoke all on public.recovery_limits from public,anon,authenticated;"
+3815,"grant select,insert,update,delete on public.recovery_limits to service_role;"
+3874,"revoke execute on function public.recovery_limit(text,text,text)"
+3876,"grant execute on function public.recovery_limit(text,text,text) to service_role;"
+3942,"revoke execute on function public.request_password_reset(text,uuid,text)"
+3944,"grant execute on function public.request_password_reset(text,uuid,text) to service_role;"
+3997,"revoke execute on function public.finish_reset_delivery(text,uuid,boolean)"
+3999,"grant execute on function public.finish_reset_delivery(text,uuid,boolean) to service_role;"
+4050,"revoke execute on function public.verify_reset_otp(text,uuid,text,boolean,text) from public,anon,authenticated;"
+4051,"grant execute on function public.verify_reset_otp(text,uuid,text,boolean,text) to service_role;"
+4104,"revoke execute on function public.complete_password_reset(text,uuid,text,text) from public,anon,authenticated;"
+4105,"grant execute on function public.complete_password_reset(text,uuid,text,text) to service_role;"
+4129,"revoke execute on function public.issue_founder_session(uuid,uuid,text,text,boolean) from public,anon,authenticated;"
+4130,"grant execute on function public.issue_founder_session(uuid,uuid,text,text,boolean) to service_role;"
+4159,"revoke execute on function public.rotate_founder_session(text,text) from public,anon,authenticated;"
+4160,"grant execute on function public.rotate_founder_session(text,text) to service_role;"
+4166,"alter table public.subscriptions add column payment_reference text unique,"
+4204,"revoke all on function public.activate_paid_period(uuid,uuid,text,text), public.cancel_founder_subscription(uuid,uuid) from public,anon,authenticated;"
+4205,"grant execute on function public.activate_paid_period(uuid,uuid,text,text), public.cancel_founder_subscription(uuid,uuid) to service_role;"
+4222,"revoke all on function public.guard_allowance_identity() from public,anon,authenticated;"
+4274,alter table public.usage_events
+4323,"revoke all on function public.guard_ai_ownership() from public,anon,authenticated,service_role;"
+4324,"revoke truncate, trigger on public.usage_events from public,anon,authenticated,service_role;"
+4329,"revoke all on function public.reserve_ai_execution(uuid,uuid,text,text,text,text),"
+4379,"revoke all on function public.lock_ai_execution(uuid,uuid,text) from public,anon,authenticated,service_role;"
+4400,"revoke all on function public.ai_dispatch_denial(public.usage_events) from public,anon,authenticated,service_role;"
+4502,"revoke all on function public.claim_ai_execution(uuid,uuid,text,text,text,text,text,text),"
+4505,"grant execute on function public.claim_ai_execution(uuid,uuid,text,text,text,text,text,text),"
+4523,alter table public.ai_execution_results enable row level security;
+4524,"revoke all on public.ai_execution_results from public,anon,authenticated,service_role;"
+4552,"revoke all on function public.complete_ai_execution(uuid,uuid,text,uuid,jsonb,jsonb) from public,anon,authenticated,service_role;"
+4553,"grant execute on function public.complete_ai_execution(uuid,uuid,text,uuid,jsonb,jsonb) to service_role;"
+4577,"revoke all on function public.retrieve_ai_execution_result(uuid,uuid,text,bigint,text,text,text,text) from public,anon,authenticated,service_role;"
+4578,"grant execute on function public.retrieve_ai_execution_result(uuid,uuid,text,bigint,text,text,text,text) to service_role;"
+4678,alter table public.ai_business_applications enable row level security;
+4679,"revoke all on public.ai_business_applications from public,anon,authenticated,service_role;"
+4724,"revoke all on function public.guard_ai_application() from public,anon,authenticated,service_role;"
+4742,"revoke all on function public.lock_ai_domains(text,text) from public,anon,authenticated,service_role;"
+4783,"revoke all on function public.outreach_input(uuid,uuid,uuid,uuid,jsonb,boolean) from public,anon,authenticated,service_role;"
+4789,alter table public.followup_sequences add column generation_epoch bigint not null default 0;
+4790,alter table public.mailbox_connections add column generation_identity uuid not null default gen_random_uuid();
+4803,"revoke all on function public.fence_followup_generation() from public,anon,authenticated,service_role;"
+4820,"revoke all on function public.serialize_followup_suppression() from public,anon,authenticated,service_role;"
+4856,"revoke all on function public.followup_input(public.ai_business_applications) from public,anon,authenticated,service_role;"
+4961,"revoke all on function public.ai_application_source(public.ai_business_applications,uuid) from public,anon,authenticated,service_role;"
+5033,"revoke all on function public.prepare_ai_application(uuid,uuid,text,text,text,text,text,text,jsonb,jsonb,boolean,uuid)"
+5035,"grant execute on function public.prepare_ai_application(uuid,uuid,text,text,text,text,text,text,jsonb,jsonb,boolean,uuid) to service_role;"
+5069,"revoke all on function public.bind_ai_application() from public,anon,authenticated,service_role;"
+5094,"revoke all on function public.read_ai_application(uuid,uuid,uuid,text,bigint) from public,anon,authenticated,service_role;"
+5095,"grant execute on function public.read_ai_application(uuid,uuid,uuid,text,bigint) to service_role;"
+5110,"revoke all on function public.guard_managed_business_write() from public,anon,authenticated,service_role;"
+5116,"revoke insert,update,delete,truncate,trigger on public.prospect_evaluations from public,anon,authenticated,service_role;"
+5120,"revoke all on function public.reserve_fit_snapshot(uuid,uuid,uuid,uuid,uuid,text) from public,anon,authenticated,service_role;"
+5137,"revoke all on function public.begin_fit_evaluation(uuid,uuid,uuid,uuid,uuid,text) from public,anon,authenticated,service_role;"
+5138,"grant execute on function public.begin_fit_evaluation(uuid,uuid,uuid,uuid,uuid,text) to service_role;"
+5153,"revoke all on function public.guard_fit_allowance() from public,anon,authenticated,service_role;"
+5171,"revoke all on function public.fit_label(text) from public,anon,authenticated,service_role;"
+5270,"revoke all on function public.write_fit_evaluation(uuid,uuid,uuid,jsonb,uuid) from public,anon,authenticated,service_role;"
+5294,"revoke all on function public.finish_fit_evaluation(uuid,uuid,uuid,jsonb) from public,anon,authenticated;"
+5295,"grant execute on function public.finish_fit_evaluation(uuid,uuid,uuid,jsonb) to service_role;"
+5333,"revoke all on function public.derive_fit_result(jsonb,jsonb,text) from public,anon,authenticated,service_role;"
+5385,"revoke all on function public.apply_fit_application(uuid,uuid,uuid,uuid,bigint,uuid) from public,anon,authenticated,service_role;"
+5386,"grant execute on function public.apply_fit_application(uuid,uuid,uuid,uuid,bigint,uuid) to service_role;"
+5408,"revoke all on function public.recover_discovery_fit(uuid,uuid,uuid,uuid) from public,anon,authenticated,service_role;"
+5409,"grant execute on function public.recover_discovery_fit(uuid,uuid,uuid,uuid) to service_role;"
+5412,"revoke insert,update,delete,truncate,trigger on public.outreach_batches from public,anon,authenticated,service_role;"
+5413,"revoke truncate,trigger on public.outreach,public.outreach_draft_revisions from public,anon,authenticated,service_role;"
+5438,"revoke all on function public.guard_initial_draft() from public,anon,authenticated,service_role;"
+5445,"revoke all on function public.review_initial_revision(uuid,uuid,text,jsonb) from public,anon,authenticated,service_role;"
+5457,"revoke all on function public.outreach_revision(uuid,uuid,text,jsonb) from public,anon,authenticated,service_role;"
+5458,"grant execute on function public.outreach_revision(uuid,uuid,text,jsonb) to service_role;"
+5470,"revoke all on function public.refresh_initial_batch(uuid) from public,anon,authenticated,service_role;"
+5576,"revoke all on function public.outreach_generation(uuid,uuid,uuid,jsonb,jsonb,boolean,jsonb) from public,anon,authenticated,service_role;"
+5577,"grant execute on function public.outreach_generation(uuid,uuid,uuid,jsonb,jsonb,boolean,jsonb) to service_role;"
+5656,"revoke all on function public.apply_outreach_application(uuid,uuid,uuid,bigint,uuid) from public,anon,authenticated,service_role;"
+5657,"grant execute on function public.apply_outreach_application(uuid,uuid,uuid,bigint,uuid) to service_role;"
+5661,"revoke truncate,trigger,delete on public.followup_sequences from public,anon,authenticated,service_role;"
+5692,"revoke all on function public.guard_followup_state() from public,anon,authenticated,service_role;"
+5762,"revoke all on function public.followup_action(uuid,uuid,uuid,text,jsonb) from public,anon,authenticated;"
+5763,"grant execute on function public.followup_action(uuid,uuid,uuid,text,jsonb) to service_role;"
+5800,"revoke all on function public.followup_generation(uuid,uuid,uuid,integer,uuid,uuid,boolean,jsonb) from public,anon,authenticated,service_role;"
+5801,"grant execute on function public.followup_generation(uuid,uuid,uuid,integer,uuid,uuid,boolean,jsonb) to service_role;"
+5828,"revoke all on function public.followup_text(text,integer,boolean),public.valid_followup_result(jsonb) from public,anon,authenticated,service_role;"
+5859,"revoke all on function public.apply_followup_application(uuid,uuid,uuid,bigint,uuid) from public,anon,authenticated,service_role;"
+5860,"grant execute on function public.apply_followup_application(uuid,uuid,uuid,bigint,uuid) to service_role;"
+5888,alter table public.ai_rate_cards enable row level security;
+5889,"revoke all on public.ai_rate_cards from public,anon,authenticated,service_role;"
+5892,"revoke all on function public.retain_ai_rate() from public,anon,authenticated,service_role;"
+5896,"alter table public.usage_events drop constraint ai_ownership_shape,"
+5937,"revoke all on function public.reserve_priced_ai(uuid,uuid,text,text,text,text,public.ai_rate_cards) from public,anon,authenticated,service_role;"
+6021,"revoke all on function public.claim_priced_ai_execution(uuid,uuid,text,text,text,text,text,text,text,bigint,bigint) from public,anon,authenticated;"
+6022,"grant execute on function public.claim_priced_ai_execution(uuid,uuid,text,text,text,text,text,text,text,bigint,bigint) to service_role;"
+6224,alter table public.hunter_requests add column dispatched_domain text;
+6234,"revoke all on function public.guard_hunter_dispatched_domain() from public,anon,authenticated;"
+6702,"revoke all on function public.followup_actionable(public.followup_sequences) from public,anon,authenticated;"
+6703,grant execute on function public.followup_actionable(public.followup_sequences) to service_role;
+6844,"revoke all on function public.reserve_fit_snapshot(uuid,uuid,uuid,uuid,uuid,text,uuid,timestamptz,text) from public,anon,authenticated,service_role;"
+6858,"revoke all on function public.begin_founder_fit(uuid,uuid,uuid,uuid,uuid,timestamptz,text,boolean) from public,anon,authenticated;"
+6859,"grant execute on function public.begin_founder_fit(uuid,uuid,uuid,uuid,uuid,timestamptz,text,boolean) to service_role;"
+7051,alter table public.hunter_requests
+7078,"revoke all on function public.guard_controlled_dm() from public,anon,authenticated,service_role;"
+7083,"revoke truncate on public.hunter_requests from public,anon,authenticated,service_role;"
+7212,"revoke all on function public.controlled_domain_search(uuid,uuid,uuid,uuid,text,jsonb,uuid,jsonb) from public,anon,authenticated;"
+7213,"grant execute on function public.controlled_domain_search(uuid,uuid,uuid,uuid,text,jsonb,uuid,jsonb) to service_role;"
+7238,alter table public.hunter_credit_periods enable row level security;
+7239,"revoke all on public.hunter_credit_periods from public,anon,authenticated,service_role;"
+7245,"revoke all on function public.guard_hunter_period_history() from public,anon,authenticated,service_role;"
+7265,alter table public.hunter_credit_pool enable row level security;
+7266,alter table public.hunter_credit_reservations enable row level security;
+7267,"revoke all on public.hunter_credit_pool,public.hunter_credit_reservations from public,anon,authenticated,service_role;"
+7322,"revoke all on function public.renew_hunter_period(uuid,timestamptz,timestamptz,integer,integer,text)"
+7397,"revoke all on function public.reserve_hunter_credit(),public.require_hunter_credit(),public.settle_hunter_credit()"
+7545,"revoke all on function public.controlled_domain_search(uuid,uuid,uuid,uuid,text,jsonb,uuid,jsonb) from public,anon,authenticated;"
+7546,"grant execute on function public.controlled_domain_search(uuid,uuid,uuid,uuid,text,jsonb,uuid,jsonb) to service_role;"
+7557,alter table public.hunter_dm_reconciliations enable row level security;
+7558,"revoke all on public.hunter_dm_reconciliations from public,anon,authenticated,service_role;"
+7607,"revoke all on function public.reconcile_hunter_dm_debit(uuid,text,text,timestamptz,text,integer,integer)"
