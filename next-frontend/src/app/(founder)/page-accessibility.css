@@ -1,0 +1,12 @@
+/* NX-20B: workspace-only safeguards; keep existing desktop layout and colors. */
+#workspace-content .legacy-public :is(.form-grid,.form-field,.form-card,.page-header>div,.panel-heading>div,.bc-prospect-name,.bc-lead-copy,.filter-control){min-width:0;max-width:100%}
+#workspace-content .legacy-public :is(input:not([type=checkbox]):not([type=radio]),select,textarea){min-width:0;max-width:100%;box-sizing:border-box}
+#workspace-content .legacy-public :is(.bc-prospect-name,.bc-lead-copy,.contact-company,.contact-email,.discovery-contact-email,.discovery-company-link){overflow-wrap:anywhere}
+#workspace-content .legacy-public :is(.table-scroll,.prospects-table-scroll,.discovery-table-scroll){min-width:0;max-width:100%;overflow-x:auto}
+#workspace-content .legacy-public :is(a,button,input,select,textarea,summary,[tabindex="0"]):focus-visible{outline:2px solid var(--color-brand);outline-offset:2px}
+#workspace-content .legacy-public .table-scroll:focus-visible{outline-offset:-2px}
+@media(max-width:600px){
+  #workspace-content .legacy-public .form-grid{grid-template-columns:minmax(0,1fr)}
+  #workspace-content .legacy-public :is(.form-actions,.page-header-action,.discovery-controls,.discovery-result-toolbar,.bc-prospect-footer,.bc-lead-actions,.contact-card-actions){flex-wrap:wrap;min-width:0;max-width:100%}
+  #workspace-content .legacy-public :is(.form-actions,.page-header-action,.discovery-controls,.bc-prospect-footer,.bc-lead-actions,.contact-card-actions) .button{min-height:44px;max-width:100%;white-space:normal;overflow-wrap:anywhere}
+}

@@ -1,0 +1,14 @@
+/* Route loading only: no placeholder cards or layout height. */
+.bc-route-loading{height:0;overflow:hidden}
+.bc-shell:has(.bc-route-loading) .bc-topbar::after{
+ content:"";position:absolute;left:0;right:0;bottom:0;height:3px;
+ pointer-events:none;background:linear-gradient(90deg,transparent 0%,#315fe8 30%,#315fe8 70%,transparent 100%);
+ background-size:45% 100%;background-repeat:no-repeat;opacity:0;
+ animation:bc-route-progress 1.1s linear 150ms infinite;
+}
+.bc-shell:has(.bc-route-loading) .bc-footer{visibility:hidden}
+@keyframes bc-route-progress{from{opacity:1;background-position:-82% 0}to{opacity:1;background-position:182% 0}}
+@media(prefers-reduced-motion:reduce){
+ .bc-shell:has(.bc-route-loading) .bc-topbar::after{animation:bc-route-visible 1ms linear 150ms forwards;background:#315fe8}
+}
+@keyframes bc-route-visible{to{opacity:1}}

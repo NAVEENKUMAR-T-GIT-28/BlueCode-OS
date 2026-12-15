@@ -1,0 +1,38 @@
+.bc-tour-launch{position:fixed;right:20px;bottom:20px;z-index:30;display:flex;align-items:center;gap:8px;background:#fff;color:#2149c7;border:1px solid #dbe4f6;border-radius:12px;padding:10px 14px;box-shadow:0 4px 18px #17233a20;font:inherit;cursor:pointer}
+.bc-tour-dialog{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;border:0;background:transparent;overflow:hidden;color:#17233a}
+.bc-tour-dialog::backdrop{background:#07101e66}
+.bc-tour-spot{position:fixed;border:2px solid #8bb7ff;border-radius:10px;box-shadow:0 0 0 4px #315fe855;pointer-events:none}
+.bc-tour-card{position:absolute;right:clamp(12px,4vw,48px);bottom:clamp(12px,5vh,48px);width:min(420px,calc(100% - 24px));max-height:calc(100% - 24px);overflow:auto;background:#fff;border-radius:16px;padding:24px;box-shadow:0 12px 48px #07101e55;box-sizing:border-box}
+.bc-tour-kicker{font-size:12px;font-weight:700;color:#315fe8;letter-spacing:.06em}.bc-tour-card h2{font-size:22px;margin:12px 0}.bc-tour-card p{font-size:15px;line-height:1.6;color:#526078}.bc-tour-card progress{width:100%;accent-color:#315fe8;margin:16px 0}.bc-tour-actions{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}.bc-tour-actions button{padding:9px 12px;border:1px solid #dbe4f6;border-radius:8px;background:white;color:#17233a;cursor:pointer}.bc-tour-actions button:disabled{opacity:.45;cursor:default}.bc-tour-actions .bc-tour-next{background:#315fe8;color:white;border-color:#315fe8}.bc-tour-card button:focus-visible,.bc-tour-launch:focus-visible{outline:3px solid #8bb7ff;outline-offset:2px}
+
+@media(max-width:520px){.bc-tour-launch{right:12px;bottom:12px;min-height:44px;padding:10px}.bc-tour-launch span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}.bc-tour-card{padding:16px}.bc-tour-actions button{min-height:44px}}
+
+/* Contextual spotlight: the modal remains the keyboard interaction boundary. */
+.bc-tour-dialog::backdrop{background:transparent}
+.bc-tour-dialog:not(:has(.bc-tour-spot)){background:#07101e66}
+.bc-tour-spot{box-shadow:0 0 0 4px #315fe855,0 0 0 200vmax #07101e99}
+.bc-tour-card{z-index:1}
+.bc-tour-arrow{position:fixed;pointer-events:none;z-index:2}
+.bc-tour-arrow::before{content:"";position:absolute;width:14px;height:14px;background:white;transform:rotate(45deg)}
+.bc-tour-arrow[data-side=right]::before{left:-7px;top:calc(var(--tour-arrow) - 7px)}
+.bc-tour-arrow[data-side=left]::before{right:-7px;top:calc(var(--tour-arrow) - 7px)}
+.bc-tour-arrow[data-side=bottom]::before{top:-7px;left:calc(var(--tour-arrow) - 7px)}
+.bc-tour-arrow[data-side=top]::before{bottom:-7px;left:calc(var(--tour-arrow) - 7px)}
+.bc-tour-card progress{appearance:none;height:6px;border:0;border-radius:99px;overflow:hidden;background:#e2e8f0}
+.bc-tour-card progress::-webkit-progress-bar{background:#e2e8f0}
+.bc-tour-card progress::-webkit-progress-value{background:#315fe8;border-radius:99px}
+.bc-tour-card progress::-moz-progress-bar{background:#315fe8;border-radius:99px}
+
+/* Keep controls reachable in short and narrow viewports. */
+.bc-tour-card{max-height:calc(100dvh - 24px);overscroll-behavior:contain;overflow-wrap:anywhere}
+.bc-tour-card h2:focus{outline:none}
+@media(max-width:520px){.bc-tour-card{width:calc(100% - 24px);right:12px;bottom:12px}.bc-tour-actions{justify-content:stretch}.bc-tour-actions button{flex:1 1 auto}}
+@media(prefers-reduced-motion:reduce){.bc-tour-card,.bc-tour-spot,.bc-tour-arrow{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+
+/* Keep the spotlight and explanation moving together between sections. */
+.bc-tour-spot,.bc-tour-card,.bc-tour-arrow{transition:left .22s ease-out,top .22s ease-out,width .22s ease-out,height .22s ease-out}
+.bc-tour-hand{position:fixed;z-index:5;pointer-events:none;filter:drop-shadow(0 2px 3px #0006);animation:bc-tour-hand-travel .95s ease-in-out both}
+.bc-tour-hand::after{content:"";position:absolute;left:3px;top:-6px;width:24px;height:24px;border:2px solid #8bb7ff;border-radius:50%;animation:bc-tour-hand-click .95s both}
+@keyframes bc-tour-hand-travel{0%{transform:translate(0,0)}72%,100%{transform:translate(var(--hand-x),var(--hand-y))}82%{transform:translate(var(--hand-x),var(--hand-y)) scale(.85)}}
+@keyframes bc-tour-hand-click{0%,72%{opacity:0;transform:scale(.4)}82%{opacity:1}100%{opacity:0;transform:scale(1.8)}}
+@media(prefers-reduced-motion:reduce){.bc-tour-hand,.bc-tour-hand::after{animation:none!important;display:none}.bc-tour-spot,.bc-tour-card,.bc-tour-arrow{transition:none!important}}

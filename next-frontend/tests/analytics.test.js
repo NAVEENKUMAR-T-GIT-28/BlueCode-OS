@@ -1,0 +1,10 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {livePipelineMetrics,livePipelineRow} from '../src/features/analytics/pipelineView.js';
+import {reportAvailable,reportWindow,reportValue,reportStats} from '../src/features/analytics/reportView.js';
+test('pipeline unknown counts and unverified meetings remain unavailable',()=>{const m=livePipelineMetrics({positiveReplies:0,meetingsBooked:4});assert.equal(m.positiveReplies,0);assert.equal(m.meetingsBooked,'Unavailable');assert.equal(m.followUpsNeeded,'Unavailable');});
+test('pipeline stopped prospects have no outreach action',()=>{assert.equal(livePipelineRow({stage:'Not interested'}).nextAction.to,null);assert.equal(livePipelineRow({stage:'Meeting booked'}).pipelineStage,'Unavailable');});
+test('reports require eligibility and a valid historical window',()=>{const data={eligibility:{pilotReportReady:true},period:{from:'2026-01-01',to:'2026-01-16'},summary:{total:0}};assert.equal(reportAvailable(data,'pilot'),true);assert.equal(reportAvailable(data,'monthly'),false);assert.equal(reportWindow({period:{from:'2026-01-16',to:'2026-01-01'}}),null);});
+test('report metrics preserve zero and unknown',()=>{assert.equal(reportValue(0),0);assert.equal(reportValue(null),'Unavailable');assert.equal(reportStats({booked:5}).booked,null);});
+test('analytics routes lazy and PDF export locked',()=>{const r=readFileSync('src/app/(founder)/pipeline/page.js','utf8');assert.match(r,/features\/analytics\/Pipeline/);assert.match(readFileSync("src/app/(founder)/reports/page.js","utf8"),/features\/analytics\/Reports/);const p=readFileSync('src/features/analytics/Reports.jsx','utf8');assert.match(p,/disabled=\{true\}/);assert.doesNotMatch(p,/usePrototype|import\("jspdf"\)/);});

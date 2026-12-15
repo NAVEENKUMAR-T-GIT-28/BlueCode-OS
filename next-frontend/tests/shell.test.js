@@ -1,0 +1,4 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {activeRoute} from '../src/components/navigation.js';import {founderRoutes} from '../src/components/reference-routes.js';import {dashboardView} from '../src/features/dashboard/dashboardView.js';import {existsSync} from 'node:fs';
+test('native static founder routes exist',()=>{for(const r of founderRoutes.filter(r=>!r.path.includes(':')))assert.ok(existsSync(new URL('../src/app/(founder)'+r.path+'/page.js',import.meta.url)),r.path);});
+test('active route respects boundaries and ICP review',()=>{assert.equal(activeRoute('/prospects/abc'),'/prospects');assert.equal(activeRoute('/prospects-other'),null);assert.equal(activeRoute('/icp-review'),'/icp-builder');});
+test('dashboard unknown counts are not zero',()=>{assert.equal(dashboardView().total,'Unavailable');assert.equal(dashboardView({counts:{total:0}}).total,0);});

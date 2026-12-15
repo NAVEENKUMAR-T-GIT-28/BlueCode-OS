@@ -1,0 +1,13 @@
+/* Shared Founder-only design bridge. Public authentication and legal styles are unchanged. */
+.bc-content .legacy-public :is(.table-panel,.prospects-table-scroll){max-width:100%;overflow-x:auto}
+.bc-content .legacy-public .workspace-passive-notice{display:flex;align-items:center;gap:8px;border:1px solid #dbe5f8;background:#eef4ff;color:#344b73;border-radius:8px;padding:9px 12px;font-size:13px;line-height:1.45;margin:0 0 16px}.workspace-passive-notice svg{flex-shrink:0}
+@media(max-width:420px){.bc-content .legacy-public .stats-grid{grid-template-columns:minmax(0,1fr)}}
+@media(prefers-reduced-motion:reduce){.bc-content .legacy-public .button{transition:none}}
+.bc-content .legacy-public .stats-grid.three-stats{grid-template-columns:repeat(3,minmax(0,1fr))}
+@media(max-width:600px){.bc-content .legacy-public .stats-grid.three-stats{grid-template-columns:minmax(0,1fr)}}
+.bc-content .legacy-public{min-width:0;background:transparent}
+.bc-content .legacy-public :is(.page-header,.meeting-page-header,.panel-heading){flex-wrap:wrap;gap:16px}
+.bc-content .legacy-public :is(.panel,.stat-card,.table-panel){min-width:0}
+.bc-content .legacy-public :is(input,select,textarea){max-width:100%}
+.bc-content .legacy-public .button{white-space:normal}
+@media(max-width:700px){.bc-content .legacy-public .dashboard-grid{grid-template-columns:minmax(0,1fr)}.bc-content .legacy-public .welcome-actions{flex-wrap:wrap}.bc-content .legacy-public .page-header-action{width:100%}}

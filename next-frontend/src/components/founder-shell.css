@@ -1,0 +1,66 @@
+/* Founder shell: reference dimensions and palette, isolated from legacy page CSS. */
+.bc-shell{--bc-sidebar-width:284px;min-height:100dvh;display:grid;grid-template-columns:var(--bc-sidebar-width) minmax(0,1fr);background:#f4f7fc;color:#172033}
+.bc-sidebar{background:#000;color:#fff;display:flex;flex-direction:column;padding:22px 17px 14px;min-height:0;min-width:0}
+.bc-desktop{position:sticky;top:0;height:100dvh;align-self:start}
+.bc-brand{display:flex;align-items:center;gap:13px;padding:4px 9px 25px;text-decoration:none;color:#fff;flex-shrink:0}
+.bc-brand-mark{width:52px;height:52px;border-radius:13px;background:#fff;display:grid;place-items:center;flex-shrink:0;overflow:hidden}
+.bc-brand-mark img{width:100%;height:100%;object-fit:contain}
+.bc-brand strong{display:block;font-size:19px;font-weight:800;letter-spacing:-.035em;line-height:1.2}
+.bc-brand small{display:block;font-size:13px;color:#f0f5ff;line-height:1.4;margin-top:3px}
+.bc-nav-label{font-size:12px;font-weight:800;letter-spacing:.12em;color:#d2e0fb;padding:0 12px 9px;flex-shrink:0}
+.bc-nav{display:flex;flex-direction:column;gap:2px;overflow-y:auto;min-height:0;flex:1;scrollbar-width:thin}
+.bc-nav-link{display:flex;align-items:center;gap:13px;padding:11px 13px;min-height:48px;border-radius:10px;color:#fff;font-size:15px;font-weight:600;text-decoration:none;flex-shrink:0;line-height:1.25}
+.bc-nav-link svg{flex-shrink:0}.bc-nav-link:hover{background:#1c467f;color:#fff}.bc-nav-link[aria-current=page]{background:#2b5ba0;box-shadow:inset 3px 0 #8bb7ff}
+.bc-nav-text{display:flex;flex-direction:column;gap:3px;min-width:0}.bc-nav-text small{font-size:12px;font-weight:500;color:#c9dcfb;line-height:1.25}.bc-sidebar-bottom{padding-top:10px;flex-shrink:0}
+.bc-main{min-width:0}.bc-topbar{position:sticky;top:0;z-index:20;min-height:76px;padding:12px 40px;background:#fff;border-bottom:1px solid #e6eaf2;display:flex;align-items:center;justify-content:space-between;gap:12px}
+.bc-top-left,.bc-top-right{display:flex;align-items:center;gap:12px;min-width:0;font-size:15px}.bc-crumb{color:#526078}.bc-status{display:flex;align-items:center;gap:6px;font-size:13px;color:#526078}.bc-status i{width:7px;height:7px;background:#8792a7;border-radius:50%;flex-shrink:0}
+.bc-icon{display:grid;place-items:center;width:36px;height:36px;border:1px solid #e6eaf2;border-radius:10px;background:#fff;color:#526078;flex-shrink:0}.bc-icon:disabled{opacity:.6;cursor:not-allowed}
+.bc-profile-wrap{position:relative}.bc-profile{display:flex;align-items:center;gap:10px;text-align:left;cursor:pointer}.bc-avatar{display:grid;place-items:center;width:36px;height:36px;border-radius:50%;background:#eaf0ff;color:#315fe8;font-weight:800;flex-shrink:0}.bc-profile-copy strong,.bc-profile-copy small{display:block;white-space:nowrap}.bc-profile-copy strong{font-size:13px}.bc-profile-copy small{font-size:11px;color:#526078}.bc-profile-menu{position:absolute;right:0;top:calc(100% + 12px);width:210px;padding:8px;background:#fff;border:1px solid #e6eaf2;border-radius:12px;box-shadow:0 8px 28px #19284420}.bc-profile-menu a{display:flex;align-items:center;gap:10px;padding:10px;border-radius:8px;font-size:13px}.bc-profile-menu a:hover{background:#edf2ff}
+.bc-content{max-width:1840px;margin:0 auto;padding:30px 42px 0;min-width:0}.bc-footer{display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px;border-top:1px solid #e6eaf2;margin-top:32px;padding:16px 0;color:#526078;font-size:12px}.bc-mobile,.bc-backdrop{display:none}
+@media(min-width:1500px){.bc-content{padding-inline:52px}}
+@media(max-width:1100px){.bc-shell{--bc-sidebar-width:260px}.bc-content{padding-inline:25px}.bc-topbar{padding-inline:25px}.bc-status{font-size:11px}.bc-top-left,.bc-top-right{gap:8px}}
+@media(max-height:850px){.bc-sidebar{padding-top:14px}.bc-brand{padding-bottom:12px}.bc-nav-link{min-height:36px;padding-block:7px}}
+@media(max-width:760px){.bc-shell{display:block}.bc-desktop{display:none}.bc-mobile{display:grid}.bc-topbar{min-height:66px;padding:10px 16px;flex-wrap:wrap}.bc-content{padding:22px 16px 0}.bc-backdrop{display:block;position:fixed;inset:0;background:#17203366;z-index:50}.bc-drawer{width:284px;max-width:90vw;height:100dvh;position:relative;padding-top:48px}.bc-close{position:absolute;top:8px;right:12px}.bc-profile-copy{display:none}.bc-status{font-size:10px}}
+@media print{.bc-desktop,.bc-topbar,.bc-footer,.bc-backdrop{display:none!important}.bc-shell{display:block}.bc-content{padding:0;max-width:none}}
+
+/* NX-06B: workspace viewport and density. One scroll owner below the header. */
+.bc-shell{--bc-sidebar-width:284px;--bc-gutter:clamp(20px,3.2vw,52px);--bc-header-height:76px;height:100dvh;min-height:0;overflow:hidden;font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+.bc-desktop{position:relative;height:100%;min-height:0}
+.bc-sidebar{padding:20px 17px 14px}
+.bc-brand{gap:13px;padding:4px 9px 22px}.bc-brand-mark{width:52px;height:52px;border-radius:13px}.bc-brand strong{font-size:19px}.bc-brand small{font-size:13px;color:#f0f5ff}
+.bc-nav-label{font-size:12px;padding:0 12px 9px}.bc-nav-link{font-size:15px;min-height:56px;padding:8px 13px;gap:13px}.bc-nav-text{gap:3px}.bc-nav-text small{font-size:12px}.bc-sidebar-bottom{border-top:1px solid #ffffff26;margin-top:8px;padding-top:8px}
+.bc-main{display:grid;grid-template-rows:auto minmax(0,1fr);height:100%;min-height:0;min-width:0}.bc-topbar{position:relative;top:auto;min-height:var(--bc-header-height);padding:10px var(--bc-gutter)}
+.bc-scroll{min-width:0;min-height:0;overflow:auto;overscroll-behavior:contain;scroll-padding-top:16px}.bc-content{max-width:1840px;padding:16px var(--bc-gutter) 0;width:100%;min-width:0}.bc-top-left strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.bc-footer{margin-top:24px}
+.bc-shell:has(.bc-backdrop) .bc-scroll{overflow:hidden}
+.bc-shell :focus-visible{outline:2px solid #6d9bff;outline-offset:2px}
+@media(max-width:1100px){.bc-shell{--bc-sidebar-width:260px}.bc-status{max-width:150px;line-height:1.3}}
+@media(max-width:900px){.bc-shell{display:block}.bc-desktop{display:none}.bc-mobile{display:grid}.bc-backdrop{display:block;position:fixed;inset:0;background:#17203380;z-index:50}.bc-drawer{width:260px;max-width:90vw;height:100dvh;padding-top:48px;position:relative}.bc-close{position:absolute;top:8px;right:12px}.bc-profile-copy{display:none}.bc-content{padding-top:20px}}
+@media(max-width:520px){.bc-topbar{gap:8px;flex-wrap:nowrap}.bc-top-left,.bc-top-right{gap:8px}.bc-crumb,.bc-top-right>.bc-icon{display:none}.bc-status{font-size:10px;max-width:100px}.bc-avatar{width:30px;height:30px}.bc-profile{gap:4px}.bc-content{padding-top:16px}}
+@media print{.bc-shell,.bc-main,.bc-scroll{display:block;height:auto;overflow:visible}.bc-content{padding:0;max-width:none}}
+/* Keep navigation scrollable without a bright scrollbar on the dark rail. */
+.bc-nav{scrollbar-color:#49566a transparent;scrollbar-width:thin}
+.bc-nav::-webkit-scrollbar{width:5px}.bc-nav::-webkit-scrollbar-thumb{background:#49566a;border-radius:8px}.bc-nav::-webkit-scrollbar-track{background:transparent}
+
+@media(max-height:850px){.bc-sidebar{padding-top:14px}.bc-brand{padding-bottom:12px}.bc-nav-link{min-height:48px;padding-block:6px}.bc-nav-text{gap:2px}}
+
+/* Equal navigation rhythm for labels with and without descriptions. */
+.bc-brand > span:last-child{min-width:0;flex:1}
+.bc-brand small{max-width:165px}
+.bc-nav{gap:2px;scrollbar-gutter:stable;overflow-x:hidden}
+.bc-nav > .bc-nav-link{box-sizing:border-box;flex:0 0 auto;min-height:48px;padding-block:7px}
+.bc-sidebar-bottom > .bc-nav-link{min-height:44px}
+@media(max-height:850px){.bc-nav{gap:2px}.bc-nav > .bc-nav-link{min-height:46px;padding-block:6px}}
+
+/* NX-20A: narrow header and keyboard navigation safeguards. */
+.bc-top-left{flex:1;min-width:0}
+.bc-top-right{flex-shrink:0}
+.bc-top-left strong{min-width:0}
+.bc-nav-link:focus-visible{outline-offset:-3px}
+
+@media(max-width:380px){
+    .bc-topbar{padding-inline:10px}
+    .bc-top-left,.bc-top-right{gap:6px}
+    .bc-status{max-width:76px;overflow-wrap:anywhere}
+    .bc-profile{min-height:44px}
+    .bc-mobile{width:44px;height:44px}
+}

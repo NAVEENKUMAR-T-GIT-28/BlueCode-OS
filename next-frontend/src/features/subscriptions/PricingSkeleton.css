@@ -1,0 +1,9 @@
+.pricing-skeleton-bar{display:block;max-width:100%;flex-shrink:0;border-radius:6px;background:linear-gradient(100deg,#e2e7ef 25%,#f1f4f8 50%,#e2e7ef 75%);background-size:200% 100%;animation:pricing-shimmer 1.6s ease-in-out infinite}
+.pricing-skeleton-stack,.pricing-skeleton-item,.pricing-skeleton .page-header>div,.pricing-skeleton .panel-heading>div{display:grid;gap:10px;min-width:0}
+.pricing-skeleton-page>.pricing-skeleton>.pricing-skeleton-stack{gap:20px}
+.pricing-skeleton .panel{display:grid;gap:12px;margin:0}
+.pricing-skeleton-actions{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
+.pricing-skeleton .pricing-feature-list li{display:flex;gap:9px;align-items:center}
+.pricing-skeleton .pricing-plan-card>.pricing-skeleton-bar:last-child{margin-top:auto}
+@keyframes pricing-shimmer{from{background-position:200% 0}to{background-position:0 0}}
+@media(prefers-reduced-motion:reduce){.pricing-skeleton-bar{animation:none}}

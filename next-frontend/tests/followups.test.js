@@ -1,0 +1,13 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {webcrypto} from 'node:crypto';
+import {readFileSync} from 'node:fs';
+import {generateFollowup} from '../src/features/follow-ups/followupRequest.mjs';
+if(!globalThis.crypto)globalThis.crypto=webcrypto;
+const row={id:'sequence',stage:1,revision_id:null,generation_epoch:1,generationScope:{workspace:'w',founder:'f'}};
+const store=()=>{const m=new Map();return {getItem:k=>m.get(k),setItem:(k,v)=>m.set(k,v),removeItem:k=>m.delete(k)};};
+test('interrupted generation retries same request identity',async()=>{const s=store();let id;await assert.rejects(generateFollowup(row,1,p=>{id=p.requestId;throw Error('network');},s));await generateFollowup(row,1,p=>{assert.equal(p.requestId,id);return {action:'generate'};},s);await generateFollowup(row,1,p=>{assert.notEqual(p.requestId,id);return {action:'generate'};},s);});
+test('generation epoch separates paused and resumed operations',async()=>{const s=store();let id;await assert.rejects(generateFollowup(row,1,p=>{id=p.requestId;throw Error('network');},s));await generateFollowup({...row,generation_epoch:2},1,p=>{assert.notEqual(p.requestId,id);return {action:'generate'};},s);});
+test('missing scope and mismatched stage reject before dispatch',async()=>{await assert.rejects(generateFollowup({...row,generationScope:null},1,()=>assert.fail(),store()));await assert.rejects(generateFollowup(row,2,()=>assert.fail(),store()));});
+test('unconfirmed response retains request identity',async()=>{const s=store();let id;await assert.rejects(generateFollowup(row,1,p=>{id=p.requestId;return {};},s));await generateFollowup(row,1,p=>{assert.equal(p.requestId,id);return {action:'generate'};},s);});
+test('follow-up route is lazy and passive operations blocked',()=>{const r=readFileSync(new URL('../src/app/(founder)/follow-ups/page.js',import.meta.url),'utf8');const p=readFileSync(new URL('../src/features/follow-ups/FollowUps.jsx',import.meta.url),'utf8');assert.match(r,/features\/follow-ups\/FollowUps/);assert.match(p,/if\(!liveApiEnabled\|\|actionLock/);assert.match(p,/if\(!liveApiEnabled\)return/);assert.match(p,/const blocked=true/);});

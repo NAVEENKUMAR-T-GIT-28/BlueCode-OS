@@ -1,0 +1,32 @@
+.email-submissions { display: grid; gap: 20px; }
+.email-submissions .es-header, .email-submissions .es-heading, .email-submissions .es-allowance-heading, .email-submissions .es-quota-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.email-submissions .es-heading { justify-content: flex-start; flex-wrap: nowrap; min-width: 0; }
+.email-submissions .es-heading h2, .email-submissions .es-heading p, .email-submissions .es-allowance-heading h3 { margin: 0; }
+.email-submissions .es-heading p { font-size: 13px; color: #526078; margin-top: 4px; }
+.email-submissions .es-mail-icon { display: grid; place-items: center; width: 44px; height: 44px; flex: 0 0 44px; border-radius: 12px; color: #315fe8; background: #eaf0ff; }
+.email-submissions .es-review { display: inline-flex; align-items: center; gap: 8px; padding: 10px 14px; border: 1px solid #dbe4f4; border-radius: 10px; color: #2149c7; font-size: 13px; font-weight: 600; text-decoration: none; }
+.email-submissions .es-review:hover { background: #eef3ff; }
+.email-submissions .es-status-grid, .email-submissions .es-quota-grid { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 12px; margin: 0; }
+.email-submissions .es-status { border: 1px solid #e6eaf2; border-radius: 12px; padding: 14px; min-width: 0; }
+.email-submissions .es-status dt { display: flex; align-items: center; gap: 8px; font-size: 13px; color: #526078; flex-wrap: wrap; }
+.email-submissions .es-status dt svg { flex-shrink: 0; }
+.email-submissions .es-accepted svg { color: #16865c; }
+.email-submissions .es-failed svg { color: #c34444; }
+.email-submissions .es-uncertain svg { color: #996600; }
+.email-submissions .es-pending svg { color: #64748b; }
+.email-submissions .es-status dd { margin: 10px 0 0; font-size: clamp(16px,2vw,28px); font-weight: 600; line-height: 1.2; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.email-submissions .es-allowance { display: grid; gap: 14px; border-top: 1px solid #e6eaf2; padding-top: 18px; }
+.email-submissions .es-allowance-heading h3 { font-size: 16px; font-weight: 600; }
+.email-submissions .es-allowance-heading span, .email-submissions .es-quota-heading, .email-submissions .es-quota-value span, .email-submissions small { font-size: 13px; color: #526078; }
+.email-submissions .es-total { background: #f0f4ff; border-radius: 12px; padding: 16px; }
+.email-submissions .es-quota-grid { grid-template-columns: repeat(3,minmax(0,1fr)); gap: 20px; }
+.email-submissions .es-quota-value { display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; margin: 6px 0 10px; overflow-wrap: anywhere; }
+.email-submissions .es-quota-value strong { font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.email-submissions .es-total .es-quota-value strong { font-size: 28px; color: #2149c7; }
+.email-submissions .es-track { height: 6px; background: #e0e6f0; border-radius: 99px; overflow: hidden; }
+.email-submissions .es-total .es-track { height: 8px; }
+.email-submissions .es-track span { display: block; height: 100%; border-radius: inherit; background: #315fe8; }
+.email-submissions .es-note { display: flex; align-items: flex-start; gap: 8px; border-top: 1px solid #e6eaf2; padding-top: 14px; margin: 0; font-size: 12px; color: #526078; }
+.email-submissions .es-note svg { flex-shrink: 0; }
+@media (max-width: 1100px) { .email-submissions .es-status-grid { grid-template-columns: repeat(2,minmax(0,1fr)); } }
+@media (max-width: 640px) { .email-submissions .es-quota-grid { grid-template-columns: minmax(0,1fr); } .email-submissions .es-status { padding: 10px; } }

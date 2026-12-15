@@ -1,0 +1,171 @@
+ .auth-top:has(.bc-public-nav){display:flex;align-items:center;justify-content:space-between;gap:24px}.bc-public-nav{display:flex;gap:40px;align-items:center;margin-left:auto;padding-right:12px;flex-shrink:0}.bc-public-nav a{color:#2455a6;font-weight:600;text-decoration:none;white-space:nowrap;padding:8px 0;border-bottom:2px solid transparent;transition:border-color .2s}.bc-public-nav a:hover,.bc-public-nav a:focus-visible{border-color:#2563eb}.bc-public-info{width:min(1120px,100%);margin:48px auto 0;display:grid;gap:28px;color:#172b4d;line-height:1.7}.bc-public-info section{background:linear-gradient(145deg,#fff 65%,#f1f6ff);border:1px solid #dce5f1;border-radius:24px;padding:clamp(22px,4vw,48px);scroll-margin-top:24px;box-shadow:0 12px 36px #183c9110}.bc-info-intro{text-align:center;max-width:780px;margin:0 auto 30px}.bc-info-kicker{display:inline-block;color:#2455a6;font-size:12px;font-weight:700;letter-spacing:.13em;margin-bottom:12px}.bc-public-info h2{font-size:clamp(26px,3vw,36px);margin:0 0 12px;line-height:1.25}.bc-public-info h3{font-size:clamp(18px,2vw,22px);margin:24px 0 10px;line-height:1.4}.bc-info-intro h3{margin:0;color:#34547c}.bc-public-info p{margin:0 0 14px}.bc-info-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;margin:24px 0 32px}.bc-info-grid article{background:#fff;border:1px solid #dce5f1;border-radius:16px;padding:24px;overflow-wrap:anywhere;box-shadow:0 5px 18px #183c9108;transition:transform .2s,box-shadow .2s}.bc-info-grid article:hover{transform:translateY(-3px);box-shadow:0 10px 24px #183c9114}.bc-info-grid h4{margin:12px 0 8px;font-size:17px;font-weight:700;line-height:1.4}.bc-info-grid p{margin:0}.bc-info-icon{display:inline-flex;align-items:center;justify-content:center;width:46px;height:46px;background:#eaf1ff;color:#2455a6;border-radius:12px}.bc-info-icon svg{width:23px;height:23px}.bc-info-grid a{color:#2455a6;text-decoration:underline;text-underline-offset:4px}.bc-info-grid address{font-style:normal}.bc-info-mission{background:#eaf1ff;border:1px solid #d7e4fb;border-radius:16px;padding:24px;margin:24px 0}.bc-info-mission h3{margin-top:0}.bc-info-mission p:last-child{margin-bottom:0}.bc-info-tagline{text-align:center;color:#2455a6;padding:20px 0 0;border-top:1px solid #dce5f1}.bc-public-info #contact-us .bc-info-grid{grid-template-columns:repeat(2,minmax(0,1fr));margin-bottom:0}.bc-public-info #contact-us>p{text-align:center}.bc-info-footer{text-align:center;color:#64748b;font-size:13px;padding:12px 0 24px}@media(max-width:900px){.bc-info-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:640px){.auth-top:has(.bc-public-nav){flex-wrap:wrap;gap:12px}.bc-public-nav{width:100%;justify-content:center;gap:28px;padding-right:0;margin-left:0}.bc-info-grid,.bc-public-info #contact-us .bc-info-grid{grid-template-columns:1fr}.bc-public-info{margin-top:28px}.bc-info-grid article{padding:20px}}@media(prefers-reduced-motion:reduce){.bc-info-grid article,.bc-public-nav a{transition:none}.bc-info-grid article:hover{transform:none}}
+.bc-login-footer{width:min(1120px,100%);margin:24px auto 0;padding:20px 0 8px;border-top:1px solid #dce5f1;text-align:center;color:#64748b}.bc-login-footer nav{display:flex;flex-wrap:wrap;justify-content:center;gap:12px 26px}.bc-login-footer a,.bc-back-login,.bc-legal-heading a{color:#2455a6;font-size:14px;font-weight:600;text-decoration:none}.bc-login-footer a:hover,.bc-back-login:hover,.bc-legal-heading a:hover{text-decoration:underline}.bc-login-footer p{font-size:12px;margin:16px 0 0}.bc-public-page{min-height:100vh;padding:24px clamp(16px,5vw,88px);background:#f5f8fc;color:#172b4d}.bc-page-header{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;max-width:1120px;margin:auto}.bc-legal-page{max-width:960px;margin:32px auto;background:white;border:1px solid #dce5f1;border-radius:20px;padding:clamp(20px,4vw,48px)}.bc-legal-heading{border-bottom:1px solid #dce5f1;padding-bottom:20px;margin-bottom:24px}.bc-legal-heading h1{font-size:clamp(22px,3vw,32px);line-height:1.3;margin:0 0 14px}.bc-legal-content{font-size:15px;line-height:1.75;overflow-wrap:anywhere;color:#334155}.bc-legal-content p{margin:0 0 12px!important;white-space:normal}.bc-legal-content h3{font-size:18px;margin:24px 0 12px!important;color:#172b4d}.bc-legal-content ul,.bc-legal-content ol{padding-left:26px;margin:10px 0 16px;list-style:revert}.bc-legal-content li{margin:5px 0}.bc-legal-content table{width:100%;border-collapse:collapse;margin:16px 0;table-layout:fixed}.bc-legal-content td,.bc-legal-content th{border:1px solid #dce5f1;padding:8px;text-align:left;vertical-align:top}.bc-legal-content th{background:#eef4ff}.bc-legal-content strong{font-weight:700}.auth-page:has(.bc-login-footer){display:flex;flex-direction:column}.auth-page>.bc-login-footer{margin-top:auto}.auth-page>.auth-layout{min-height:0;padding-bottom:24px}.agreement-document-link{overflow-wrap:anywhere;text-align:left}.legal-reading-content .bc-legal-content{min-width:0}
+
+/* Public footer refinement */
+.bc-login-footer {
+    width: min(1280px, 100%);
+    padding: 24px 16px 18px;
+}
+
+.bc-login-footer nav {
+    gap: 16px 30px;
+    align-items: center;
+}
+
+.bc-login-footer a {
+    font-size: 17px;
+    font-weight: 600;
+    line-height: 1.5;
+}
+
+.bc-login-footer p {
+    font-size: 14px;
+    margin-top: 20px;
+    line-height: 1.6;
+}
+
+.bc-back-login {
+    font-size: 17px;
+}
+
+@media (max-width: 640px) {
+    .bc-login-footer nav {
+        gap: 14px 22px;
+    }
+
+    .bc-login-footer a {
+        font-size: 15px;
+    }
+
+    .bc-login-footer p {
+        font-size: 12px;
+    }
+}
+
+/* Consistent public page branding */
+.bc-page-header {
+    max-width: none;
+    padding: 8px 0 18px;
+    border-bottom: 1px solid #dce5f1;
+}
+
+.bc-page-header .brand,
+.bc-page-header .auth-brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 15px;
+    text-decoration: none;
+}
+
+.bc-page-header .brand-mark {
+    width: 72px !important;
+    height: 72px !important;
+    border-radius: 16px;
+    flex-shrink: 0;
+}
+
+.bc-page-header .brand-mark img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+}
+
+.bc-page-header .brand strong,
+.bc-page-header .auth-brand strong {
+    font-size: 26px !important;
+    font-weight: 750;
+    line-height: 1.18;
+    color: #172033;
+}
+
+.bc-page-header .brand span:not(.brand-mark),
+.bc-page-header .auth-brand span:not(.brand-mark) {
+    font-size: 16px !important;
+    color: #172033;
+    line-height: 1.35;
+}
+
+.bc-login-footer {
+    flex-shrink: 0;
+}
+
+@media (min-width: 1024px) {
+    body .auth-page:has(.bc-login-footer) {
+        min-height: 100dvh;
+        height: auto;
+        overflow: visible;
+        padding-top: 12px;
+        padding-bottom: 12px;
+    }
+
+    body .auth-page > .auth-layout-signin {
+        flex: 1 0 auto;
+        min-height: 0 !important;
+        padding-top: 20px !important;
+        padding-bottom: 20px !important;
+    }
+}
+
+@media (max-width: 760px) {
+    .bc-page-header .brand-mark {
+        width: 58px !important;
+        height: 58px !important;
+    }
+
+    .bc-page-header .brand strong,
+    .bc-page-header .auth-brand strong {
+        font-size: 22px !important;
+    }
+
+    .bc-page-header .brand span:not(.brand-mark),
+    .bc-page-header .auth-brand span:not(.brand-mark) {
+        font-size: 13px !important;
+    }
+}
+
+/* Full-width justified footer navigation */
+.bc-login-footer {
+    width: 100%;
+    max-width: none;
+    padding: 18px 0 10px;
+    box-sizing: border-box;
+}
+
+.bc-login-footer nav {
+    width: 100%;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: nowrap;
+    gap: 12px;
+}
+
+.bc-login-footer nav a {
+    font-size: 17px;
+    font-weight: 600;
+    white-space: nowrap;
+    padding: 0;
+    border-left: none !important;
+}
+
+.bc-login-footer p {
+    text-align: center;
+    font-size: 14px;
+    margin-top: 18px;
+    border-top: none;
+    padding-top: 0;
+}
+
+@media (max-width: 1000px) {
+    .bc-login-footer nav {
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 14px 22px;
+    }
+
+    .bc-login-footer nav a {
+        font-size: 15px;
+    }
+}
+
+.bc-policy-protected,.bc-policy-protected * {user-select:none;-webkit-user-select:none;-webkit-user-drag:none;}

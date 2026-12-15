@@ -1,0 +1,16 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {criteriaPayload,saveRequest,approveRequest,execute,selectProfile,profileView,profileCapacity} from '../src/features/icp/icp-api.js';
+const row={id:'12345678-1234-1234-1234-123456789abc',updated_at:'2026-12-14T00:00:00Z'};
+const form={name:'Test',industries:['Technology'],roles:['CEO'],size:'11-50',targetCompanyTypes:'privately held',geography:'India',painPoints:'Test problem'};
+const startup={product:'Product',problemSolved:'Problem'};
+test('ICP criteria uses exact backend fields',()=>{const c=criteriaPayload(form,startup);assert.equal(c.company_size,'11-50');assert.equal(c.pain_points,'Test problem');assert.ok(!('size' in c));});
+test('ICP rejects incompatible bands types and industry count',()=>{for(const f of [{size:'11-50,51-200'},{targetCompanyTypes:'SaaS'},{industries:Array.from({length:11},(_,i)=>String(i))}])assert.throws(()=>criteriaPayload({...form,...f},startup));});
+test('workspace updates and approvals retain revision',()=>{const c=criteriaPayload(form,startup);assert.deepEqual(saveRequest(true,row,c).body,{criteria:c,updated_at:row.updated_at});assert.equal(approveRequest(true,row).path,`/icp/profiles/${row.id}/approve`);assert.throws(()=>approveRequest(true,{}));});
+test('initial and workspace creation remain separate and passive',async()=>{const c=criteriaPayload(form,startup);assert.equal(saveRequest(false,null,c).path,'/icp');assert.equal(saveRequest(true,null,c).path,'/icp/profiles');await assert.rejects(execute(saveRequest(false,null,c)),/disabled/);});
+test('unknown profile never falls back to another profile',()=>{assert.equal(selectProfile([row],'unknown'),null);assert.equal(selectProfile([row],null),row);assert.equal(selectProfile([row],'new'),null);});
+
+test('ICP workspace maps persisted backend criteria without losing revision',()=>{const value=profileView({...row,company_size:'11-50',pain_points:'Problem',target_company_types:'privately held'});assert.equal(value.size,'11-50');assert.equal(value.painPoints,'Problem');assert.equal(value.targetCompanyTypes,'privately held');assert.equal(value.updated_at,row.updated_at);});
+test('ICP capacity requires active matching catalog plan',()=>{const current={active:true,subscription:{plan_code:'trial'}};const plans=[{code:'trial',max_icps:3}];assert.equal(profileCapacity(current,plans),3);assert.equal(profileCapacity({...current,active:false},plans),null);assert.equal(profileCapacity(current,[]),null);assert.equal(profileCapacity(current,[...plans,...plans]),null);});
+
+test('workspace defaults to saved summary and explicitly enters edit mode',async()=>{const {readFile}=await import('node:fs/promises');const builder=await readFile(new URL('../src/features/icp/ICPBuilder.jsx',import.meta.url),'utf8');const workspace=await readFile(new URL('../src/features/icp/PassiveICP.jsx',import.meta.url),'utf8');const review=await readFile(new URL('../src/features/icp/ICPReview.jsx',import.meta.url),'utf8');assert.match(builder,/manageIcp&&icp&&!editing&&<ICPReview/);assert.match(builder,/icp&&editing/);assert.match(workspace,/params.get\('mode'\)==='edit'/);assert.match(review,/!readOnly&&<><div className="icp-review-note"/);assert.match(review,/&mode=edit/);});
