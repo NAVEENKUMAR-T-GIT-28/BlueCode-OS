@@ -6,12 +6,14 @@ import Link from "next/link";
 import {useRouter} from "next/navigation";
 import { useAuth } from "./AuthProvider.jsx";
 const founderLogo = "/bluecode-logo.png";
+import { registerFounder } from "./registration.js";
+import { signIn } from "./sign-in.js";
 import { post, clearSession } from "./auth-api.js";
 
 import { LEGAL_DOCUMENTS } from "../../legalDocuments.js";
 
 export default function Login() {
-  const { refresh } = useAuth();
+  const { register, login } = useAuth();
   const router = useRouter();
   const [mode, setMode] = useState("signin");
   const [name, setName] = useState("");
@@ -82,15 +84,13 @@ export default function Login() {
       if (mode === "create") {
         if (!name.trim()) { setError("Enter your name."); return; }
         if (!allAccepted) { setError("Read and accept all four agreements."); return; }
-        const legalConsents = LEGAL_DOCUMENTS.map(doc => ({ documentId: doc.id, documentTitle: doc.title, version: doc.version, sha256: doc.sha256, openedAt: openedAt[doc.id] || null, readAt: readDocs[doc.id] || null, accepted: true, acceptedAt: consents[doc.id].acceptedAt }));
-        await post('/auth/register', { name: name.trim(), email: normalizedEmail, password, legalConsents });
-        await refresh();
-        router.replace('/dashboard'); return;
+        const destination = await registerFounder(register,{name,email:normalizedEmail,password,openedAt,readDocs,consents});
+        setPassword(''); router.replace(destination); return;
       }
-      await post('/auth/login', { email: normalizedEmail, password });
-      await refresh();
-      router.replace('/dashboard');
-    } catch (err) { setError(err.message || 'Sign in failed'); } finally { setBusy(false); }
+      const destination = await signIn(login, normalizedEmail, password);
+      setPassword('');
+      router.replace(destination);
+    } catch (err) { setError(mode === 'signin' ? 'Sign in unavailable. Check your credentials or try again.' : 'Registration unavailable. Check your details or sign in if an account was created.'); } finally { setBusy(false); }
   };
 
   const switchMode = (nextMode) => { setStage("request"); setOtp(""); setPassword(""); setNewPassword(""); setConfirmPassword(""); setMode(nextMode); setError(""); setNotice(""); setLegalDocument(null); };
@@ -164,9 +164,9 @@ export default function Login() {
               <button className="button button-primary button-full" type="submit" disabled={busy || (mode === "forgot" && stage === "request" && remaining > 0)}>{busy ? "Please wait…" : mode === "create" ? "Create account" : mode === "forgot" ? (stage === "request" ? "Send code" : stage === "verify" ? "Verify code" : "Update password") : "Sign in"}<ArrowRight size={18} /></button>
             </form>
 
-            {mode === "signin" && <button type="button" className="auth-reset-link" onClick={() => switchMode("forgot")}>Forgot password?</button>}
+            {register && mode === "signin" && <button type="button" className="auth-reset-link" onClick={() => switchMode("forgot")}>Forgot password?</button>}
             {mode === "forgot" && <button type="button" className="auth-reset-link" disabled={busy} onClick={() => switchMode("signin")}>Back to sign in</button>}
-            {mode !== "forgot" && <p className="auth-switch">{mode === "create" ? "Already have an account?" : "New to BlueCode-OS?"} <button type="button" className="text-button" onClick={() => switchMode(mode === "create" ? "signin" : "create")}>{mode === "create" ? "Sign in" : "Create account"}</button></p>}
+            {register && mode !== "forgot" && <p className="auth-switch">{mode === "create" ? "Already have an account?" : "New to BlueCode-OS?"} <button type="button" className="text-button" onClick={() => switchMode(mode === "create" ? "signin" : "create")}>{mode === "create" ? "Sign in" : "Create account"}</button></p>}
             {mode === "create" && <p className="agreement-storage-note">Your agreement choices are submitted with account registration.</p>}
             {mode === "forgot" && stage !== "request" && <button type="button" className="auth-reset-link" disabled={busy || remaining > 0} onClick={() => { setStage("request"); setOtp(""); setNewPassword(""); setConfirmPassword(""); setError(""); setNotice(""); }}>{remaining > 0 ? `Request another code in ${remaining}s` : "Request another code"}</button>}
             {mode === "forgot" && stage === "request" && remaining > 0 && <p role="status">Request another code in {remaining}s.</p>}

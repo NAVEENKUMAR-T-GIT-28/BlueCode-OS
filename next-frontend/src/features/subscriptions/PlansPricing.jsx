@@ -3,10 +3,13 @@ import { StateMessage } from "../../shared/components/ui/AsyncStates.jsx";
 import {useEffect,useRef,useState} from 'react';
 import {Check,Clock3,CreditCard,History,Wallet,Crown,Building2,Target,Users,Mail,Reply} from 'lucide-react';
 import {Button,PageHeader,Pill} from '../../shared/components/ui/UI.jsx';
-import {useDiscoveryRead as useFounderRead,write} from '../discovery/discovery-api.js';
+import {useAuth} from '../auth/AuthProvider.jsx';
+import {useFounderRead as useRead} from '../../shared/hooks/useFounderRead.js';
 import {liveApiEnabled} from '../../config/passive.js';
-function RequestState({request}){return (request.loading?<UsageSkeleton/>:<StateMessage kind="unavailable" title="Subscription unavailable" action={<button disabled={!liveApiEnabled} onClick={request.retry}>Retry</button>}/>);}
+function useFounderRead(path){const q=useRead(path);const enabled=q.enabled===true||liveApiEnabled;return {data:q.data,error:q.error,enabled,loading:enabled&&q.isPending,retry:async()=>{if(!enabled)return false;try{const result=await q.refetch();return !result?.error;}catch{return false;}}};}
+function RequestState({request}){return (request.loading?<UsageSkeleton/>:<StateMessage kind="unavailable" title="Subscription unavailable" action={<button disabled={!request.enabled} onClick={request.retry}>Retry</button>}/>);}
 import './PlansPricing.css';
+import {cancellable} from './cancellation.mjs';
 import PricingSkeleton,{UsageSkeleton,HistorySkeleton} from './PricingSkeleton.jsx';
 import {periodDays,periodMatches,cancellationMessage,allowance,planValue,planPrice,formatDate,visiblePlans} from './subscriptionView.js';
 
@@ -24,6 +27,7 @@ function Allowance({usage,category,label,icon:Icon}){
 }
 
 export default function PlansPricing(){
+ const auth=useAuth();
  const [page,setPage]=useState(1);
  const catalog=useFounderRead('/subscriptions/plans'),current=useFounderRead('/subscriptions/current'),history=useFounderRead(`/subscriptions/history?page=${page}`),usage=useFounderRead('/subscriptions/usage');
  const [busy,setBusy]=useState(false),[error,setError]=useState(''),[selected,setSelected]=useState(null);
@@ -31,7 +35,7 @@ export default function PlansPricing(){
  const [notice,setNotice]=useState('');
  const end=current.data?.active?current.data.subscription?.ends_at:null;
  useEffect(()=>{if(!end)return;const delay=Date.parse(end)-Date.now();if(!Number.isFinite(delay))return;const timer=setTimeout(()=>{current.retry();usage.retry();history.retry();},Math.min(Math.max(delay+100,1000),2147483647));return ()=>clearTimeout(timer);},[end]);
- async function act(path){if(!liveApiEnabled||actionLock.current)return;actionLock.current=true;setBusy(true);setError('');setNotice('');try{await write(path,'POST',{});setNotice('Subscription updated.');setPage(1);}catch(e){setError(e.message);}finally{current.retry();history.retry();usage.retry();actionLock.current=false;setBusy(false);}}
+ async function act(path){if(actionLock.current)return;if(path==='/subscriptions/cancel'){if(typeof auth.cancelSubscription!=='function'||!cancellable(current.data))return;}else if(path!=='/subscriptions/claim-trial'||typeof auth.trialAction!=='function'||actionLock.current)return;actionLock.current=true;setBusy(true);setError('');setNotice('');try{if(path==='/subscriptions/cancel')await auth.cancelSubscription(current.data);else await auth.trialAction('claim');setPage(1);const refreshed=await Promise.all([current.retry(),history.retry(),usage.retry()]);setNotice(refreshed.every(Boolean)?'Subscription updated.':'Subscription updated. Refresh to confirm current allowances.');}catch(e){setError(e.message);}finally{actionLock.current=false;setBusy(false);}}
  if(catalog.loading||current.loading)return <PricingSkeleton count={catalog.data&&current.data?visiblePlans(catalog.data.plans??[],current.data).length:3}/>;
  for(const request of [catalog,current])if(request.error||!request.data)return <div className="plans-page"><RequestState request={request}/></div>;
  const state=current.data,subscription=state.subscription;
@@ -47,9 +51,9 @@ export default function PlansPricing(){
    <div className="panel-heading"><div><span className="pricing-icon"><Crown size={22} aria-hidden="true"/></span><span className="eyebrow">CURRENT SUBSCRIPTION</span><h2>{state.active&&subscription?planName(subscription.plan_code):'No active subscription'}</h2><p>{subscription?`Period ends ${dateTime(subscription.ends_at)}`:'Choose an available plan to activate workspace allowances.'}</p></div><Pill tone={state.active?'high':'neutral'}>{state.active&&subscription?subscription.status==='trialing'?'Active trial':subscription.status:subscription?.status??'Inactive'}</Pill></div>
    {state.active&&subscription&&<div className="pricing-current-facts"><div><small>Started on</small><strong>{date(subscription.started_at)}</strong></div><div><small>Expires on</small><strong>{date(subscription.ends_at)}</strong></div><div><small>Catalog price</small><strong>{planPrice(currentPlan?.price_inr)}</strong></div></div>}
    {state.active&&subscription&&<p className="pricing-period-detail">{days===null?'Remaining time unavailable':`${days} day${days===1?'':'s'} remaining`} · Started {dateTime(subscription.started_at)}</p>}
-   {state.active&&subscription?.cancel_at_period_end?<p role="status">Cancellation scheduled for {dateTime(subscription.ends_at)}.</p>:state.active&&subscription&&<Button variant="secondary" disabled={!liveApiEnabled||busy} onClick={()=>{if(window.confirm(cancellationMessage(subscription)))act('/subscriptions/cancel');}}>{subscription.plan_code==='trial'?'Cancel trial':'Cancel at period end'}</Button>}
+   {state.active&&subscription?.cancel_at_period_end?<p role="status">Cancellation scheduled for {dateTime(subscription.ends_at)}.</p>:state.active&&subscription&&<Button variant="secondary" disabled={busy||typeof auth.cancelSubscription!=='function'||!cancellable(state)} onClick={()=>{if(window.confirm(cancellationMessage(subscription)))act('/subscriptions/cancel');}}>{subscription.plan_code==='trial'?'Cancel trial':'Cancel at period end'}</Button>}
    {!state.active&&<p className="pricing-period-detail">Historical workspace data remains available. New metered operations require an active subscription.</p>}
-   <Button variant="secondary" disabled={!liveApiEnabled||busy} onClick={()=>{current.retry();usage.retry();history.retry();}}>Refresh subscription</Button>
+   <Button variant="secondary" disabled={!current.enabled||busy} onClick={()=>{current.retry();usage.retry();history.retry();}}>Refresh subscription</Button>
    <a className="pricing-explore" href="#available-plans">Explore available plans ↓</a>
   </section>
   {notice&&<p role="status">{notice}</p>}
@@ -72,7 +76,7 @@ export default function PlansPricing(){
       <ul className="pricing-feature-list">{features.map(([key,label])=><li key={key}><Check size={15}/><span><strong>{planValue(plan[key])}</strong> {label}</span></li>)}</ul>
       {isActive?<div className="subscription-total">Active until {date(subscription.ends_at)}</div>:
        plan.code==='trial'&&(state.trialEligible!==true||state.trialOfferDismissed===true)?<div className="pricing-unavailable"><Clock3 size={15}/> Trial unavailable</div>:
-       <Button disabled={!liveApiEnabled||busy} onClick={()=>plan.code==='trial'?act('/subscriptions/claim-trial'):setSelected(plan.code)}>{plan.code==='trial'?'Claim free trial':`Select ${plan.name}`}</Button>}
+       <Button disabled={plan.code!=='trial'||typeof auth.trialAction!=='function'||busy} onClick={()=>plan.code==='trial'?act('/subscriptions/claim-trial'):setSelected(plan.code)}>{plan.code==='trial'?'Claim free trial':`Select ${plan.name}`}</Button>}
      </article>;
     })}
    </div>
@@ -81,7 +85,7 @@ export default function PlansPricing(){
   </section>
   <section className="panel pricing-history-panel">
    <div className="panel-heading"><div><span className="eyebrow">ACCOUNT HISTORY</span><h2>Subscription history</h2></div><History size={20} aria-hidden="true"/></div>
-   {history.loading?<HistorySkeleton/>:history.error||!history.data?<RequestState request={history}/>:history.data.items?.length?<div className="pricing-history-list">{history.data.items.map(item=><article key={item.id}><span className="pricing-history-icon"><CreditCard size={17}/></span><div><strong>{planName(item.plan_code)}</strong><small>{date(item.started_at)} – {date(item.ends_at)}</small>{item.cancel_at_period_end&&<small>Cancellation requested · effective at period end</small>}</div><Pill tone={['active','trialing'].includes(item.status)?'high':'neutral'}>{item.status}</Pill></article>)}</div>:<StateMessage title="No subscription history on this page"/>}
+   {history.loading?<HistorySkeleton/>:history.error||!history.data?<RequestState request={history}/>:Array.isArray(history.data.items)&&history.data.items.length?<div className="pricing-history-list">{history.data.items.map(item=><article key={item.id}><span className="pricing-history-icon"><CreditCard size={17}/></span><div><strong>{planName(item.plan_code)}</strong><small>{date(item.started_at)} – {date(item.ends_at)}</small>{item.cancel_at_period_end&&<small>Cancellation requested · effective at period end</small>}</div><Pill tone={['active','trialing'].includes(item.status)?'high':'neutral'}>{item.status}</Pill></article>)}</div>:<StateMessage title="No subscription history on this page"/>}
    <div className="pricing-history-controls"><Button variant="secondary" disabled={page===1||history.loading||busy} onClick={()=>setPage(p=>p-1)}>Previous</Button><span>Page {page}</span><Button variant="secondary" disabled={history.data?.hasMore!==true||history.loading||!!history.error||busy} onClick={()=>setPage(p=>p+1)}>Next</Button></div>
   </section>
  </div>;

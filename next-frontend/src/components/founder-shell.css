@@ -64,3 +64,5 @@
     .bc-profile{min-height:44px}
     .bc-mobile{width:44px;height:44px}
 }
+
+.bc-logout{border:0;background:transparent;cursor:pointer;text-align:left;width:100%;font-family:inherit}.bc-profile-menu .bc-logout{display:flex;align-items:center;gap:10px;padding:10px;border-radius:8px;font-size:13px;min-height:44px}.bc-profile-menu .bc-logout:hover{background:#edf2ff}.bc-logout:disabled{opacity:.6;cursor:wait}

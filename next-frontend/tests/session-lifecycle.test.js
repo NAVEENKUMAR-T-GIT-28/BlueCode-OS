@@ -1,0 +1,12 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createAuthLifecycle} from '../src/features/auth/session-lifecycle.js';
+const json=(data,status=200)=>new Response(JSON.stringify(data),{status});
+const founder={user:{id:'u',startupId:'s',role:'owner',token:'must-not-copy'},navigation:{onboardingComplete:true}};
+const fixture=fixtureFetch=>createAuthLifecycle({mode:'fixture',fixtureFetch});
+test('passive authentication cannot dispatch',async()=>{const c=createAuthLifecycle();await assert.rejects(c.restore(),/disabled/);await assert.rejects(c.login('a','b'),/disabled/);assert.equal(c.snapshot().passive,true);});
+test('login restores authoritative founder navigation and logout clears identity',async()=>{const calls=[];const c=fixture((url,o)=>{calls.push(url.pathname+url.search);assert.equal(o.credentials,'include');assert.equal(o.headers.get('X-CSRF-Token'),'bluecode-browser');return json(url.pathname.endsWith('logout')?{loggedOut:true}:founder);});await c.login('fixture@example.invalid','fixture');assert.equal(c.snapshot().data.user.id,'u');assert.equal(c.snapshot().data.user.token,undefined);await c.logout();assert.equal(c.snapshot().data,undefined);assert.deepEqual(calls,['/api/auth/login','/api/auth/me?view=founder','/api/auth/logout']);});
+test('non-owner and missing navigation fail closed',async()=>{for(const data of [{...founder,user:{...founder.user,role:'member'}},{user:founder.user}]){const c=fixture(()=>json(data));await assert.rejects(c.restore(),{status:403});assert.equal(c.snapshot().data,undefined);}});
+test('expired session and failed refresh stay unauthenticated',async()=>{const c=fixture(()=>json({},401));await assert.rejects(c.restore(),{status:401});assert.equal(c.snapshot().error.status,401);assert.equal(c.snapshot().data,undefined);});
+test('failed logout never retains private identity',async()=>{const c=fixture(url=>json(url.pathname.endsWith('logout')?{}:founder,url.pathname.endsWith('logout')?503:200));await c.restore();await assert.rejects(c.logout());assert.equal(c.snapshot().data,undefined);assert.equal(c.snapshot().error.message,'Logout unconfirmed');});
+test('overlapping operations rejected and disposed reads cannot publish',async()=>{let resolve;const c=fixture(()=>new Promise(r=>resolve=r));const pending=c.restore();await assert.rejects(c.logout(),/pending/);c.dispose();resolve(json(founder));await assert.rejects(pending,/Session changed/);assert.equal(c.snapshot().data,undefined);});

@@ -16,14 +16,15 @@ import {
   Clock,
 } from "lucide-react";
 import Link from "next/link";
-import {dashboardView,nextAction} from "./dashboardView.js";
+import {dashboardView,nextReview} from "./dashboardView.js";
 import { PageHeader, Pill } from "../../shared/components/ui/UI.jsx";
 
 export default function NextBestAction() {
-  const request=useFounderRead('/dashboard?view=founder');
-  if(liveApiEnabled&&(request.isPending||request.error||!request.data))return request.isPending&&!request.error?<WorkspaceSkeleton view="next-best-action"/>:<RequestState request={request} scope="results"/>;
+  const request=useFounderRead('/dashboard?view=actions');
+  const readEnabled=request.enabled===true||liveApiEnabled;
+  if(readEnabled&&(request.isPending||request.error||!request.data))return request.isPending&&!request.error?<WorkspaceSkeleton view="next-best-action"/>:<RequestState request={request} scope="results"/>;
   const {qualified,high,due}=dashboardView(request.data);
-  const next=nextAction({due,qualified});
+  const next=readEnabled?nextReview(request.data):{text:'Workspace metrics unavailable — review saved evidence',to:'/prospects',label:'View prospects'};
   const picks = [
     {icon:Search,title:"Review high-priority prospects",detail:"Check company fit and evidence before targeting.",to:"/prospects",label:"View prospects"},
     {icon:Target,title:"Review qualified leads",detail:"Prioritize accounts aligned with your ICP.",to:"/leads",label:"View leads"},
@@ -36,7 +37,7 @@ export default function NextBestAction() {
 
   return (
     <div className="next-best-action-page">
-      {!liveApiEnabled&&<p role="status">Passive mode — workspace metrics unavailable.</p>}
+      {!readEnabled&&<p role="status">Passive mode — workspace metrics unavailable.</p>}
       <PageHeader
         eyebrow="RECOMMENDED NEXT STEP"
         title="Next Best Action"

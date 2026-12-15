@@ -12,6 +12,18 @@ export function dashboardView(data={}) {
     pilot:data.pilot?{total:count(data.pilot.total),qualified:count(data.pilot.qualified),drafts:count(data.pilot.drafts)}:null};
 }
 
+export function nextReview(data={}) {
+  if(count(data.stages?.Interested)>0)
+    return {text:'Review positive replies in Mail activity',to:'/outreach',label:'Review replies'};
+  if(data.active!==true)
+    return {text:'Check your subscription before starting new outreach',to:'/plans-pricing',label:'View plans'};
+  if(count(data.counts?.followUpsDue)>0)
+    return {text:'Review due follow-ups',to:'/follow-ups',label:'View follow-ups'};
+  if(count(data.stages?.['Ready to contact'])>0)
+    return {text:'Check eligible contacts for qualified companies',to:'/pipeline',label:'View pipeline'};
+  return {text:'Review saved companies and their ICP fit evidence',to:'/prospects',label:'View prospects'};
+}
+
 export function nextAction({due,qualified}) {
  if(count(due)>0)return {text:"Review due follow-ups",to:"/follow-ups",label:"View follow-ups"};
  if(count(qualified)>0)return {text:"Check eligible contacts for qualified companies",to:"/leads",label:"View leads"};

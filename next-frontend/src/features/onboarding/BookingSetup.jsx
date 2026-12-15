@@ -5,7 +5,7 @@ import { ArrowRight, Link2, ShieldCheck, CalendarDays, CheckCircle2 } from "luci
 import Link from "next/link";
 import {useRouter} from "next/navigation";
 import { useAuth } from "../auth/AuthProvider.jsx";
-import { completeBooking } from "./booking-api.js";
+
 import { Button } from "../../shared/components/ui/UI.jsx";
 
 export default function BookingSetup() {
@@ -26,9 +26,9 @@ export default function BookingSetup() {
     setSaving(true);
     setError("");
     try {
-      await completeBooking(link, bookingUrl);
-      const result = await auth.refresh();
-      if (result.error || result.data?.navigation?.onboardingComplete !== true) throw Error("Completion could not be confirmed. Reload your session before retrying.");
+      if(typeof auth.finishOnboarding!=="function")throw Error("Onboarding disabled");
+      const result = await auth.finishOnboarding(link);
+      if (result?.navigation?.onboardingComplete !== true) throw Error("Completion could not be confirmed. Reload your session before retrying.");
       setSaved(true);
       router.replace("/dashboard");
     } catch (err) { setError(err.message); }
@@ -89,7 +89,7 @@ export default function BookingSetup() {
               <span>Your workspace stores the link. Scheduling, availability and bookings are handled by your external booking service.</span>
             </div>
             <div className="booking-clean-actions">
-              <Button disabled={saving || auth.passive} type="submit" icon={ArrowRight}>Save and open dashboard</Button>
+              <Button disabled={saving || typeof auth.finishOnboarding!=="function"} type="submit" icon={ArrowRight}>Save and open dashboard</Button>
               <span> You can update this link later in Settings.</span>
             </div>
           </form>

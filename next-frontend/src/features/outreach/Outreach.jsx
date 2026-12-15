@@ -7,6 +7,7 @@ import Link from "next/link";
 import {useSearchParams,usePathname,useRouter} from "next/navigation";
 import { api, post, disconnectGmail, startGmailConnection } from "./outreach-api.js";
 import {useDiscoveryRead as useFounderRead} from "../discovery/discovery-api.js";
+import {useAuth} from "../auth/AuthProvider.jsx";
 import {liveApiEnabled} from "../../config/passive.js";
 
 import "./outreach-workspace.css";
@@ -14,6 +15,7 @@ import MailActivity from "./MailActivity.jsx";
 import { PageHeader, Pill } from "../../shared/components/ui/UI.jsx";
 
 
+import {outreachPage,outreachRecord} from "./read-state.mjs";
 import { selectedRecipient, draftRequest, terminalBatch, hasExactApproval } from "./outreachRequest.mjs";
 
 const limit = 25;
@@ -28,6 +30,8 @@ function displayStatus(outreach) {
 
 
 function Conversation({ record, deliveryBlocked, mailbox, refresh, onSubmission }) {
+  const auth=useAuth();
+  const revisionWritable=typeof auth.outreachAction==="function"&&!auth.passive;
   const startup={},account={},bookingUrl="";
   const [attachments,setAttachments]=useState(()=>record.attachments ?? []);
   const bookingBody=`Hi ${record.prospects?.person || 'there'},\n\nThank you for your interest. I'd be happy to walk you through ${startup.product || 'our solution'}. Please choose a convenient time for a discovery call: ${bookingUrl || '(configure your booking link in Settings)'}\n\nBest regards,\n${account.name}`;
@@ -43,12 +47,12 @@ function Conversation({ record, deliveryBlocked, mailbox, refresh, onSubmission 
   const [error, setError] = useState("");
   const sendingRef = useRef(false);
   const actionLock = useRef(false);
-  const editable = record.outreach_draft_revisions?.some(r=>r.stage===0) && ["draft", "drafted", "needs review"].includes(record.status.toLowerCase());
+  const editable = revisionWritable && record.outreach_draft_revisions?.some(r=>r.stage===0) && ["draft", "drafted", "needs review"].includes(record.status.toLowerCase());
   const attachmentEditable = mock;
   const dirty = subject !== record.subject || body !== record.body || JSON.stringify(attachments)!==JSON.stringify(record.attachments??[]);
   const revision=record.outreach_draft_revisions?.filter(r=>r.stage===0).sort((a,b)=>b.revision-a.revision)[0];
   const contact={email:revision?.recipient};
-  const change=(action,extra={})=>post('/outreach/revisions',{revisionId:revision.id,action,...extra});
+  const change=(action,extra={})=>auth.outreachAction(action,record,revision,extra);
   const recipientEmail = contact?.email?.trim() || "";
   const hasValidRecipient = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(recipientEmail);
   const isApproved = /^approved\b/i.test(record.status || "");
@@ -98,14 +102,14 @@ function Conversation({ record, deliveryBlocked, mailbox, refresh, onSubmission 
     }
   }
   async function run(action) {
-    if (actionLock.current) return;
+    if (!revisionWritable || actionLock.current) return;
     actionLock.current = true;
     setBusy(true);
     setError("");
     try {
       const result = await action();
       if (result?.message) onSubmission(result);
-      await refresh();
+      try{await refresh();}catch{setError("Action confirmed; reload conversation before further changes.");}
     }
     catch (err) { setError(err.message); }
     finally { actionLock.current = false; setBusy(false); }
@@ -129,10 +133,10 @@ function Conversation({ record, deliveryBlocked, mailbox, refresh, onSubmission 
     <div className="email-editor-actions" aria-busy={busy}>
       {revision&&editable&&<>
        <button className="button button-secondary" disabled={busy||!dirty} onClick={()=>run(()=>change('edit',{subject,body}))}>Save revision</button>
-       {!mock&&<button className="button button-secondary" disabled={busy||dirty} onClick={()=>run(regenerate)}>Regenerate draft</button>}
+       {!mock&&<button className="button button-secondary" disabled={true} onClick={()=>run(regenerate)}>Regenerate draft</button>}
        <button className="button button-primary" disabled={busy||dirty||!hasPersistedContent||!hasValidRecipient} onClick={()=>run(()=>change('approve'))}>Approve revision {revision.revision}</button>
       </>}
-      {revision&&['approved','queued'].includes(record.status)&&<button className="button button-secondary" disabled={busy} onClick={()=>run(()=>change('revoke'))}>Revoke approval</button>}
+      {revisionWritable&&revision&&record.status==='approved'&&<button className="button button-secondary" disabled={busy} onClick={()=>run(()=>change('revoke'))}>Revoke approval</button>}
       {!mock && isApproved && <div className="bc-send-review"><strong>Delivery authorization</strong><p>Sending is a separate action for the approved revision.</p>
         <button type="button" className="button button-primary" disabled={busy || !canSend} title={sendBlockReason || undefined} onClick={handleSend}>
           <Send size={16} /> {busy ? "Sending…" : "Send Email"}
@@ -177,13 +181,13 @@ export default function Outreach() {
     const saved=Array.isArray(batch?.items)?batch.items.filter(x=>x?.id):[];
     if(!terminalBatch(batch,selections.length)){
       setError(saved.length+' of '+selections.length+' saved. Retry the same selection to resume. Unconfirmed items remain on hold.');
-      setVersion(v=>v+1);
+      await refresh();
       return;
     }
     request.complete();
     if(saved.length){setParams({id:saved[0].id});setGenerationOpen(false);}
     if(saved.length!==selections.length)setError(saved.length+' of '+selections.length+' drafts saved. Check history before retrying.');
-    select({});setVersion(v=>v+1);
+    select({});await refresh();
    }catch(e){setError(e.message);}finally{generationLock.current=false;generate(false);}
   }
 
@@ -199,52 +203,33 @@ export default function Outreach() {
   function closeGeneration(){if(!generationLock.current)setGenerationOpen(false);}
   const [search,setSearch]=useState("");
   const [offset, setOffset] = useState(0);
-  const [listing,setListing]=useState(true);
-  const [listError,setListError]=useState('');
-  const [detailError,setDetailError]=useState('');
-  const [page, setPage] = useState({outreach:[], total:0});
   const [version, setVersion] = useState(0);
-  const [detail, setDetail] = useState(null);
-  const record = detail?.version === version ? detail.record : null;
-  const [mailbox, setMailbox] = useState(null);
   const [connecting,setConnecting]=useState(false);
-  async function connect(){
-    if(connecting)return;
-    setConnecting(true);
-    try{await startGmailConnection();}
-    catch(e){setError(e.message);setConnecting(false);}
-  }
-  const [disconnecting, setDisconnecting] = useState(false);
-  const [notice, setNotice] = useState(null);
-  const [error, setError] = useState("");
+  const [disconnecting,setDisconnecting]=useState(false);
+  const [notice,setNotice]=useState(null);
+  const [error,setError]=useState('');
   const requestedProspect = params.get("prospectId") || params.get("prospect");
-  const id = params.get("id") || page.outreach[0]?.id;
-  useEffect(()=>{if(!liveApiEnabled)return;api('/mail/auth/status').then(setMailbox).catch(e=>setError(e.message));},[]);
-  useEffect(() => {
-    if(!liveApiEnabled){setListing(false);return;}
-    let active = true;
-    setListing(true);setListError('');
-    api("/outreach?"+new URLSearchParams({limit,offset,...(requestedProspect?{prospect_id:requestedProspect}:{})})).then(value => { if (active) setPage(value); })
-      .catch(e => { if (active) setListError(e.message); })
-      .finally(()=>{if(active)setListing(false);});
-    return () => { active = false; };
-  }, [offset, version, requestedProspect]);
-  useEffect(() => {
-    if(!liveApiEnabled)return;
-    let active = true;
-    setDetailError('');
-    if (id) api("/outreach/" + encodeURIComponent(id)).then(value => { if (active) setDetail({version, record:value.outreach}); })
-      .catch(e => { if (active) setDetailError(e.message); });
-    return () => { active = false; };
-  }, [id, version]);
-  function paginate(next) { setDetail(null); setPage({outreach:[],total:page.total}); setParams(requestedProspect?{prospectId:requestedProspect}:{}); setOffset(next); }
+  const list=useFounderRead('/outreach?'+new URLSearchParams({limit,offset,...(requestedProspect?{prospect_id:requestedProspect}:{})}));
+  const page=outreachPage(list.data);
+  const listing=list.loading;
+  const listError=list.error?.message|| (list.data&&!page.valid?'Invalid conversation list':'');
+  const id=params.get('id')||page.outreach[0]?.id;
+  const detail=useFounderRead(id?'/outreach/'+encodeURIComponent(id):null);
+  const record=detail.error?null:outreachRecord(detail.data,id);
+  const detailError=detail.error?.message||(detail.data&&!record?'Conversation identity mismatch':'');
+  const mailboxRequest=useFounderRead('/mail/auth/status');
+  const mailbox=mailboxRequest.error?null:mailboxRequest.data;
+  async function refresh(){await Promise.all([list.retry(),detail.retry()]);setVersion(v=>v+1);}
+  async function connect(){if(!liveApiEnabled||connecting)return;setConnecting(true);try{await startGmailConnection();}catch(e){setError(e.message);}finally{setConnecting(false);}}
+  function paginate(next){setParams(requestedProspect?{prospectId:requestedProspect}:{});setOffset(next);}
   async function disconnect() {
+    if (!liveApiEnabled) return;
     if (!window.confirm("Disconnect Gmail and revoke project access? Reconnecting requires support review.")) return;
     setDisconnecting(true);
     setError("");
     try {
       await disconnectGmail();
-      setMailbox(current => ({ ...current, connected: false, email: null }));
+      await mailboxRequest.retry();
     } catch (e) { setError(e.message); }
     finally { setDisconnecting(false); }
   }
@@ -252,17 +237,18 @@ export default function Outreach() {
     action={<div className="email-editor-actions">
     <button type="button" className="button button-primary" ref={generationTrigger} aria-haspopup="dialog" aria-expanded={generationOpen} aria-controls="outreach-generation" onClick={()=>setGenerationOpen(true)}>Generate drafts</button>
 </div>}/>
-    {!liveApiEnabled&&<p role="status">Passive mode — outreach and Gmail operations are disabled.</p>}
+    {!liveApiEnabled&&<p role="status">{list.enabled?"Saved conversations are available. Delivery and Gmail operations are locked.":"Passive mode — outreach and Gmail operations are disabled."}</p>}
     <p className="field-help">Campaign scheduling is unavailable. Each draft requires individual approval and send authorization.</p>
     {deliveryBlocked&&<p role="status">Local delivery, replies and Gmail synchronization are locked.</p>}
     <details className="panel bc-mailbox-panel">
-      <summary><strong>Gmail mailbox</strong><span>{!liveApiEnabled?'Passive review':!mailbox?'Status unavailable':mailbox.connected?'Connected':mailbox.status==='reauthorization_required'?'Reauthorization required':'Not connected'}</span></summary>
+      <summary><strong>Gmail mailbox</strong><span>{!mailboxRequest.enabled?'Passive review':!mailbox?'Status unavailable':mailbox.connected?'Connected':mailbox.status==='reauthorization_required'?'Reauthorization required':'Not connected'}</span></summary>
       <div className="bc-mailbox-content">
+        {mailboxRequest.error&&<p role="alert">Mailbox status unavailable. <button onClick={mailboxRequest.retry}>Retry</button></p>}
         {mailbox?.connected && <p>{mailbox.email || 'Mailbox address unavailable'}</p>}
         <p className="field-help">Gmail submission is not confirmation of delivery.</p>
         <div className="email-editor-actions"><Link href="/settings">Manage Gmail</Link>
         {mailbox?.connected && <button type="button" className="button button-secondary" disabled={!liveApiEnabled||disconnecting||connecting} onClick={disconnect}>{disconnecting?'Disconnecting…':'Disconnect Gmail'}</button>}
-      {mailbox?.configured && !mailbox.connected && !mailbox.status?.startsWith('revocation_') && <button className="button button-primary" disabled={connecting} onClick={connect}>{connecting?'Connecting…':mailbox.status==='reauthorization_required'?'Reconnect Gmail':'Connect Gmail'}</button>}
+      {mailbox?.configured && !mailbox.connected && !mailbox.status?.startsWith('revocation_') && <button className="button button-primary" disabled={!liveApiEnabled||connecting} onClick={connect}>{connecting?'Connecting…':mailbox.status==='reauthorization_required'?'Reconnect Gmail':'Connect Gmail'}</button>}
         </div>
       </div>
     </details>
@@ -291,18 +277,18 @@ export default function Outreach() {
 
     {error && <p role="alert">{error}</p>}
     <div className="outreach-layout"><section className="panel draft-list-panel">
-      <div className="panel-heading"><div><h2>Prospect conversations</h2><p>{listing||listError?null:page.total+" conversations"} {requestedProspect&&<Link href="/outreach">Show all</Link>}</p></div></div>
+      <div className="panel-heading"><div><h2>Prospect conversations</h2><p>{listing||listError||!page.valid?null:page.total+" conversations"} {requestedProspect&&<Link href="/outreach">Show all</Link>}</p></div></div>
       <label className="bc-conversation-search">Search this page<input className="input" type="search" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Company or subject"/></label>
       {page.outreach.filter(o=>[o.company,o.subject].some(v=>String(v??"").toLowerCase().includes(search.trim().toLowerCase()))).map(o => <button key={o.id} aria-current={o.id===id?"true":undefined} className={"draft-list-item " + (o.id === id ? "draft-selected" : "")} onClick={() => setParams({id:o.id})}>
         <div className="draft-list-copy"><strong>{o.company}</strong><span>{o.subject}</span><span>{o.replyIntent ? "Reply received · "+o.replyIntent : displayStatus(o)}</span></div><Pill>{displayStatus(o)}</Pill></button>)}
       {!listing&&!listError&&search.trim()&&page.outreach.length>0&&!page.outreach.some(o=>[o.company,o.subject].some(v=>String(v??"").toLowerCase().includes(search.trim().toLowerCase())))&&<p role="status">No matches on this page.</p>}
-      {listing?<WorkspaceSkeleton view="outreach" part="list"/>:listError?<p role="alert">{listError} <button onClick={()=>setVersion(v=>v+1)}>Retry</button></p>:!page.total&&<StateMessage title="No prospect conversations yet" detail="Saved conversations will appear here."/>}
+      {listing?<WorkspaceSkeleton view="outreach" part="list"/>:listError?<p role="alert">{listError} <button onClick={list.retry}>Retry</button></p>:page.valid&&page.total===0&&<StateMessage title="No prospect conversations yet" detail="Saved conversations will appear here."/>}
       {offset > 0 && <button className="button button-secondary" onClick={() => paginate(offset-limit)}>Previous</button>}
       {offset+limit < page.total && <button className="button button-secondary" onClick={() => paginate(offset+limit)}>Next</button>}
 
     </section>
-    {id&&record?.id!==id&&(detailError?<p role="alert">{detailError} <button onClick={()=>setVersion(v=>v+1)}>Retry conversation</button></p>:<WorkspaceSkeleton view="outreach" part="detail"/>)}
-    {id && record?.id === id && <Conversation deliveryBlocked={deliveryBlocked} key={record.id + record.status + version + (record.outreach_draft_revisions?.filter(r=>r.stage===0).map(r=>r.id).sort().join('')??'')} record={record} mailbox={mailbox} refresh={() => setVersion(v => v+1)}
+    {detail.enabled&&id&&record?.id!==id&&(detailError?<p role="alert">{detailError} <button onClick={detail.retry}>Retry conversation</button></p>:<WorkspaceSkeleton view="outreach" part="detail"/>)}
+    {id && record?.id === id && <Conversation deliveryBlocked={deliveryBlocked} key={record.id + record.status + version + (record.outreach_draft_revisions?.filter(r=>r.stage===0).map(r=>r.id).sort().join('')??'')} record={record} mailbox={mailbox} refresh={refresh}
       onSubmission={({synced, message}) => setNotice({id, text: synced ? "" : message.submission === "SUBMITTED"
         ? "Gmail accepted the email."
         : message.submission === "SEND_FAILED"

@@ -1,23 +1,24 @@
 "use client";
 import { LoadingState } from "../../shared/components/ui/AsyncStates.jsx";
-import {saveStartup, startupPayload} from "./startup-api.js";
+import {startupPath} from "./startup-api.js";
 import {PhoneField,CompanyFields} from "../../shared/components/forms/ProfileFields.jsx";
 import {fitOffering,validPhone} from "../../shared/validation/profileFields.js";
 import { ArrowLeft, ArrowRight, Building2, Check, FileText, Upload, Mail } from "lucide-react";
-import { useState } from "react";
+import { useState, useRef } from "react";
 import Link from "next/link";
 import {useRouter} from "next/navigation";
 import { useFounderRead } from "../../shared/hooks/useFounderRead.js";
 import { useAuth } from "../auth/AuthProvider.jsx";
-import { liveApiEnabled } from "../../config/passive.js";
 import { Button } from "../../shared/components/ui/UI.jsx";
 
 const founderLogo = "/bluecode-logo.png";
 
 export default function StartupSetup() {
-  const query=useFounderRead("/startup");
-  if(liveApiEnabled && query.isPending) return <LoadingState label="Loading startup"/>;
-  if(liveApiEnabled && (query.error || !query.data?.startup || !query.data?.account)) return <p role="alert">Startup unavailable. <button onClick={()=>query.refetch()}>Retry</button></p>;
+  const auth=useAuth();
+  const active=typeof auth.updateStartup=== "function";
+  const query=useFounderRead(active?startupPath:"/startup");
+  if(active && query.isPending) return <LoadingState label="Loading startup"/>;
+  if(active && (query.error || !query.data?.startup || !query.data?.account)) return <p role="alert">Startup unavailable. <button onClick={()=>query.refetch().catch(()=>{})}>Retry</button></p>;
   return <StartupForm startup={query.data?.startup ?? {}} account={query.data?.account ?? {}}/>;
 }
 function StartupForm({startup,account}) {
@@ -38,6 +39,7 @@ function StartupForm({startup,account}) {
 
   const [fileError, setFileError] = useState("");
   const [saving,setSaving] = useState(false);
+  const pending=useRef(false);
   const update = (key,value) => setForm(current=>({...current,[key]:value}));
 
   const submit = async event => {
@@ -46,14 +48,17 @@ function StartupForm({startup,account}) {
     if (form.industry === "Other" && !form.customIndustry?.trim()) {setFileError("Specify your industry.");return;}
     if (!validPhone(form.mobileNumber,form.country)) {setFileError("Enter a valid mobile number.");return;}
     if (offering.error) {setFileError(offering.error);return;}
-    if (saving) return;
+    if (pending.current) return;
+    pending.current=true;
     setSaving(true);
     try {
-      await saveStartup(startupPayload(form));
+      if(typeof auth.updateStartup!=="function")throw Error("Startup saving disabled");
+      await auth.updateStartup(form);
+      if(!auth.isCurrent())throw Error("Session changed");
       await auth.refresh();
       router.replace("/onboarding/icp");
     } catch(error){setFileError(error.message);}
-    finally {setSaving(false);}
+    finally {pending.current=false;setSaving(false);}
   };
 
   return <div className="setup-page">
@@ -132,12 +137,12 @@ function StartupForm({startup,account}) {
         <div className="document-list">
           <p className="document-empty">Document uploads and portfolio links are deferred during onboarding.</p>
         </div>
-        {!liveApiEnabled && <p role="status">Passive mode: saving is disabled.</p>}
+        {typeof auth.updateStartup!=="function" && <p role="status">Passive mode: saving is disabled.</p>}
         {fileError && <p className="file-error" role="alert">{fileError}</p>}
         <div className="form-note"><Check size={16} /> Continue without adding documents or portfolio links.</div>
         <div className="form-actions">
           <button type="button" className="button button-ghost" onClick={() => router.push("/login")}><ArrowLeft size={16} /> Back</button>
-          <Button disabled={saving} type="submit" icon={ArrowRight}>Continue to ICP Builder</Button>
+          <Button disabled={saving||typeof auth.updateStartup!=="function"} type="submit" icon={ArrowRight}>Continue to ICP Builder</Button>
         </div>
       </form>
       <p className="privacy-note"></p>

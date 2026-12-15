@@ -3,10 +3,11 @@ import WorkspaceSkeleton from "../../shared/components/ui/WorkspaceSkeleton.jsx"
 import { LoadingState, StateMessage } from "../../shared/components/ui/AsyncStates.jsx";
 
 import {useDiscoveryRead as useFounderRead} from "../discovery/discovery-api.js";
-import {liveApiEnabled} from "../../config/passive.js";
-import {settingsPayload,saveSettings} from "./settings-api.js";
+import {useAuth} from "../auth/AuthProvider.jsx";
+import {settingsRecord} from "./mutation-policy.mjs";
+import {settingsPayload} from "./settings-api.js";
 import MailboxSettings from "./MailboxSettings.jsx";
-import { useState } from "react";
+import { useState,useRef } from "react";
 import {
   ArrowUpRight,
   Building2,
@@ -32,12 +33,15 @@ import {fitOffering,validPhone,splitPhone} from "../../shared/validation/profile
 
 export default function SettingsPage() {
   const request=useFounderRead('/settings');
-  if(liveApiEnabled&&!request.data)return (request.error?<StateMessage kind="error" title="Settings unavailable" action={<button onClick={request.retry}>Retry</button>}/>:<WorkspaceSkeleton view="settings"/>);
-  return <SettingsForm base={request.data??{}} refresh={request.retry}/>;
+  const auth=useAuth();
+  if(request.enabled&&!settingsRecord(request.data))return (!request.loading?<StateMessage kind="error" title="Settings unavailable" action={<button onClick={request.retry}>Retry</button>}/>:<WorkspaceSkeleton view="settings"/>);
+  return <SettingsForm key={JSON.stringify(request.data??{})} base={request.data??{}} refresh={request.retry} auth={auth}/>;
 }
-function SettingsForm({base,refresh}) {
+function SettingsForm({base,refresh,auth}) {
   const {startup={},account={},bookingUrl='',notificationPreferences={}}=base;
   const saveStatus='Saved';
+  const lock=useRef(false);
+  const enabled=typeof auth.settingsAction==='function'&&settingsRecord(base);
   const [company, setCompany] = useState({ ...startup });
   const [management,setManagement]=useState(null);
   const [managementResult,setManagementResult]=useState("");
@@ -63,13 +67,13 @@ function SettingsForm({base,refresh}) {
   };
 
   const save = async () => {
-    if(!liveApiEnabled||saving)return;
+    if(!enabled||lock.current)return;
     setSaved(false);
     if (!user.name?.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(user.contactEmail || user.email || "")) { setLinkError("Enter a founder name and valid contact email."); return; }
     if (company.industry === "Other" && !company.customIndustry?.trim()) {setLinkError("Specify your industry.");return;}
     if (!validPhone(user.mobileNumber,company.country)) {setLinkError("Enter a valid mobile number.");return;}
     if ((company.product!==startup.product || company.problemSolved!==startup.problemSolved) && offering.error) {setLinkError(offering.error);return;}
-    if (!validLink(link)) {
+    if (link!==bookingUrl && !validLink(link)) {
       setLinkError(
         "Enter a complete HTTPS booking URL before saving."
       );
@@ -78,12 +82,11 @@ function SettingsForm({base,refresh}) {
 
     setLinkError("");
     if((company.portfolioUrl || company.portfolioLinkName) && (!(company.portfolioLinkName ?? (company.portfolioUrl ? "Portfolio" : "")).trim() || !/^https?:\/\/[^\s]+$/i.test(company.portfolioUrl || ""))){setLinkError("Enter a link name and a valid HTTP or HTTPS URL.");return;}
-    setSaving(true);
-    try {await saveSettings(settingsPayload(base,company,user,link,preferences));await refresh();}
+    lock.current=true;setSaving(true);
+    try {const result=await auth.settingsAction(base,settingsPayload(base,company,user,link,preferences));if(!result.saved)return;setSaved(true);const refreshed=await refresh();if(!refreshed?.data||refreshed.error)setLinkError('Settings saved, but refresh could not be confirmed. Reload before editing again.');}
     catch(error){setLinkError(error.message);return;}
-    finally{setSaving(false);}
-    setSaved(true);
-    setTimeout(() => setSaved(false), 2200);
+    finally{lock.current=false;setSaving(false); }
+
   };
 
   return (
@@ -95,7 +98,7 @@ function SettingsForm({base,refresh}) {
         action={
           <button
             className="button button-primary"
-            disabled={!liveApiEnabled||saving} onClick={save}
+            disabled={!enabled||saving} onClick={save}
           >
             <Save size={16} />
             {saving?'Saving…':'Save settings'}
@@ -103,7 +106,7 @@ function SettingsForm({base,refresh}) {
         }
       />
 
-      {!liveApiEnabled && <p role="status">Passive mode · settings are not loaded or saved.</p>}
+      {!enabled && <p role="status">Settings editing is unavailable in this mode.</p>}
       {linkError && <p className="auth-error" role="alert">{linkError}</p>}
       {saved && (
         <div className="save-success">

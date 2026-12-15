@@ -1,11 +1,11 @@
 "use client";
 import WorkspaceSkeleton from "../../shared/components/ui/WorkspaceSkeleton.jsx";
 import { LoadingState, StateMessage } from "../../shared/components/ui/AsyncStates.jsx";
-import {livePipelineRow,livePipelineMetrics} from "./pipelineView.js";
+import {livePipelineRow,livePipelineMetrics,pipelinePage,pipelineFilter} from "./pipelineView.js";
 import {useFounderList,ListControls} from "./FounderList.jsx";
 import {liveApiEnabled} from "../../config/passive.js";
 
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import {
   Activity,
   ArrowRight,
@@ -22,7 +22,7 @@ import {
   Zap,
 } from "lucide-react";
 import Link from "next/link";
-import {useSearchParams,usePathname,useRouter} from "next/navigation";
+import {useSearchParams} from "next/navigation";
 
 import "./Pipeline.css";
 
@@ -34,239 +34,9 @@ const pipelineStages = [
   { label: "Meeting booked", number: "05" },
 ];
 
-const normalize = (value) =>
-  String(value ?? "").trim().toLowerCase();
-
-function getStatus(prospect) {
-  return normalize(prospect.status || prospect.stage || "Target");
-}
-
-function getIntent(prospect) {
-  return normalize(
-    prospect.intent ||
-      prospect.replyIntent ||
-      prospect.replyStatus ||
-      ""
-  );
-}
-
-function hasPositiveIntent(prospect) {
-  return getIntent(prospect).startsWith("positive");
-}
-
-function hasNegativeIntent(prospect) {
-  return getIntent(prospect).startsWith("negative");
-}
-
-function hasNeutralIntent(prospect) {
-  return getIntent(prospect).startsWith("neutral");
-}
-
-function getIntentLabel(prospect) {
-  if (hasNegativeIntent(prospect)) return "Negative";
-  if (hasPositiveIntent(prospect)) return "Positive";
-  if (hasNeutralIntent(prospect)) return "Neutral";
-  return "";
-}
-
-function isBooked(prospect) {
-  const status = getStatus(prospect);
-
-  return (
-    prospect.meetingBooked === true ||
-    Boolean(prospect.meetingBookedAt) ||
-    status === "booked" ||
-    status.includes("meeting booked")
-  );
-}
-
-function isNotInterested(prospect) {
-  const status = getStatus(prospect);
-
-  return (
-    hasNegativeIntent(prospect) ||
-    status === "not interested" ||
-    status === "rejected" ||
-    status === "do not contact" ||
-    status.includes("not interested") ||
-    status.includes("do not contact")
-  );
-}
-
-function isBookingLinkSent(prospect) {
-  const status = getStatus(prospect);
-
-  return (
-    prospect.bookingLinkSent === true ||
-    Boolean(prospect.bookingLinkSentAt) ||
-    status.includes("booking link sent") ||
-    status === "link sent"
-  );
-}
-
-// Positive replies count only when reply intent is actually positive.
-// Sending a booking link or booking a meeting is not itself a reply.
-function isPositive(prospect) {
-  return hasPositiveIntent(prospect) && !isNotInterested(prospect);
-}
-
-function getFollowUpCount(prospect) {
-  const followUps = Array.isArray(prospect.followUps)
-    ? prospect.followUps
-    : Array.isArray(prospect.followups)
-      ? prospect.followups
-      : [];
-
-  const recordedCount = followUps.filter(
-    (item) =>
-      item?.sent === true ||
-      normalize(item?.status) === "sent" ||
-      Boolean(item?.sentAt)
-  ).length;
-
-  const numericCount = Math.max(
-    0,
-    Number(
-      prospect.followUpCount ??
-        prospect.followupCount ??
-        prospect.followUpsSent ??
-        0
-    ) || 0
-  );
-
-  const flagCount =
-    prospect.followUp2Sent === true ||
-    prospect.followup2Sent === true
-      ? 2
-      : prospect.followUp1Sent === true ||
-          prospect.followup1Sent === true
-        ? 1
-        : 0;
-
-  return Math.min(
-    2,
-    Math.max(recordedCount, numericCount, flagCount)
-  );
-}
-
-function isFollowUpDue(prospect) {
-  if(typeof prospect.followUpDue==="boolean")return prospect.followUpDue;
-  if (
-    isBooked(prospect) ||
-    isNotInterested(prospect) ||
-    isPositive(prospect) ||
-    isBookingLinkSent(prospect) || hasNeutralIntent(prospect)
-  ) {
-    return false;
-  }
-
-  if (getFollowUpCount(prospect) >= 2) {
-    return false;
-  }
-
-  const status = getStatus(prospect);
-
-  return (
-    prospect.followUpDue === true ||
-    prospect.nextFollowUpDue === true ||
-    status.includes("follow-up due") ||
-    status.includes("follow up due") ||
-    status.includes("follow-up needed") ||
-    status.includes("follow up needed")
-  );
-}
-
-function getPipelineStage(prospect) {
-  const status = getStatus(prospect);
-
-  if (isNotInterested(prospect)) return "Not interested";
-  if (isBooked(prospect)) return "Meeting booked";
-  if (isBookingLinkSent(prospect)) return "Booking link sent";
-  if (isPositive(prospect)) return "Interested";
-
-  if (
-    status.includes("contact") ||
-    status.includes("follow-up") ||
-    status.includes("follow up") ||
-    status.includes("repl") ||
-    status.includes("email sent") ||
-    status.includes("outreach sent") ||
-    status.includes("queued for prospecting")
-  ) {
-    return "Contacted";
-  }
-
-  return "Ready to contact";
-}
-
-function getNextAction(prospect) {
-  if (isNotInterested(prospect)) {
-    return {
-      label: "Outreach stopped",
-      type: "stopped",
-      to: null,
-    };
-  }
-
-  if (isBooked(prospect)) {
-    return {
-      label: "Meeting confirmed",
-      type: "complete",
-      to: null,
-    };
-  }
-
-  if (isBookingLinkSent(prospect)) {
-    return {
-      label: "Check booking status",
-      type: "booking-sent",
-      to: "/follow-ups",
-    };
-  }
-
-  if (isPositive(prospect)) {
-    return {
-      label: "Share booking link",
-      type: "send-booking",
-      to: "/outreach",
-    };
-  }
-
-  if (hasNeutralIntent(prospect)) return {label:"Review reply",type:"reply",to:"/outreach"};
-  if (isFollowUpDue(prospect)) {
-    return {
-      label: `Review follow-up ${getFollowUpCount(prospect) + 1}`,
-      type: "followup",
-      to: "/follow-ups",
-    };
-  }
-
-  const status = getStatus(prospect);
-
-  if (
-    status.includes("contact") ||
-    status.includes("email sent") ||
-    status.includes("outreach sent") ||
-    status.includes("repl") ||
-    status.includes("follow-up") ||
-    status.includes("follow up")
-  ) {
-    return {
-      label: "Check reply status",
-      type: "followup",
-      to: "/follow-ups",
-    };
-  }
-
-  return {
-    label: "Prepare outreach",
-    type: "outreach",
-    to: "/outreach",
-  };
-}
-
 function getStageClass(stage) {
   if (stage === "Meeting booked") return "success";
+  if (stage === "Unavailable") return "muted";
   if (stage === "Not interested") return "muted";
   if (stage === "Booking link sent") return "booking";
   if (stage === "Interested") return "positive";
@@ -294,14 +64,17 @@ function MetricCard({ icon: Icon, label, value, description, tone }) {
 export default function Pipeline() {
   const params=useSearchParams();
   const [search,setSearch]=useState("");
-  const [filter,setFilter]=useState(()=>params.get("filter")==="booked"?"booked":"all");
+  const [filter,setFilter]=useState(()=>pipelineFilter(params.get("filter")));
   const list=useFounderList("/pipeline",{q:search,filter},10);
-  const enrichedProspects=list.rows.map(livePipelineRow);
+  const readEnabled=list.enabled===true||liveApiEnabled;
+  const validPage=pipelinePage(list.data);
+  const enrichedProspects=validPage&&!list.error?list.rows.map(livePipelineRow):[];
   const visibleProspects=enrichedProspects;
   const metrics=livePipelineMetrics(list.data?.summary);
   const stageCounts=pipelineStages.map(stage=>({...stage,count:metrics.stages[stage.label]}));
-  const total=Object.values(metrics.stages).every(v=>typeof v==='number')?Object.values(metrics.stages).reduce((a,b)=>a+b,0):null;
-  if(liveApiEnabled&&list.isPending&&!list.error&&!list.data)return <WorkspaceSkeleton view="pipeline"/>;
+  const knownStages=stageCounts.filter(s=>s.label!=="Meeting booked");
+  const total=knownStages.every(s=>typeof s.count==="number")?knownStages.reduce((a,s)=>a+s.count,0):null;
+  if(readEnabled&&list.isPending&&!list.error&&!list.data)return <WorkspaceSkeleton view="pipeline"/>;
   return (
     <main className="meeting-page">
       <ListControls list={list}/><header className="meeting-page-header">
@@ -338,7 +111,7 @@ export default function Pipeline() {
         </div>
       </header>
 
-      {!liveApiEnabled && <div className="meeting-demo-notice">
+      {!readEnabled && <div className="meeting-demo-notice">
         <Activity size={18} />
 
         <div>
@@ -400,7 +173,7 @@ export default function Pipeline() {
           <div>
             <h2>Journey to a meeting</h2>
             <p>
-              Each prospect appears in one current active stage.
+              Recorded active stages; bar proportions exclude unavailable meeting counts.
             </p>
           </div>
         </div>
@@ -442,7 +215,7 @@ export default function Pipeline() {
           (prospect) => prospect.pipelineStage === "Not interested"
         ) && (
           <p className="meeting-pipeline-note">
-            Negative replies are excluded from the active stages.
+            Stopped prospects are excluded from the active stages.
           </p>
         )}
       </section>
@@ -488,12 +261,12 @@ export default function Pipeline() {
             <option value="positive">Positive replies</option>
             <option value="booking">Booking link sent</option>
             <option value="followup">Follow-ups due</option>
-            <option value="booked">Meeting booked</option>
+            <option value="booked" disabled>Meeting booked (unavailable)</option>
           </select>
         </div>
 
         <div className="meeting-results-label">
-          Showing {list.total??"Unavailable"} matching prospect
+          Showing {validPage?list.total:"Unavailable"} matching prospect
           {visibleProspects.length === 1 ? "" : "s"}
         </div>
 
@@ -574,7 +347,7 @@ export default function Pipeline() {
                       <span className="meeting-action-muted">{action.label}</span>
                     ) : (
                       <Link
-                        href={action.href==="/outreach" ? `/outreach?prospectId=${encodeURIComponent(prospect.id)}&review=1` : (action.to || "/pipeline")}
+                        href={action.to}
                         className="meeting-row-action"
                       >
                         {action.label}
@@ -586,7 +359,7 @@ export default function Pipeline() {
               );
             })
           ) : (
-            list.isPending && liveApiEnabled ? <WorkspaceSkeleton view="pipeline" part="results"/> : list.error || !list.data ? <StateMessage kind="unavailable" title="Prospect records unavailable"/> : <div className="meeting-empty-state">
+            list.isPending && readEnabled ? <WorkspaceSkeleton view="pipeline" part="results"/> : list.error || !validPage ? <StateMessage kind="unavailable" title="Prospect records unavailable"/> : <div className="meeting-empty-state">
               <Users size={30} />
 
               <strong>{list.data ? "No matching prospects" : "Prospect records unavailable"}</strong>

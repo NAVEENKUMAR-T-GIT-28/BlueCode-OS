@@ -1,0 +1,7 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {createAuthLifecycle} from '../src/features/auth/session-lifecycle.js';
+import {profileView} from '../src/features/icp/icp-api.js';
+test('authenticated ICP context and library use exact read contracts',async()=>{const calls=[];const c=createAuthLifecycle({mode:'fixture',fixtureFetch(url){calls.push(url.pathname+url.search);return new Response(JSON.stringify(url.pathname.endsWith('/me')?{user:{id:'u',startupId:'s',role:'owner'},navigation:{onboardingComplete:false}}:url.pathname.endsWith('/profiles')?{items:[]}:{icp:{id:'i',company_size:'11-50',updated_at:'revision'},startup:{product:'Product'}}));}});await c.restore();const context=await c.read('/icp?view=founder');assert.equal(profileView(context.icp).updated_at,'revision');assert.deepEqual((await c.read('/icp/profiles')).items,[]);assert.deepEqual(calls,['/api/auth/me?view=founder','/api/icp?view=founder','/api/icp/profiles']);c.dispose();});
+test('ICP authenticated read wiring uses authenticated mutation capability and handles retry rejection',()=>{const s=readFileSync('src/features/icp/PassiveICP.jsx','utf8');assert.match(s,/typeof auth.read==='function'/);assert.match(s,/writable=\{typeof auth.icpAction/);assert.match(s,/if\(!writable\)throw Error/g);assert.match(s,/Promise.allSettled/);assert.match(s,/active&&!manage\?<OnboardingICP/);});

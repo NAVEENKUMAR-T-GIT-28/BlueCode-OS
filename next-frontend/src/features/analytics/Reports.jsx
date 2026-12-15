@@ -1,6 +1,6 @@
 "use client";
 import WorkspaceSkeleton from "../../shared/components/ui/WorkspaceSkeleton.jsx";
-import {reportWindow, reportAvailable, reportStats, reportValue} from "./reportView.js";
+import {reportWindow, reportAvailable, reportStats, reportValue, reportRate, reportState} from "./reportView.js";
 import {useFounderRead} from "../../shared/hooks/useFounderRead.js";
 import {RequestState} from "../dashboard/RequestState.jsx";
 import {liveApiEnabled} from "../../config/passive.js";
@@ -46,13 +46,15 @@ export default function Reports() {
   const [isExporting]=useState(false),[exportError]=useState("");
   const reportRef=useRef(null);
   const pilotReportReady=reportAvailable(request.data,"pilot"),monthlyReportReady=reportAvailable(request.data,"monthly");
-  const reportReady=liveApiEnabled&&!request.error&&reportAvailable(request.data,reportType);
+  const readEnabled=request.enabled===true||liveApiEnabled;
+  const state=reportState({...request,enabled:readEnabled},reportType);
+  const reportReady=readEnabled&&state==="ready";
   const stats=reportStats(request.data?.summary),quota=request.data?.quota;
   const allowance=key=>reportValue(request.data?.usage?.[key])+" / "+reportValue(quota?.[key]);
   const typeTitle=reportType==="pilot"?"15-Day Founder Pilot Report":"Monthly Client Report";
   const window=reportWindow(request.data);
   const reportPeriod=window?`${window.from} – ${window.to} (UTC)`:"Period unavailable";
-  const availabilityMessage=reportReady?"Report available.":"Verified completed reporting cycle required.";
+  const availabilityMessage=({ready:"Report available.",passive:"Connect an authenticated workspace to view reports.",loading:"Loading report…",error:"Report request failed.",invalid:"Report response could not be verified.",locked:"Verified completed reporting cycle required."})[state];
   const exportReport=()=>{}; // PDF export deferred until dependencies and browser acceptance.
   return (
     <div className="reports-page">
@@ -68,7 +70,7 @@ export default function Reports() {
             disabled={true}
             title={
               reportReady
-                ? "Download this report as PDF"
+                ? "PDF export is not enabled"
                 : "This report is not available yet"
             }
           >
@@ -83,7 +85,7 @@ export default function Reports() {
         <FileBarChart2 size={18} />
 
         <div>
-          <strong>{live ? "Workspace report (passive)" : "Prototype report preview"}</strong>
+          <strong>{live ? (readEnabled?"Workspace report":"Workspace report (passive)") : "Prototype report preview"}</strong>
           <p>
             {live ? "Figures come from your workspace records. Reports open when their eligibility conditions are met." : "This preview uses illustrative records."}
           </p>
@@ -176,7 +178,7 @@ export default function Reports() {
         </div>
       </div>
 
-      {liveApiEnabled&&(request.isPending||request.error)&&(request.isPending&&!request.error?<WorkspaceSkeleton view="reports" part="document"/>:<RequestState request={request} scope="results"/>)}{(!live || (reportReady && request.data?.summary)) && <article className="report-document" ref={reportRef}>
+      {readEnabled&&(request.isPending||request.error||!request.data)&&(request.isPending&&!request.error?<WorkspaceSkeleton view="reports" part="document"/>:<RequestState request={request} scope="results"/>)}{state==="invalid"&&<div role="alert" className="reports-notice">Report data is unavailable. <button type="button" className="button" onClick={()=>request.refetch().catch(()=>{})}>Retry</button></div>}{(!live || (reportReady && request.data?.summary)) && <article className="report-document" ref={reportRef}>
         <header className="report-document-head">
           <div className="report-brand">
             <img
@@ -294,7 +296,7 @@ export default function Reports() {
           <div className="report-detail-grid">
             <div className="report-detail-card">
               <span>ICP fit rate</span>
-              <strong>{live?(stats.fitRate==null?'Unavailable':stats.fitRate+'%'):pct(stats.qualified,stats.total)}</strong>
+              <strong>{live?(reportRate(stats.fitRate)):pct(stats.qualified,stats.total)}</strong>
               <small>
                 {live ? "Historical fit evidence" : "Prospects scoring 70+ / all recorded prospects"}
               </small>
@@ -576,7 +578,7 @@ export default function Reports() {
           </div>
 
           <p className="report-small-note">
-            {live ? "Used / plan allowance. Team size is current. Research, qualified leads and contact searches count charged items in cycles starting in this report period. Email counts include confirmed submissions reserved in the period." : "Illustrative plan allowances."}
+            {live ? "Used / plan allowance. Team size is current. Research, qualified leads, contact searches and email usage count confirmed charges for the historical subscription. Email usage includes replies." : "Illustrative plan allowances."}
           </p>
         </section>
       </article>}

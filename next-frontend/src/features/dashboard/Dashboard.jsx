@@ -1,7 +1,8 @@
 "use client";
 import {useState} from "react";
+import {canSearch} from '../discovery/discoveryProfiles.mjs';
 import {dashboardView,nextAction} from "./dashboardView.js";
-import {post} from "../auth/auth-api.js";
+
 import {useFounderRead} from "../../shared/hooks/useFounderRead.js";
 import {liveApiEnabled} from "../../config/passive.js";
 import {PilotProgress,PriorityEmpty,RecentActivity} from "./DashboardSections.jsx";
@@ -15,17 +16,18 @@ export default function Dashboard() {
   const auth=useAuth();
   const startup=useFounderRead("/startup?view=founder");
   const profile=useFounderRead("/icp?view=founder");
-  const state={startup:startup.data?.startup,icpApproved:profile.data?.icp?.status==="approved",bookingUrl:startup.data?.startup?.booking_url};
+  const state={startup:startup.data?.startup,icpApproved:canSearch(profile.data?.icp),bookingUrl:startup.data?.bookingUrl};
   const subscription=useFounderRead('/subscriptions/current');
   const [busy,setBusy]=useState(false),[error,setError]=useState('');
   async function respond(path){
-    if(!liveApiEnabled||busy)return;
+    if(typeof auth.trialAction!=="function"||busy)return;
     setBusy(true);
-    try{await post(path,{});await Promise.all([subscription.refetch(),request.refetch()]);}
+    try{await auth.trialAction(path==='/subscriptions/claim-trial'?'claim':'dismiss');await Promise.all([subscription.refetch(),request.refetch()]);}
     catch(e){setError(e.message);}finally{setBusy(false);}
   }
   const request=useFounderRead('/dashboard?view=founder');
-  if(liveApiEnabled&&(request.isPending||request.error||!request.data))return <RequestState request={request}/>;
+  const readEnabled=request.enabled===true||liveApiEnabled;
+  if(readEnabled&&(request.isPending||request.error||!request.data))return <RequestState request={request}/>;
   const data=request.data??{};
   const account=auth.data?.user, icp=profile.data?.icp;
   const {total,high,qualified,due,contacted,prospects,activities,pilot}=dashboardView(data);
@@ -36,12 +38,12 @@ export default function Dashboard() {
     { label: "Approve outreach drafts", detail: "Review before any real sending", done: false, to: "/outreach", icon: Mail }
   ];
   return <div className="dashboard-redesign">
-    {!liveApiEnabled&&<p role="status" className="workspace-passive-notice"><Info size={16} aria-hidden="true"/>Passive mode — workspace metrics unavailable.</p>}
+    {!readEnabled&&<p role="status" className="workspace-passive-notice"><Info size={16} aria-hidden="true"/>Passive mode — workspace metrics unavailable.</p>}
     <PageHeader eyebrow="FOUNDER WORKSPACE" title={`Welcome, ${account?.name?.trim() || "Founder"}.`} description={data.subscription ? [state.startup?.companyName,data.subscription.plan_code+" · "+data.subscription.status,state.bookingUrl && "Booking link saved"].filter(Boolean).join(" · ") : "A clear view of who to focus on, why it matters, and what to do next."} action={<Link className="button button-primary" href="/prospects"><Sparkles size={16} /> Explore prospects</Link>} />
     {subscription.data?.trialEligible&&!subscription.data.trialOfferDismissed&&<section className="panel">
       <h2>Start your 15-day trial</h2>
-      <button className="button button-primary" disabled={busy||!liveApiEnabled} onClick={()=>respond('/subscriptions/claim-trial')}>Claim free trial</button>
-      <button className="button button-secondary" disabled={busy||!liveApiEnabled} onClick={()=>respond('/onboarding/dismiss-trial')}>Not now</button>
+      <button className="button button-primary" disabled={busy||typeof auth.trialAction!=="function"} onClick={()=>respond('/subscriptions/claim-trial')}>Claim free trial</button>
+      <button className="button button-secondary" disabled={busy||typeof auth.trialAction!=="function"} onClick={()=>respond('/onboarding/dismiss-trial')}>Not now</button>
       {error&&<p role="alert">{error}</p>}
     </section>}
     <div className="welcome-panel"><div className="welcome-content"><div className="welcome-chip"><Sparkles size={14} /> YOUR SALES INTELLIGENCE BRIEF</div><h2>Turn your ICP into your next best conversation.</h2><p>{icp?.name || "ICP unavailable"} — review your current profile. Review the highest-fit accounts first, validate the context, then approve relevant outreach.</p><div className="welcome-actions"><Link href="/next-best-action" className="button button-white">View next best action <ArrowRight size={16} /></Link><Link href="/icp-builder" className="welcome-text-link">Review ICP <ArrowUpRight size={15} /></Link></div></div><div className="welcome-graphic"><div className="graphic-ring ring-a" /><div className="graphic-ring ring-b" /><div className="graphic-core"><Sparkles size={31} /></div><div className="graphic-node node-a"><Target size={16} /></div><div className="graphic-node node-b"><Users size={16} /></div><div className="graphic-node node-c"><Mail size={16} /></div></div></div>

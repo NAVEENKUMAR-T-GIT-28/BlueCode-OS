@@ -38,7 +38,7 @@ function JobProgress({initial,onChange,limit}){
  const [job,setJob]=useState(initial),[error,setError]=useState(''),[retry,setRetry]=useState(0);
  const onChangeRef=useRef(onChange);onChangeRef.current=onChange;
  useEffect(()=>{
-  if(!running(job))return;
+  if(!liveApiEnabled||!running(job))return;
   let active=true;
   const timer=setTimeout(async()=>{
    try{const next=await api('/prospects/discovery-jobs/'+job.jobId);if(!active)return;setJob(next);if(!running(next)||next.discovered!==job.discovered||next.evaluated!==job.evaluated)onChangeRef.current(next);}
@@ -46,7 +46,7 @@ function JobProgress({initial,onChange,limit}){
   },3000);
   return()=>{active=false;clearTimeout(timer);};
  },[job,retry]);
- async function cancel(){try{const next=await write('/prospects/discovery-jobs/'+job.jobId+'/cancel','POST',{});setJob(next);onChangeRef.current(next);}catch(e){setError(e.message);}}
+ async function cancel(){if(!liveApiEnabled)return;try{const next=await write('/prospects/discovery-jobs/'+job.jobId+'/cancel','POST',{});setJob(next);onChangeRef.current(next);}catch(e){setError(e.message);}}
  const {maximum,capped}=searchQuantity(job,limit);
  const status=job.status.replaceAll('_',' ');
  return <section className="panel discovery-job" aria-live="polite">
@@ -65,7 +65,7 @@ function JobProgress({initial,onChange,limit}){
     :job.reason==='PROVIDER_REJECTED'&&running(job)?'Provider rate limit reached. Waiting to retry.'
     :job.reason.includes(' ')?job.reason:job.reason.replaceAll('_',' ').toLowerCase()}</p>}
   {error&&<p className="discovery-inline-error" role="alert">{error} <button type="button" onClick={()=>{setError('');setRetry(n=>n+1);}}>Retry progress</button></p>}
-  {(running(job)||job.status==='paused')&&<div className="discovery-job-actions"><Button variant="secondary" onClick={cancel}>Cancel remaining work</Button></div>}
+  {(running(job)||job.status==='paused')&&<div className="discovery-job-actions"><Button variant="secondary" disabled={!liveApiEnabled} onClick={cancel}>Cancel remaining work</Button></div>}
  </section>;
 }
 
@@ -87,23 +87,25 @@ function ResultPagination({page,limit,total,onPage}){
 }
 
 function FounderEvidence({row,profile,onRefresh}){
+ const auth=useAuth(),fixture=typeof auth.discoveryAction==='function';
  const [record,setRecord]=useState(null),[form,setForm]=useState({}),[error,setError]=useState(''),[busy,setBusy]=useState(false),[editing,setEditing]=useState(false),[conflict,setConflict]=useState(false),[attempt,setAttempt]=useState(null),[outcome,setOutcome]=useState('');
  const lock=useRef(false),path='/prospects/'+encodeURIComponent(row.id)+'/company-evidence';
  async function run(fn){if(lock.current)return;lock.current=true;setBusy(true);setError('');try{await fn();}catch(e){setError(e.message);}finally{lock.current=false;setBusy(false);}}
- function load(){return run(async()=>{const next=await api(path);setRecord(next);if(!editing)setForm(evidenceForm(next));setConflict(false);});}
- function save(){return run(async()=>{try{const next=await write(path,'PUT',evidencePayload(record.version,form));setRecord(next);setForm(evidenceForm(next));setEditing(false);}catch(e){if(e.status===409)setConflict(true);throw e;}});}
+ function load(){return run(async()=>{const next=await (fixture?auth.read(path):api(path));setRecord(next);if(!editing)setForm(evidenceForm(next));setConflict(false);});}
+ function save(){return run(async()=>{try{const next=await (fixture?auth.discoveryAction('evidence',row,{version:record.version,form}):write(path,'PUT',evidencePayload(record.version,form)));setRecord(next);setForm(evidenceForm(next));setEditing(false);}catch(e){if(e.status===409)setConflict(true);throw e;}});}
  const recovery=recoveryPayload(row,profile,record);
- function evaluate(){return run(async()=>{const payload=attempt??recovery;if(!payload||editing)return;setAttempt(payload);try{const result=await write('/prospects/'+encodeURIComponent(row.id)+'/re-evaluate','POST',payload);if(!result?.evaluationId||typeof result.status!=='string')throw Error('Evaluation unconfirmed.');setOutcome(result.status);setAttempt(null);onRefresh?.();}catch(e){setError('Evaluation not confirmed. Refresh results or request reconciliation before retrying. '+e.message);}});}
+ function evaluate(){if(!liveApiEnabled||fixture)return;return run(async()=>{const payload=attempt??recovery;if(!payload||editing)return;setAttempt(payload);try{const result=await write('/prospects/'+encodeURIComponent(row.id)+'/re-evaluate','POST',payload);if(!result?.evaluationId||typeof result.status!=='string')throw Error('Evaluation unconfirmed.');setOutcome(result.status);setAttempt(null);onRefresh?.();}catch(e){setError('Evaluation not confirmed. Refresh results or request reconciliation before retrying. '+e.message);}});}
  return <div className="discovery-evidence-content"><Button variant="secondary" disabled={busy} onClick={load}>{record?'Reload saved evidence':'View company evidence'}</Button>
  {busy&&<LoadingState label="Working with company evidence" variant="compact"/>}
  {record&&<><p>Founder-supplied evidence is unverified. Saving does not change qualification. Provider observations take precedence.</p>
  {!editing&&<><p>{record.evidence?'Saved evidence · '+date(record.evidence.suppliedAt):'No saved evidence'}</p>{Object.entries(evidenceForm(record)).filter(([,v])=>v).map(([k,v])=><p key={k}><strong>{factLabels[k]??'Source URL'}</strong> · {v}</p>)}<Button disabled={busy||!!attempt} onClick={()=>{setForm(evidenceForm(record));setEditing(true);}}> {record.evidence?'Edit evidence':'Add evidence'}</Button></>}
  {editing&&<><p>Unsaved draft. Leave unknown facts blank.</p>{Object.entries({...factLabels,sourceUrl:'HTTPS evidence URL'}).map(([key,label])=><label key={key} style={{display:'block'}}>{label}<input className="input" disabled={busy} value={form[key]??''} maxLength={key==='sourceUrl'?2048:key==='description'?1200:200} onChange={e=>setForm(old=>({...old,[key]:e.target.value}))}/></label>)}
  <Button disabled={busy||conflict} onClick={save}>Save company evidence</Button> <Button variant="secondary" disabled={busy} onClick={()=>{setEditing(false);setForm(evidenceForm(record));}}>Discard draft</Button>{conflict&&<p role="alert">Company changed. Reload saved evidence and review your retained draft before saving again.</p>}</>}
- {!editing&&recovery&&!attempt&&!outcome&&<Button disabled={busy} onClick={evaluate}>Re-evaluate insufficient data</Button>}{attempt&&<p role="status">Recovery identity retained for this open editor. Refresh results or request reconciliation; no automatic retry.</p>}{outcome&&<p role="status">Evaluation response: {outcome}. Review refreshed history.</p>}</>}
+ {liveApiEnabled&&!fixture&&!editing&&recovery&&!attempt&&!outcome&&<Button disabled={busy} onClick={evaluate}>Re-evaluate insufficient data</Button>}{attempt&&<p role="status">Recovery identity retained for this open editor. Refresh results or request reconciliation; no automatic retry.</p>}{outcome&&<p role="status">Evaluation response: {outcome}. Review refreshed history.</p>}</>}
  {error&&<p role="alert">{error}</p>}</div>;
 }
 function CompanyEvidence({row,editable=false,profile,onRefresh}){
+ const auth=useAuth();
  const fields=companyFitFields(row);
  const missing=fields.filter(field=>!field.value);
  const held=row.status==='insufficient_data'&&row.mode==='icp_fit_only';
@@ -119,7 +121,7 @@ function CompanyEvidence({row,editable=false,profile,onRefresh}){
    {!!Object.keys(row.components??{}).length&&<dl>{Object.entries(row.components).map(([name,value])=><div key={name}><dt>{name.replaceAll('_',' ')}</dt><dd>{value??'Unknown'}</dd></div>)}</dl>}
    {!!row.signals?.length&&row.signals.map((signal,index)=><p key={index}>{signal.type}: {signal.description} · confidence {signal.confidence??'unverified'}</p>)}
    <p className="discovery-muted">New trigger, signal and intent analysis is not included in ICP fit.</p>
-   {editable&&liveApiEnabled&&process.env.NEXT_PUBLIC_BLUECODE_MOCK_EVIDENCE==='true'&&<FounderEvidence row={row} profile={profile} onRefresh={onRefresh}/>}
+   {editable&&(typeof auth.discoveryAction==='function'||(liveApiEnabled&&process.env.NEXT_PUBLIC_BLUECODE_MOCK_EVIDENCE==='true'))&&<FounderEvidence row={row} profile={profile} onRefresh={onRefresh}/>}
   </div>
  </details>;
 }
@@ -174,6 +176,7 @@ function LeadList({rows,icpId}){
 }
 
 function DecisionMakerGrid({rows,icpId,onPrimary,busy}){
+ const auth=useAuth();
  const contacts=rows.flatMap(row=>(row.contacts??[]).map(contact=>({row,contact})));
  if(!contacts.length)return <div className="panel"><EmptyState title="No eligible decision makers yet" detail="Contacts appear after a company qualifies and a matching contact is found for the approved ICP roles."/></div>;
  return <div className="contact-grid discovery-contact-grid">{contacts.map(({row,contact})=><article className="contact-detail-card" key={`${row.evaluation_id}:${contact.id}`}>
@@ -183,7 +186,7 @@ function DecisionMakerGrid({rows,icpId,onPrimary,busy}){
   {contact.email&&<div className="contact-email"><Mail size={15}/><a href={`mailto:${contact.email}`}>{contact.email}</a></div>}
   <div className="discovery-contact-meta"><span>{row.icp_name||'Approved ICP'}</span><span>{row.current_revision?'Current':'Historical'} revision</span></div>
   <div className="contact-card-actions">
-   {canPrepareOutreach(row,contact)&&<Link className="button button-primary" href={'/outreach?'+new URLSearchParams({icpId:row.icp_id,prospectId:row.id,evaluationId:row.evaluation_id,contactId:contact.id})}>Prepare outreach</Link>}{!contact.primary&&row.evaluation_id&&<Button variant="secondary" disabled={busy||!liveApiEnabled||!canChoosePrimary(row,contact)} onClick={()=>onPrimary(contact,row)}>Make primary</Button>}{qualificationHref(row.id,icpId||row.icp_id)&&<Link className="button button-secondary button-full" href={qualificationHref(row.id,icpId||row.icp_id)}>View qualification <ArrowRight size={15}/></Link>}</div>
+   {canPrepareOutreach(row,contact)&&<Link className="button button-primary" href={'/outreach?'+new URLSearchParams({icpId:row.icp_id,prospectId:row.id,evaluationId:row.evaluation_id,contactId:contact.id})}>Prepare outreach</Link>}{!contact.primary&&row.evaluation_id&&<Button variant="secondary" disabled={busy||(!liveApiEnabled&&typeof auth.discoveryAction!=='function')||!canChoosePrimary(row,contact)} onClick={()=>onPrimary(contact,row)}>Make primary</Button>}{qualificationHref(row.id,icpId||row.icp_id)&&<Link className="button button-secondary button-full" href={qualificationHref(row.id,icpId||row.icp_id)}>View qualification <ArrowRight size={15}/></Link>}</div>
   <p className="source-note">Contact is shown for the role and company evidence on this qualification.</p>
  </article>)}</div>;
 }
@@ -205,7 +208,7 @@ function DiscoveryContent({view,id}){
  const params=useSearchParams(),router=useRouter(),pathname=usePathname(),icpId=params.get('icpId')||'';
  const setParams=values=>{const query=new URLSearchParams(values).toString();router.replace(pathname+(query?'?'+query:''));};
  const [batchSize,setBatch]=useState(25),[page,setPage]=useState(1),[q,setQ]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState(''),[jobs,setJobs]=useState({});
- const {data:session}=useAuth();
+ const auth=useAuth(),session=auth.data;
  const account=session?.user;
  const fitOfferingError=session?.navigation?.fitOfferingError;
  // A running API may predate the navigation warning. Read only the current
@@ -224,7 +227,7 @@ function DiscoveryContent({view,id}){
  const profilesPending=profiles.loading&&!profiles.data&&!profiles.error;
  const allowancePending=usage.loading&&!usage.data&&!usage.error;
  const disabled=!liveApiEnabled||profilesPending||allowancePending||!!profiles.error||!!usage.error||!!offeringWarning||!!guidance?.error||(localLive&&hunter!=='ready')||busy||!selectedIsApproved||!remaining||running(job)||list.loading||!!list.error;
- const rows=(list.data?.items??[]).map(row=>({...row,icp_name:profiles.data?.items?.find(profile=>profile.id===row.icp_id)?.name??'Saved ICP'}));
+ const rows=(Array.isArray(list.data?.items)?list.data.items:[]).map(row=>({...row,icp_name:profiles.data?.items?.find(profile=>profile.id===row.icp_id)?.name??'Saved ICP'}));
  function refresh(next){setJobs(previous=>({...previous,[next.icpId]:next}));list.retry();usage.retry();}
  async function startSearch(){
   if(inFlight.current||disabled)return;
@@ -239,12 +242,12 @@ function DiscoveryContent({view,id}){
   catch(e){setError(e.message);list.retry();}
   finally{inFlight.current=false;setBusy(false);}
  }
- async function makePrimary(contact,row){if(!liveApiEnabled||inFlight.current||!canChoosePrimary(row,contact))return;inFlight.current=true;setBusy(true);setError('');try{await choosePrimary(row,contact,write);await list.retry();}catch(e){setError(e.message);}finally{inFlight.current=false;setBusy(false);}}
+ async function makePrimary(contact,row){if((!liveApiEnabled&&typeof auth.discoveryAction!=='function')||inFlight.current||!canChoosePrimary(row,contact))return;inFlight.current=true;setBusy(true);setError('');try{if(typeof auth.discoveryAction==='function')await auth.discoveryAction('primary',row,contact);else await choosePrimary(row,contact,write);await list.retry();}catch(e){setError(e.message);}finally{inFlight.current=false;setBusy(false);}}
  const heading=<PageHeader eyebrow={history?'SAVED RESULTS':view==='leads'?'SCORED & RANKED':view==='decision-makers'?'CONTACT LIST':'INTELLIGENCE'} title={titles[view]} description={descriptions[view]}/>;
  return <div className="prospects-page discovery-page">
   {heading}
   {history&&<Link className="button button-secondary" href={'/prospects'+(icpId?'?'+new URLSearchParams({icpId}):'')}>Back to prospects</Link>}
-  {!liveApiEnabled&&<p role="status">Passive mode — saved results and provider operations are unavailable.</p>}
+  {!liveApiEnabled&&<p role="status">{list.enabled?'Saved results are available. Provider operations remain locked.':'Passive mode — saved results and provider operations are unavailable.'}</p>}
   {profiles.error&&<RequestNotice request={profiles} label="ICP profiles"/>}
   {localLive&&prospects&&<div className="info-strip"><Target size={18}/><p>
    {providers.error?'Could not check provider readiness. Refresh the page.':providers.loading?'Checking Hunter…':hunter==='ready'?
@@ -287,7 +290,7 @@ function DiscoveryContent({view,id}){
     view==='decision-makers'?<DecisionMakerGrid rows={rows} icpId={icpId} onPrimary={makePrimary} busy={busy}/>:
     rows.length&&prospects?<ProspectCards rows={rows} total={list.data.total} profiles={profiles.data?.items} onRefresh={()=>{list.retry();usage.retry();}}/>:rows.length?<ProspectTable rows={rows} icpId={icpId} history={history} onPrimary={makePrimary} busy={busy}/>:
     <div className="panel"><EmptyState title={history?'No saved qualification history':'No saved prospects yet'} detail={q?'No saved companies match your search. Clear the search or select another ICP.':history?'A saved result for this company and ICP will appear here.':'Choose an approved ICP and click Search Prospects to find companies. Browsing this page never starts a search.'} action={prospects&&!selectedIsApproved?<Link className="inline-link" href="/icp-builder">Review ICP approval <ArrowRight size={15}/></Link>:null}/></div>}
-   <ResultPagination page={page} limit={list.data.limit} total={list.data.total} onPage={next=>setPage(next)}/>
+   {Number.isSafeInteger(list.data.limit)&&list.data.limit>0&&Number.isSafeInteger(list.data.total)&&list.data.total>=0&&<ResultPagination page={page} limit={list.data.limit} total={list.data.total} onPage={next=>setPage(next)}/>}
   </>}
  </div>;
 }

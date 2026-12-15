@@ -14,7 +14,7 @@ const OBJECTIVE = "Book Qualified Discovery Conversations";
 const industries = ["B2B SaaS", "Technology", "IT Services", "FinTech", "Healthcare", "Education", "Manufacturing", "Retail", "Logistics", "FMCG", "Business Services", "Other"];
 const roles = ["Founder", "CEO", "CTO", "CMO", "VP", "HR Manager", "HR Director", "Operations Manager", "COO", "Head of Operations", "Other"];
 
-export default function ICPBuilder({startup, account, icp, saveIcp, manageIcp, icpProfiles, icpCapacity, canCreateIcp, selectedIcp, editing=false, approveIcp}) {
+export default function ICPBuilder({startup, account, icp, saveIcp, manageIcp, icpProfiles, icpCapacity, canCreateIcp, selectedIcp, editing=false, writable=false, approveIcp}) {
   const router = useRouter();
   const savedForm = icp || {};
   const [form, setForm] = useState(() => ({
@@ -93,7 +93,7 @@ export default function ICPBuilder({startup, account, icp, saveIcp, manageIcp, i
 
       {manageIcp && <section className="form-card icp-library"><div className="icp-library-head"><div><h2>Saved ICP profiles</h2><p>{icpProfiles.length} used · {icpCapacity==null?'Capacity unavailable':`${icpCapacity} plan limit`}</p></div><button type="button" className="button button-primary" disabled={!canCreateIcp||saving} onClick={()=>router.push('/icp-builder?profile=new')}>Create ICP</button></div><div className="icp-library-grid">{icpProfiles.map(i=><button type="button" key={i.id} aria-pressed={icp?.id===i.id} className="icp-profile-option" onClick={()=>router.push(`/icp-builder?profile=${encodeURIComponent(i.id)}`)}><strong>{i.name}</strong><span>{i.is_approved?'Approved':'Draft'} · {i.geography||'Geography unavailable'}</span></button>)}</div>{!icpProfiles.length&&<StateMessage title="No saved profiles yet" detail="Create an ICP when plan capacity is available."/>}{selectedIcp==='new'&&canCreateIcp&&<p>Creating a new ICP profile</p>}{!canCreateIcp&&<p>Additional profiles require confirmed available plan capacity.</p>}{selectedIcp&&selectedIcp!=='new'&&!icp&&<p role="alert">Selected profile not found. Choose a saved profile.</p>}</section>}
 
-      {manageIcp&&icp&&!editing&&<ICPReview startup={startup} icp={icp} manageIcp readOnly approveIcp={approveIcp}/>}
+      {manageIcp&&icp&&!editing&&<ICPReview startup={startup} icp={icp} manageIcp readOnly writable={writable} approveIcp={approveIcp}/>}
       {(!manageIcp||(icp&&editing)||(selectedIcp==='new'&&canCreateIcp))&&<form className="form-card" onSubmit={submit}>
         <div className="form-card-heading"><div className="section-icon"><Target size={19} /></div><div><h2>Ideal customer profile</h2><p>Only the essential criteria used to match relevant companies.</p></div></div>
         <div className="form-grid">{manageIcp&&<h3 className="icp-group-title full-field">Company targeting</h3>}<div className={`form-field ${manageIcp?"full-field":""}`}><label htmlFor="profile-name">ICP profile name</label><input id="profile-name" className="input" required maxLength={100} value={form.name} onChange={e=>update("name",e.target.value)}/></div>
@@ -148,7 +148,7 @@ export default function ICPBuilder({startup, account, icp, saveIcp, manageIcp, i
         {validationError && <p className="file-error" role="alert">{validationError}</p>}
         <div className="form-actions">
           <button type="button" className="button button-ghost" onClick={() => router.push(manageIcp?(icp?`/icp-builder?profile=${encodeURIComponent(icp.id)}`:"/icp-builder"):"/onboarding")}><ArrowLeft size={16} /> {manageIcp?"Cancel":"Back"}</button>
-          <Button disabled={saving} type="submit" icon={Sparkles}>{manageIcp?"Save ICP draft":"Generate ICP draft"}</Button>
+          <Button disabled={saving||!writable} type="submit" icon={Sparkles}>{manageIcp?"Save ICP draft":"Generate ICP draft"}</Button>
         </div>
       </form>}
     </div>

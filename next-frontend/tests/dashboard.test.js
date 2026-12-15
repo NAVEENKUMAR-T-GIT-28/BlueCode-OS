@@ -6,7 +6,7 @@ test('missing metrics are not zero',()=>{assert.equal(dashboardView(null).total,
 test('priority list only includes valid high scores',()=>{assert.deepEqual(dashboardView({priorityProspects:[{id:'a',company:'A',score:89},{id:'b',company:'B',score:95},{id:'c',company:'C',score:100}]}).prospects.map(p=>p.id),['c','b']);});
 test('pilot counts preserve unknown values',()=>{assert.deepEqual(dashboardView({pilot:{total:0,drafts:null}}).pilot,{total:0,qualified:null,drafts:null});});
 test('recommendations prioritize recorded due work',()=>{assert.equal(nextAction({due:1,qualified:3}).to,'/follow-ups');assert.equal(nextAction({due:0,qualified:3}).to,'/leads');assert.match(nextAction({}).text,/unavailable/);});
-test('dashboard routes lazy and passive trial blocked',()=>{const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');assert.match(read('src/app/(founder)/dashboard/page.js'),/features\/dashboard\/Dashboard/);assert.match(read('src/app/(founder)/next-best-action/page.js'),/features\/dashboard\/NextBestAction/);assert.match(read('src/features/dashboard/Dashboard.jsx'),/if\(!liveApiEnabled\|\|busy\)return/);});
+test('dashboard routes lazy and passive trial blocked',()=>{const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');assert.match(read('src/app/(founder)/dashboard/page.js'),/features\/dashboard\/Dashboard/);assert.match(read('src/app/(founder)/next-best-action/page.js'),/features\/dashboard\/NextBestAction/);assert.match(read('src/features/dashboard/Dashboard.jsx'),/if\(typeof auth.trialAction!=="function"\|\|busy\)return/);});
 
 test('real dashboard numeric activity IDs are preserved',()=>{
  const activities=[{id:3,title:'ICP approved'},{id:2,title:'ICP approved'},{id:'mock-1'}, {id:null}];

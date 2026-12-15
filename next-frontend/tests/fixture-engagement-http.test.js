@@ -1,0 +1,12 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createFixtureServer} from '../api-fixture/server.mjs';
+import {createAuthLifecycle} from '../src/features/auth/session-lifecycle.js';
+test('HTTP synthetic engagement mutations and suppression through actual controller',async()=>{
+ const server=createFixtureServer();await new Promise((resolve,reject)=>{server.once('error',reject);server.listen(4199,'127.0.0.1',resolve);});
+ let cookie='';const fetcher=async(url,o)=>{const headers=new Headers(o.headers);if(cookie)headers.set('Cookie',cookie);const r=await fetch(url,{...o,headers});const set=r.headers.get('set-cookie');if(set)cookie=set.split(';')[0];return r;};
+ const c=createAuthLifecycle({mode:'fixture',base:'http://127.0.0.1:4199/api',fixtureFetch:fetcher});
+ try{const id=await c.login('founder@example.invalid','fixture-only-password');const row=(await c.read('/outreach')).outreach[0];const prospect=row.prospects;const base=await c.read('/prospects/'+prospect.id+'/company-evidence');const input={version:base.version,form:{sourceUrl:'https://example.invalid/',industry:'Technology'}};await c.discoveryAction('evidence',prospect,input,id);await assert.rejects(c.discoveryAction('evidence',prospect,input,id));
+ const rev=row.outreach_draft_revisions[0];await c.outreachAction('edit',row,rev,{subject:'Updated',body:'Updated text'},id);await assert.rejects(c.outreachAction('approve',row,rev,null,id));let fresh=(await c.read('/outreach/'+row.id)).outreach;await c.outreachAction('approve',fresh,fresh.outreach_draft_revisions[0],null,id);fresh=(await c.read('/outreach/'+row.id)).outreach;await c.outreachAction('revoke',fresh,fresh.outreach_draft_revisions[0],null,id);
+ let [seq,stopped]=(await c.read('/follow-ups')).followUps;await assert.rejects(c.followupAction('approve',stopped,1,null,id));await c.followupAction('edit',seq,1,'Updated follow-up',id);await assert.rejects(c.followupAction('approve',seq,1,null,id));const reload=async()=> (await c.read('/follow-ups/'+seq.id)).followUp;seq=await reload();await c.followupAction('approve',seq,1,null,id);seq=await reload();await c.followupAction('pause',seq,1,null,id);seq=await reload();await c.followupAction('resume',seq,1,null,id);seq=await reload();await c.followupAction('cancel',seq,1,null,id);assert.equal((await reload()).status,'cancelled');await c.logout();}finally{c.dispose();await new Promise(resolve=>server.close(resolve));}
+});

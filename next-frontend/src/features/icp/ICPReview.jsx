@@ -5,7 +5,7 @@ import {useRouter} from "next/navigation";
 
 import { Button, DemoNotice, Pill } from "../../shared/components/ui/UI.jsx";
 const founderLogo = "/bluecode-logo.png";
-export default function ICPReview({startup, icp, approveIcp, manageIcp, readOnly=false}) {
+export default function ICPReview({startup, icp, approveIcp, manageIcp, writable=false, readOnly=false}) {
   const [saving,setSaving]=useState(false);
   const [error,setError]=useState("");
   const router = useRouter();
@@ -39,7 +39,7 @@ export default function ICPReview({startup, icp, approveIcp, manageIcp, readOnly
       <p className="setup-intro">Review your targeting criteria. After approval, you’ll add a booking link so interested prospects can request a conversation.</p>
       <div className="generated-banner"><div className="generated-spark"><Sparkles size={21} /></div><div><strong>ICP draft prepared</strong><p>Based on your startup context and selected criteria. You remain in control of approval.</p></div><Pill tone="blue">Draft</Pill></div></>}
       <div className="icp-preview-card">
-        <div className="icp-preview-head"><div><span className="eyebrow">{readOnly?(icp.is_approved===true?"APPROVED PROFILE":"SAVED PROFILE"):"PROFILE NAME"}</span><h2>{icp.name || "Primary ICP"}</h2><p>{startup.companyName || "Your startup"} · {icp.objective}</p></div><button className="button button-secondary" onClick={() => router.push(manageIcp?(icp?"/icp-builder?profile="+encodeURIComponent(icp.id)+"&mode=edit":"/icp-builder"):"/onboarding/icp")}><Edit3 size={15} /> {readOnly?"Edit ICP":"Edit criteria"}</button></div>
+        <div className="icp-preview-head"><div><span className="eyebrow">{readOnly?(icp.is_approved===true?"APPROVED PROFILE":"SAVED PROFILE"):"PROFILE NAME"}</span><h2>{icp.name || "Primary ICP"}</h2><p>{startup.companyName || "Your startup"} · {icp.objective}</p></div><button className="button button-secondary" disabled={!writable} onClick={() => router.push(manageIcp?(icp?"/icp-builder?profile="+encodeURIComponent(icp.id)+"&mode=edit":"/icp-builder"):"/onboarding/icp")}><Edit3 size={15} /> {readOnly?"Edit ICP":"Edit criteria"}</button></div>
         <div className="icp-preview-grid">
           {readOnly&&<h3 className="icp-summary-section">Company targeting</h3>}
           <div className="icp-detail"><div className="icp-detail-icon"><Building2Icon /></div><span>INDUSTRIES</span><div className="tag-wrap">{industries.length ? industries.map(x => <Pill key={x} tone="blue">{x}</Pill>) : <span className="icp-review-empty">No industries selected</span>}</div></div>
@@ -57,7 +57,7 @@ export default function ICPReview({startup, icp, approveIcp, manageIcp, readOnly
         </div>
         {readOnly&&icp.is_approved!==true&&<div className="form-actions"><button className="button button-secondary" onClick={()=>router.push(`/icp-review?profile=${encodeURIComponent(icp.id)}`)}>Review draft</button></div>}
         {!readOnly&&<><div className="icp-review-note"><CheckCircle2 size={17} /><span>Approval makes these criteria active for your workspace.</span></div>
-        {error&&<p role="alert">{error}</p>}<div className="form-actions"><button className="button button-ghost" onClick={() => router.push(manageIcp?(icp?"/icp-builder?profile="+encodeURIComponent(icp.id)+"&mode=edit":"/icp-builder"):"/onboarding/icp")}><ArrowLeft size={16} /> Back to builder</button><Button disabled={saving} onClick={approve} icon={ArrowRight}>{manageIcp?"Approve ICP":"Approve ICP & set up meeting link"}</Button></div></>}
+        {error&&<p role="alert">{error}</p>}<div className="form-actions"><button className="button button-ghost" onClick={() => router.push(manageIcp?(icp?"/icp-builder?profile="+encodeURIComponent(icp.id)+"&mode=edit":"/icp-builder"):"/onboarding/icp")}><ArrowLeft size={16} /> Back to builder</button><Button disabled={saving||!writable} onClick={approve} icon={ArrowRight}>{manageIcp?"Approve ICP":"Approve ICP & set up meeting link"}</Button></div></>}
       </div>
     </div>
   </div>;
