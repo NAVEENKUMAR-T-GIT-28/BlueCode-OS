@@ -3,6 +3,8 @@ import { StateMessage } from "../../shared/components/ui/AsyncStates.jsx";
 import { ArrowLeft, ArrowRight, Check, CircleHelp, Sparkles, Target } from "lucide-react";
 import "./ICPWorkspace.css";
 import { useState } from "react";
+import {liveApiEnabled} from '../../config/passive.js';
+import {sampleCriteria} from '../demo.mjs';
 import ICPReview from "./ICPReview.jsx";
 import {useRouter} from "next/navigation";
 import { criteriaPayload, bands, types } from "./icp-api.js";
@@ -95,7 +97,7 @@ export default function ICPBuilder({startup, account, icp, saveIcp, manageIcp, i
 
       {manageIcp&&icp&&!editing&&<ICPReview startup={startup} icp={icp} manageIcp readOnly writable={writable} approveIcp={approveIcp}/>}
       {(!manageIcp||(icp&&editing)||(selectedIcp==='new'&&canCreateIcp))&&<form className="form-card" onSubmit={submit}>
-        <div className="form-card-heading"><div className="section-icon"><Target size={19} /></div><div><h2>Ideal customer profile</h2><p>Only the essential criteria used to match relevant companies.</p></div></div>
+        <div className="form-card-heading"><div className="section-icon"><Target size={19} /></div><div><h2>Ideal customer profile</h2>{liveApiEnabled&&writable&&<button type="button" className="button button-secondary" disabled={saving} onClick={()=>{setForm({...form,...sampleCriteria()});setCustomIndustryInput('');setCustomRoleInput('');setValidationError('');}}>Fill sample data</button>}<p>Only the essential criteria used to match relevant companies.</p></div></div>
         <div className="form-grid">{manageIcp&&<h3 className="icp-group-title full-field">Company targeting</h3>}<div className={`form-field ${manageIcp?"full-field":""}`}><label htmlFor="profile-name">ICP profile name</label><input id="profile-name" className="input" required maxLength={100} value={form.name} onChange={e=>update("name",e.target.value)}/></div>
           <div className="form-field full-field">
             <label>Target industries <span>*</span></label>

@@ -1,5 +1,7 @@
 "use client";
 import { LoadingState } from "../../shared/components/ui/AsyncStates.jsx";
+import {liveApiEnabled} from "../../config/passive.js";
+import {sampleStartup} from "./sampleStartup.js";
 import {startupPath} from "./startup-api.js";
 import {PhoneField,CompanyFields} from "../../shared/components/forms/ProfileFields.jsx";
 import {fitOffering,validPhone} from "../../shared/validation/profileFields.js";
@@ -76,7 +78,14 @@ function StartupForm({startup,account}) {
         <div className="step-indicator"><span>3</span><div><strong>Review & approve</strong><small>ICP draft</small></div></div>
       </div>
       <form className="form-card" onSubmit={submit}>
-        <div className="form-card-heading"><div className="section-icon"><Building2 size={19} /></div><div><h2>Company information</h2><p>Only the details needed to understand what you offer.</p></div></div>
+        <div className="form-card-heading"><div className="section-icon"><Building2 size={19} /></div><div>
+          <div style={{display:"flex",alignItems:"center",gap:12,flexWrap:"wrap"}}>
+            <h2>Company information</h2>
+            {liveApiEnabled && typeof auth.updateStartup==="function" &&
+              <button type="button" className="button button-secondary" disabled={saving}
+                onClick={()=>{setForm(sampleStartup);setFileError("");}}>Fill Sample Data</button>}
+          </div>
+          <p>Only the details needed to understand what you offer.</p></div></div>
         <div className="form-grid">
           <div className="form-field full-field">
             <label>Your full name <span>*</span></label>

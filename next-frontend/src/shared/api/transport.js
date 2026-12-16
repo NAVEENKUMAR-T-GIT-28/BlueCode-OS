@@ -5,7 +5,7 @@ export class ApiError extends Error {
     Object.assign(this, {name:'ApiError', status, code:payload.code, details:payload.details, requestId:typeof payload.requestId === 'string' ? payload.requestId : undefined});
   }
 }
-const noRefresh = new Set(['/auth/login','/auth/register','/auth/refresh','/auth/logout','/auth/forgot-password','/auth/verify-otp','/auth/reset-password']);
+const noRefresh = new Set(['/mail/auth/callback','/auth/login','/auth/register','/auth/refresh','/auth/logout','/auth/forgot-password','/auth/verify-otp','/auth/reset-password']);
 export function createTransport({base, fetcher, session}) {
   let refreshing;
   const root = new URL(base);
@@ -37,7 +37,9 @@ export function createTransport({base, fetcher, session}) {
     let response=await send(url,{...options,method});
     current();
     if(response.status===401 && ['GET','HEAD'].includes(method) && !noRefresh.has('/'+url.pathname.slice(root.pathname.length))) {
-      if(await refresh(epoch)) {current(); response=await send(url,{...options,method}); current();}
+      // A failed refresh cannot restore an already unauthorized session.
+      const restored=await refresh(epoch).catch(()=>false);
+      if(restored) {current(); response=await send(url,{...options,method}); current();}
       else {current(); session.clear(); throw new ApiError(401);}
     }
     const payload=await response.json().catch(()=>null);

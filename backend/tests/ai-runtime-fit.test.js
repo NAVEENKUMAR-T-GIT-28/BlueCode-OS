@@ -47,3 +47,10 @@ test('offering includes the snapshot separator and never truncates',()=>{
  assert.match(fitOfferingError('a','x'.repeat(599)),/601 of 600/);
  assert.match(fitOfferingError(null,'x'),/both/);
 });
+
+ test('fit prompt identifies evidence keys and distinguishes hypothetical relevance from verification',()=>{
+ const prompt=fitWorkflow.prompt(input);
+ assert.match(prompt,/Evidence IDs are the JSON keys company_description, founder_offering, and icp_criteria/);
+ assert.match(prompt,/never treat it as verified real-world evidence/);
+ assert.match(prompt,/insufficient_data and null scores/);
+ });

@@ -38,18 +38,19 @@ export async function retireMappingPause(job,profile,read,cancel){
 // A reload can lose the POST acknowledgement. Only an explicit click calls
 // this helper. Retain the request UUID, never the criteria or provider data.
 export async function submitSearch(account,profile,batchSize,submit,storage=sessionStorage){
-  if(!account?.id||!account.startupId||!profile?.id||!canSearch(profile)||![25,50,100].includes(batchSize))
+  if(!account?.id||!account.startupId||!profile?.id||!canSearch(profile)||![10,25,50,100].includes(batchSize))
     throw Error('Select an approved ICP and search quantity.');
   const identity=[account.startupId,account.id,profile.id,profile.approved_at,batchSize];
   const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify(identity)));
   const key='bluecode:discovery:'+Array.from(new Uint8Array(bytes)).join('.');
-  const idempotencyKey=storage.getItem(key)||crypto.randomUUID();
+  const uuid=storage.getItem(key)||crypto.randomUUID();
+  const idempotencyKey=batchSize===10?uuid.slice(0,14)+'8'+uuid.slice(15):uuid;
   storage.setItem(key,idempotencyKey);
   const job=await submit({icpId:profile.id,requestedCount:batchSize,idempotencyKey});
-  if(!job?.jobId||job.icpId!==profile.id||job.requestedCount!==batchSize)
+  if(!job?.jobId||job.icpId!==profile.id||job.requestedCount!==(batchSize===10?25:batchSize))
     throw Error('Search status is unconfirmed. Refresh to check progress.');
   if(storage.getItem(key)===idempotencyKey) storage.removeItem(key);
-  return job;
+  return {...job,searchLimit:batchSize};
 }
 
 // Report only saved observations. Search filters do not establish company facts.

@@ -59,3 +59,15 @@ test('correction comparator accepts changed effective facts but not incomplete s
  assert.equal(hasMaterialCorrection(effective,{...effective,description:null}),false);
  assert.equal(hasMaterialCorrection(null,effective),false);
 });
+
+import {effectiveRecoveryFacts} from '../src/modules/prospects/services/company-evidence.js';
+test('synthetic correction is scoped to exact source, domain, job and citation',()=>{
+ const p={id:'p',domain:'p.invalid',source:'dev-gmail-delivery-test-v1'};
+ const item={observation:{domain:p.domain,source:'Synthetic test',operation:'test-recipient:j',industry:'old',description:'old'},company_type:'old'};
+ const evidence={sourceUrl:'https://example.invalid/synthetic',fields:{industry:'new',description:'new',company_type:'new'}};
+ const result=effectiveRecoveryFacts(p,item,evidence,'j');
+ assert.equal(result.synthetic,true);assert.equal(result.company.description,'Synthetic test. new');assert.equal(result.company.industry,'new');
+ for(const [prospect,record,ev,job] of [[{...p,source:'Hunter'},item,evidence,'j'],[p,item,evidence,'other'],[p,item,{...evidence,sourceUrl:'https://example.org/'},'j'],[p,{...item,observation:{...item.observation,domain:'other.invalid'}},evidence,'j']]){
+  const result=effectiveRecoveryFacts(prospect,record,ev,job);assert.equal(result.synthetic,false);assert.equal(result.company.industry,'old');
+ }
+});

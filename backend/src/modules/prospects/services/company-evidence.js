@@ -34,3 +34,17 @@ export function hasMaterialCorrection(previous, candidate) {
   const after = canonicalCorrectionFacts(candidate);
   return before !== null && after !== null && Object.keys(before).some(key => before[key] !== after[key]);
 }
+
+// Only address-specific development observations may be corrected, never Hunter facts.
+export function effectiveRecoveryFacts(prospect, item, evidence, jobId) {
+  const o = item.observation, v = evidence.fields;
+  const synthetic = prospect.source === 'dev-gmail-delivery-test-v1' &&
+    prospect.domain === prospect.id + '.invalid' && o.domain === prospect.domain &&
+    o.source === 'Synthetic test' && o.operation === 'test-recipient:' + jobId &&
+    evidence.sourceUrl === 'https://example.invalid/synthetic';
+  const choose = (observed, staged) => synthetic ? staged : (observed || staged);
+  return {synthetic, company: {industry:choose(o.industry,v.industry),
+    geography:choose(o.location,v.location),size:choose(o.size,v.company_size),
+    type:choose(item.company_type,v.company_type),description:synthetic && v.description ?
+      'Synthetic test. '+v.description : choose(o.description,v.description)}};
+}

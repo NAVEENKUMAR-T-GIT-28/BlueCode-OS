@@ -7,7 +7,7 @@ import { requireAuth } from "../../../core/middleware/auth.js";
 import { db } from "../../../infrastructure/database/supabase.js";
 import { domainPattern, requireHunterAccess } from "../../../infrastructure/providers/hunter/client.js";
 import { parse, wrap, HttpError } from "../../../shared/helpers.js";
-import { parseDiscoveryRequest, rejectLegacyDiscovery } from "../services/discovery-contract.js";
+import { pageLimit, demoDiscoveryRequest, parseDiscoveryRequest, rejectLegacyDiscovery } from "../services/discovery-contract.js";
 
 import {projectFitCriteria} from '../../../infrastructure/providers/hunter/criteria.js';
 import {loadIndustries} from '../../../infrastructure/providers/hunter/industries.js';
@@ -32,15 +32,25 @@ async function call(req, name, args) {
     throw new HttpError(503,'Discovery temporarily unavailable');
   }
   if(data==null) throw new HttpError(404,'Record not found');
+  // Rehydrate the provider page separately from the SQL reservation bucket.
+  const job=name==='read_discovery'?data.latestJob:data;
+  if(req.app.locals.developmentProviders && job?.jobId && job.requestedCount===25){
+    const result=await db.from('discovery_jobs').select('requested_count,request_key')
+      .eq('startup_id',req.user.startupId).eq('founder_id',req.user.id).eq('id',job.jobId).single();
+    if(result.error)throw new HttpError(503,'Search quantity unconfirmed. Refresh progress.');
+    job.searchLimit=result.data.request_key.startsWith('test-recipient:')?1:pageLimit(result.data,job.requestedCount);
+  }
   return data;
 }
 router.post('/discover',requireAuth,wrap(async(req,res)=>{
   // Validate the approved tenant profile before creating a job or claiming the local grant.
-  const {icpId,requestedCount,idempotencyKey}=parseDiscoveryRequest(req.body);
+  const demo=req.app.locals.developmentProviders;
+  const {icpId,requestedCount,idempotencyKey}=(demo?demoDiscoveryRequest:parseDiscoveryRequest)(req.body);
   if(!development())throw new HttpError(503,'Development qualification unavailable');
   requireHunterAccess();
   const submit=()=>call(req,'submit_discovery',{iid:icpId,batch:requestedCount,req:idempotencyKey});
-  const control=req.app.locals.founderProviders?.discovery;
+  const control=demo?await demo.discovery():req.app.locals.founderProviders?.discovery;
+
   const {data:profile,error}=await db.from('icps')
     .select('id,industries,geography,company_size,roles,target_company_types,exclusions,is_approved,approved_at,updated_at')
     .eq('startup_id',req.user.startupId).eq('id',icpId).maybeSingle();
@@ -68,9 +78,11 @@ router.get('/discovery-jobs/:id',requireAuth,wrap(async(req,res)=>{
 }));
 
 router.post('/:id/decision-makers',requireAuth,wrap(async(req,res)=>{
-  const {evaluationId}=parse(z.object({evaluationId:id}).strict(),req.body);
+  const demo=req.app.locals.developmentProviders;
+  const {evaluationId,domain:target,limit}=parse((demo?z.object({evaluationId:id,domain,limit:z.number().int().min(1).max(10),confirm:z.literal(true)}):z.object({evaluationId:id})).strict(),req.body);
+  if(demo && target.endsWith('.invalid'))throw new HttpError(400,'Synthetic contacts do not use Hunter.');
   const result=await findDecisionMakers({db,requestId:req.id,user:req.user,pid:parse(id,req.params.id),eid:evaluationId,
-    control:req.app.locals.founderProviders?.domainSearch});
+    control:demo?demo.domainSearch(target,limit):req.app.locals.founderProviders?.domainSearch});
   res.json(result);
 }));
 
@@ -79,6 +91,14 @@ router.post("/contacts/find", requireAuth, wrap(async (req, res) => {
   rejectLegacyDiscovery();
 }));
 
+router.post('/discovery-jobs/:id/resume',requireAuth,wrap(async(req,res)=>{
+  if(!req.app.locals.developmentProviders||req.user.role!=='owner')throw new HttpError(403,'Founder access required');
+  const job=await call(req,'discovery_progress',{jid:parse(id,req.params.id)});
+  if(!['queued','discovering','qualifying','finding_contacts'].includes(job.status))
+    throw new HttpError(409,'Check the saved job before continuing.');
+  await req.app.locals.developmentProviders.wake();
+  res.json(job);
+}));
 router.post('/discovery-jobs/:id/cancel',requireAuth,wrap(async(req,res)=>{
   res.json(await call(req,'discovery_step',{jid:parse(id,req.params.id),token:null,action:'cancel',payload:{}}));
 }));
@@ -88,20 +108,51 @@ const development=()=>['development','test'].includes(process.env.NODE_ENV??'dev
 import {qualifyProspect} from '../../../ai/runtime/qualification.js';
 import {createEngine} from '../../../ai/runtime/engine.js';
 import {createAccounting} from '../../../ai/runtime/accounting.js';
-import {stageCompanyEvidence} from '../services/company-evidence.js';
+import {stageCompanyEvidence,effectiveRecoveryFacts,canonicalCorrectionFacts} from '../services/company-evidence.js';
 async function evidenceProspect(req){
   if(!development()||req.user.role!=='owner')throw new HttpError(403,'Founder evidence staging unavailable');
   const pid=parse(id,req.params.id);
   const visible=await call(req,'read_discovery',{options:{view:'prospects',prospectId:pid,page:1,limit:1,development:true}});
   if(!visible.total)throw new HttpError(404,'Record not found');
-  const {data,error}=await db.from('prospects').select('id,ui,updated_at').eq('startup_id',req.user.startupId).eq('id',pid).maybeSingle();
+  const {data,error}=await db.from('prospects').select('id,ui,updated_at,source,domain').eq('startup_id',req.user.startupId).eq('id',pid).maybeSingle();
   if(error)throw new HttpError(503,'Company evidence unavailable');
   if(!data)throw new HttpError(404,'Record not found');
   return data;
 }
 router.get('/:id/company-evidence',requireAuth,wrap(async(req,res)=>{
   const p=await evidenceProspect(req);
-  res.json({evidence:p.ui?.founderCompanyEvidence??null,version:p.updated_at});
+  const evidence=p.ui?.founderCompanyEvidence??null;
+  const response={evidence,version:p.updated_at};
+  if(!req.query.icpId)return res.json(response);
+  const iid=parse(id,req.query.icpId),sid=req.user.startupId;
+  const {data:latest}=await db.from('prospect_evaluations').select('id,status,mode,icp_revision,criteria_snapshot,discovery_job_id')
+    .eq('startup_id',sid).eq('prospect_id',p.id).eq('icp_id',iid)
+    .order('created_at',{ascending:false}).limit(1).maybeSingle().throwOnError();
+  if(!latest)return res.json({...response,fit:null});
+  const fit={id:latest.id,status:latest.status,mode:latest.mode,revision:latest.icp_revision};
+  if(latest.status==='fit_processing'){
+    const {data:event}=await db.from('usage_events').select('outcome').eq('startup_id',sid)
+      .eq('user_id',req.user.id).eq('operation_key','fit:'+latest.id).maybeSingle().throwOnError();
+    fit.uncertain=event?.outcome==='uncertain';
+  }
+  const snap=latest.criteria_snapshot;
+  if(latest.status==='insufficient_data'&&evidence){
+    fit.owned=evidence.suppliedBy===req.user.id;
+    const jid=latest.discovery_job_id??snap.originalJob;
+    if(jid){
+      const {data:item}=await db.from('discovery_items').select('observation,company_type')
+        .eq('startup_id',sid).eq('job_id',jid).eq('prospect_id',p.id).maybeSingle().throwOnError();
+      if(item){
+        const effective=effectiveRecoveryFacts(p,item,evidence,jid);
+        const candidate=canonicalCorrectionFacts(effective.company);
+        const previous=canonicalCorrectionFacts(snap.company);
+        fit.synthetic=effective.synthetic;
+        fit.incomplete=!candidate;
+        fit.unchanged=!!candidate&&!!previous&&Object.keys(candidate).every(k=>candidate[k]===previous[k]);
+      }
+    }
+  }
+  res.json({...response,fit});
 }));
 router.put('/:id/company-evidence',requireAuth,wrap(async(req,res)=>{
   const p=await evidenceProspect(req);

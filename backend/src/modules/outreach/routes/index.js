@@ -9,6 +9,7 @@ import {revision,deliverQueued,conversation} from '../services/submission.js';
 import {syncThread} from '../services/delivery.js';
 import {reconcile} from '../services/reconcile.js';
 
+import {fixtureId,saveTestRecipient,prepareTestRecipient,readTestRecipient} from '../../workspace/services/demoSeed.js';
 const r=Router();
 r.use(requireAuth,requireRole('owner'),(req,res,next)=>{
  res.set('Cache-Control','no-store');
@@ -54,8 +55,42 @@ const change=z.discriminatedUnion('action',[
  ...['approve','revoke'].map(action=>z.object({revisionId:uuid,action:z.literal(action)}).strict()),
  z.object({revisionId:uuid,action:z.literal('enqueue'),confirm:z.literal(true)}).strict()
 ]);
+const testAddress=z.string().trim().email().max(254).toLowerCase();
+r.post('/test-recipient',wrap(async(req,res)=>{
+ if(!req.app.locals.developmentProviders||process.env.NODE_ENV!=='development')throw new HttpError(404,'Unavailable');
+ if(req.body?.statusOnly===true){
+  const input=parse(z.object({address:testAddress,icpId:uuid,revision:z.string().datetime({offset:true}),statusOnly:z.literal(true)}).strict(),req.body);
+  return res.json(await readTestRecipient(req.user,input));
+ }
+ if(req.body?.icpId){
+  const input=parse(z.object({address:testAddress,icpId:uuid,revision:z.string().datetime({offset:true}),
+   role:z.string().trim().min(1).max(200).optional(),evidence:z.record(z.string(),z.string()),confirm:z.literal(true)}).strict(),req.body);
+  const result=await prepareTestRecipient(req.user,input);
+  if(result.status==='qualifying')await req.app.locals.developmentProviders.wake();
+  return res.json(result);
+ }
+ const {address}=parse(z.object({address:testAddress}).strict(),req.body);
+ const recipientId=await saveTestRecipient(req.user.startupId,address);
+ res.json({recipientId,address});
+}));
 r.post('/revisions',wrap(async(req,res)=>{
- const {action,...payload}=parse(change,req.body);
+ let input=req.body;
+ if(req.app.locals.developmentProviders&&input?.action==='enqueue'){
+  const {testRecipient,recipientId,...request}=parse(z.object({testRecipient:testAddress,recipientId:uuid,
+   action:z.literal('enqueue'),revisionId:uuid,confirm:z.literal(true)}).strict(),input);
+  const sid=req.user.startupId;
+  const draft=await findOwned('outreach_draft_revisions',request.revisionId,sid,'recipient,approved_by,stage,outreach_id');
+  const target=await findOwned('outreach',draft.outreach_id,sid,'prospect_id,decision_maker_id');
+  const prospect=target.prospect_id;
+  if(target.decision_maker_id!==recipientId)throw new HttpError(409,'Select the exact test contact.');
+  if(recipientId!==fixtureId(sid,'recipient:'+prospect)||draft.stage!==0||draft.approved_by!==req.user.id||
+     draft.recipient?.toLowerCase()!==testRecipient)throw new HttpError(409,'Test address must match the approved recipient.');
+  const saved=ok(await db.from('decision_makers').select('id').eq('startup_id',sid).eq('prospect_id',prospect)
+   .eq('id',recipientId).eq('email',testRecipient).maybeSingle());
+  if(!saved)throw new HttpError(409,'Save the test recipient first.');
+  input=request;
+ }
+ const {action,...payload}=parse(change,input);
  if(action==='regenerate')return res.json(await regenerateInitial(db,req.user,payload));
  if(action==='enqueue'){
   const existing=ok(await db.from('mail_messages').select('id,submission,accepted_at')

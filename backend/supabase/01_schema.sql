@@ -6798,12 +6798,26 @@ begin
      p.industry:=observed->>'industry'; p.location:=observed->>'location';
      p.company_size:=observed->>'size'; p.description:=observed->>'description';
    end if;
+   -- Only explicitly synthetic, address-specific development observations are editable.
+   if origin is not null and p.source='dev-gmail-delivery-test-v1'
+      and p.domain=pid::text||'.invalid' and observed->>'domain'=p.domain
+      and observed->>'source'='Synthetic test' and observed->>'operation'='test-recipient:'||origin::text
+      and ev->>'sourceUrl'='https://example.invalid/synthetic' then
+     p.industry:=facts->>'industry'; p.location:=facts->>'location';
+     p.company_size:=facts->>'company_size'; classification:=facts->>'company_type';
+     p.description:=case when facts->>'description' is not null then 'Synthetic test. '||(facts->>'description') end;
+     if length(p.description)>1200 then raise exception 'Invalid synthetic description'; end if;
+     if not exists(select from jsonb_each_text(jsonb_build_object('industry',p.industry,'geography',p.location,'size',p.company_size,'type',classification,'description',p.description)) v
+       where lower(regexp_replace(btrim(v.value),'[[:space:]]+',' ','g')) is distinct from lower(regexp_replace(btrim(prev.criteria_snapshot->'company'->>v.key),'[[:space:]]+',' ','g')))
+       then raise exception 'Unchanged synthetic evidence'; end if;
+   else
    -- Provider observations take precedence. Never use the ICP as evidence.
    p.industry:=coalesce(nullif(btrim(p.industry),''),facts->>'industry');
    p.location:=coalesce(nullif(btrim(p.location),''),facts->>'location');
    p.company_size:=coalesce(nullif(btrim(p.company_size),''),facts->>'company_size');
    p.description:=coalesce(nullif(btrim(p.description),''),facts->>'description');
    classification:=coalesce(nullif(btrim(classification),''),facts->>'company_type');
+   end if;
    if coalesce(i.company_size,'') not in ('1-10','11-50','51-200','201-500','501-1000','1001-5000','5001-10000','10001+')
     or coalesce(i.target_company_types,'') not in ('educational','educational institution','government agency','non profit','partnership','privately held','public company','self employed','self owned','sole proprietorship')
     then raise exception 'Unsupported fit restrictions'; end if;

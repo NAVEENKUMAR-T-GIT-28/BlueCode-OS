@@ -46,3 +46,30 @@ test('outreach and Gmail operations fail closed',async()=>{
  await assert.rejects(startGmailConnection(),/disabled/);
  await assert.rejects(disconnectGmail(),/disabled/);
 });
+
+import {matchesControlledRecipient} from '../src/features/outreach/outreachRequest.mjs';
+import {readFileSync} from 'node:fs';
+
+test('controlled authorization cannot move between contacts, addresses or evaluations',()=>{
+ const saved={recipientId:'c',address:'controlled@example.invalid',status:'completed',evaluation:{id:'e',status:'qualified'}};
+ assert.equal(matchesControlledRecipient(saved,'c',saved.address,'e'),true);
+ for(const [contact,address,evaluation] of [['other',saved.address,'e'],['c','new@example.invalid','e'],['c',saved.address,'other'],['c',saved.address,null]])
+   assert.equal(matchesControlledRecipient(saved,contact,address,evaluation),false);
+ for(const result of [null,{...saved,status:'qualifying'},{...saved,evaluation:{id:'e',status:'insufficient_data'}}])
+   assert.equal(matchesControlledRecipient(result,'c',saved.address,'e'),false);
+});
+
+test('conversation recovery never freezes or overwrites the new recipient form',()=>{
+ const jsx=readFileSync(new URL('../src/features/outreach/Outreach.jsx',import.meta.url),'utf8');
+ const recovery=jsx.slice(jsx.indexOf('// Conversation authorization is independent'),jsx.indexOf('if(!pendingSelection)'));
+ assert.match(recovery,/statusOnly:true/);
+ assert.match(recovery,/setRestoredRecipient\(\{key:recoveryKey,recipient:saved\}\)/);
+ assert.match(recovery,/active=false/);
+ assert.doesNotMatch(recovery,/set(?:Address|TestIcp|TestRole|Facts|FormRecipient)\(/);
+ assert.match(jsx,/profile&&!formRecipient&&<fieldset disabled=\{savingRecipient\}/);
+ assert.match(jsx,/onClick=\{newTestRecipient\}>New test recipient/);
+ assert.match(jsx,/function newTestRecipient\(\)\{\s*setAddress\(''\);setFormRecipient\(null\);fillSample\(\)/);
+ assert.match(jsx,/Fill sample evidence/);
+ assert.match(jsx,/testRecipient=matchingFormRecipient\|\|\(recoveryKey&&restoredRecipient\?\.key===recoveryKey/);
+ assert.match(jsx,/if\(savingRecipient\|\|formRecipient\|\|!profile\|\|!testRole\|\|!hasEvidence/);
+});

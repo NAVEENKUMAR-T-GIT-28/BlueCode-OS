@@ -3,11 +3,15 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 const source=readFileSync('src/features/outreach/Outreach.jsx','utf8');
 const css=readFileSync('src/features/outreach/outreach-workspace.css','utf8');
-test('outreach generation uses a modal drawer and targeted entry opens it',()=>{
+test('outreach generation uses a modal and existing conversations take priority',()=>{
  assert.match(source,/dialog.showModal\(\)/);
- assert.match(source,/if\(target\)setGenerationOpen\(true\)/);
+ assert.match(source,/if\(page\.total>0\)/);
+ assert.match(source,/handledTarget\.current=key;setGenerationOpen\(false\)/);
+ assert.match(source,/router\.replace\(pathname/);
+ assert.match(source,/handledTarget\.current=key;setGenerationOpen\(true\)/);
  assert.match(source,/aria-controls="outreach-generation"/);
- assert.match(source,/const deliveryBlocked=true/);
+ assert.ok(source.includes('const meeting=local&&ready.data?.localProviders?.development===true'));
+ assert.ok(source.includes('const deliveryBlocked=!meeting||!testRecipient'));
 });
 test('outreach list search is page-local and persisted messages are read-only',()=>{
  assert.match(source,/page\.outreach\.filter/);
@@ -29,7 +33,9 @@ test('draft review exposes revision and separates approval from delivery',()=>{
  assert.match(source,/disabled=\{busy\|\|dirty\|\|!hasPersistedContent\|\|!hasValidRecipient\}/);
  assert.match(source,/bc-send-review/);
  assert.match(source,/window\.confirm/);
- assert.match(source,/change\('enqueue',\{confirm:true\}\)/);
+ assert.ok(source.includes("action:'enqueue',revisionId:revision.id,confirm:true"));
+ assert.ok(source.includes('testRecipient?.address!==recipientEmail.toLowerCase()'));
+ assert.ok(source.includes('recipientId:testRecipient.recipientId'));
 });
 
 test('incoming messages preserve persisted reply binding and explicit delivery lock',()=>{

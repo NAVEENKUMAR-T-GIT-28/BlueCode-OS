@@ -9,17 +9,17 @@ import {createAccounting} from '../src/ai/runtime/accounting.js';
 import {processDiscovery,hunterTransport} from '../src/modules/prospects/services/discovery-worker.js';
 
 export async function runDiscoveryWorker(control){
-  requireHunterAccess();
-  const mapIndustries=control?.mapIndustries??await loadIndustries();
+  if(!control?.loadMapping)requireHunterAccess();
+  const mapIndustries=control?.loadMapping?undefined:control?.mapIndustries??await loadIndustries();
   const engine=createEngine({accounting:createAccounting({db})});
-  const send=hunterTransport({key:process.env.HUNTER_API_KEY.trim()});
+  const send=(...args)=>{requireHunterAccess();return hunterTransport({key:process.env.HUNTER_API_KEY.trim()})(...args);};
   // No owner-approved Domain Search INR bound yet. SQL pauses before paid dispatch.
   let running=true;
   for(const signal of ['SIGTERM','SIGINT'])process.once(signal,()=>{running=false;});
   while(running){
    try{
-     requireHunterAccess();
-     if((!control||control.ready()) && await processDiscovery({db,engine,send,control,mapIndustries,paginate:!control && process.env.HUNTER_SEARCH_PROFILE==='paid'}))continue;
+     if(!control?.loadMapping)requireHunterAccess();
+     if((!control||control.ready()) && await processDiscovery({db,engine,send,control,mapIndustries,paginate:process.env.HUNTER_SEARCH_PROFILE==='paid'}))continue;
    }catch{console.warn('Discovery interrupted. Check durable state before reconciliation.');}
    await wait(3000);
   }

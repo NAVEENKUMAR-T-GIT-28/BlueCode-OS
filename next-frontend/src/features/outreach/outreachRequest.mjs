@@ -30,3 +30,9 @@ export function selectedRecipient(row,params){
     !row.contacts?.some(contact=>contact.id===contactId && contact.email))return null;
  return {evaluationId:row.evaluation_id,contactId};
 }
+
+// A prepared or restored contact authorizes only its exact qualified conversation.
+export function matchesControlledRecipient(saved,contactId,address,evaluationId){
+ return Boolean(contactId&&address&&evaluationId&&saved?.recipientId===contactId&&
+   saved.address===address&&saved.status==='completed'&&saved.evaluation?.id===evaluationId&&saved.evaluation?.status==='qualified');
+}

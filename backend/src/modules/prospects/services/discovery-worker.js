@@ -1,7 +1,7 @@
 import {z} from 'zod';
 import {country,filters} from '../../../infrastructure/providers/hunter/criteria.js';
 export {filters};
-import {normalizeDiscoveryCandidate} from './discovery-contract.js';
+import {normalizeDiscoveryCandidate,pageLimit} from './discovery-contract.js';
 import {qualifyProspect} from '../../../ai/runtime/qualification.js';
 
 const emailFormat=z.string().email();
@@ -148,6 +148,18 @@ export async function receive(task,criteria,icp,send,pricing,paginate){
        diag.exactRoles=personal.filter(e=>icp.roles.some(r=>r.trim().toLowerCase()===clean(e.position)?.toLowerCase())).length;
      }
      Object.assign(receipt,rankContacts(emails,icp.roles));
+     if(diag){
+       const reasons={};
+       for(const e of body.data.emails){
+         const reason=!clean(e.value)?.toLowerCase().endsWith('@'+task.domain)?'DOMAIN_MISMATCH':
+           e.type!=='personal'?'NOT_PERSONAL':
+           ![clean(e.first_name),clean(e.last_name)].some(Boolean)?'MISSING_NAME':
+           !clean(e.position)?'MISSING_ROLE':
+           !icp.roles.some(r=>r.trim().toLowerCase()===clean(e.position).toLowerCase())?'ROLE_MISMATCH':null;
+         if(reason)reasons[reason]=(reasons[reason]??0)+1;
+       }
+       diag.rejectionReasons=reasons;
+     }
    }
    receipt.state='confirmed';
  }catch{ return stop(failure); }
@@ -174,7 +186,16 @@ export async function processDiscovery({db,engine,send,pricing,paginate=false,co
  try{
    let criteria;
    if(control&&!control.permits(j)){await step('pause',{reason:'LOCAL_APPROVAL_REQUIRED'});return true;}
-   try{criteria=filters(icp,mapIndustries);}
+   if(control?.loadMapping && j.status==='discovering' && j.last_error==='PROVIDER_REJECTED'){
+     await step('pause',{reason:'PROVIDER_REJECTED'});return true;
+   }
+   const synthetic=j.request_key?.startsWith('test-recipient:');
+   if(synthetic && j.status==='discovering'){
+     await step('pause',{reason:'INVALID_TEST_JOB'});return true;
+   }
+   try{
+     if(!synthetic)criteria=filters(icp,mapIndustries??await control?.loadMapping?.());
+   }
    catch(error){
      await step('pause',{reason:error.guidance??'Hunter filters unavailable. Review the approved ICP before retrying.'});
      return true;
@@ -191,9 +212,10 @@ export async function processDiscovery({db,engine,send,pricing,paginate=false,co
          requestKey:j.lease_token+':'+task.pid});
      }else{
        if(lost)break;
+       if(synthetic)throw Error('TEST_PROVIDER_DISPATCH_FORBIDDEN');
        // Cap both the outbound page and the receipt parser, even on an oversized response.
-       const page=control ? {...task,limit:Math.min(task.limit,control.limit)} : task;
-       const receipt=await receive(page,criteria,icp,send,pricing,!control&&paginate);
+       const page=task.kind==='discover'?{...task,limit:pageLimit(j,Math.min(task.limit,control?.limit??task.limit))}:task;
+       const receipt=await receive(page,criteria,icp,send,pricing,paginate&&(!control||control.allowPagination)&&pageLimit(j,25)===25);
        // Retry only a transport failure writing the receipt. The RPC fences
        // both operation and lease. A committed receipt cannot settle twice.
        try{await step('receipt',receipt);}

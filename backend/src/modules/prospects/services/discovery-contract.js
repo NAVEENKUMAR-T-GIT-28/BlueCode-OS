@@ -6,6 +6,19 @@ const domainPattern = /^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+
 const text = value => typeof value === 'string' && value.isWellFormed() && !value.includes('\0') && value.trim() ? value.trim() : null;
 
 // Pure contract: callers must obtain remaining allowance from authoritative accounting.
+// Schema 46 starts at 25. A v8 request UUID marks an explicitly smaller
+// page across worker restarts without changing the reserved allowance bucket.
+export function demoDiscoveryRequest(input){
+ if(input?.requestedCount===undefined)return parseDiscoveryRequest(input);
+ if(Object.hasOwn(input,'batchSize'))throw new HttpError(400,'Ambiguous quantity');
+ const {requestedCount,...rest}=input;
+ const result=parseDiscoveryRequest({...rest,batchSize:requestedCount===10?25:requestedCount});
+ if((result.idempotencyKey[14]==='8')!==(requestedCount===10))throw new HttpError(400,'Refresh the search request.');
+ return result;
+}
+export function pageLimit(job,limit){
+ return job.requested_count===25&&job.request_key?.[14]==='8'?Math.min(limit,10):limit;
+}
 export function parseDiscoveryRequest(input) {
   if (!input || typeof input !== 'object' || Array.isArray(input) ||
       Object.keys(input).some(k => !['icpId', 'batchSize', 'idempotencyKey'].includes(k)) ||

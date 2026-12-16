@@ -179,3 +179,11 @@ test('controlled diagnostics distinguish decode, malformed records, totals, pagi
  assert.equal(logs[0].stage,'settlement_rpc');
  assert.doesNotMatch(JSON.stringify(logs),/secret/);
 });
+
+test('confirmed lookup exposes aggregate rejection reasons without changing settlement receipt',async()=>{
+ const control=grant();let payload;
+ const db={rpc:async(_,args)=>args.ticket?(payload=args.payload,{data:{status:'confirmed',count:0,returned:1}}):{data:{status:'reserved',domain:control.domain,roles:['CEO'],ticket:'t',op:'hunter:dm:e'}}};
+ const result=await findDecisionMakers({user,pid:'p',eid:'e',control,db,fetcher:async()=>Response.json({data:{domain:control.domain,emails:[{value:'person@'+control.domain,type:'personal',first_name:'Example',position:'Developer'}]}},{headers:{'X-Credits-Used':'1','X-Credits-Unit':'fixture'}})});
+ assert.deepEqual(result.diagnostics,{ranked:0,reasons:{ROLE_MISMATCH:1},rankingIssue:null});
+ assert.equal(payload.diagnostics,undefined);assert.equal(payload.items.length,0);
+});

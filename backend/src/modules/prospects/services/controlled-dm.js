@@ -40,5 +40,9 @@ export async function findDecisionMakers({db,user,pid,eid,control,requestId,fetc
     result.status==='uncertain'&&receipt.billingSource!=='unmetered'?'settlement_uncertain':
     receipt.items.length>result.count?'application_filtered':
     receipt.billingSource==='unmetered'?'billing_held':'settled');
+  // Diagnostics are response-only; the immutable settlement receipt is unchanged.
+  if(receipt.state==='confirmed' && result.status==='confirmed'){
+    return {...result,diagnostics:{ranked:receipt.items.length,reasons:diagnostics.rejectionReasons??{},rankingIssue:receipt.issue??null}};
+  }
   return result;
 }

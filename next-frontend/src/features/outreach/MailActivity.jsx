@@ -20,7 +20,7 @@ function ReplyText({ text }) {
   return <><p>{text.slice(0, quote).trim()}</p><details><summary>Quoted email</summary><p>{text.slice(quote).trim()}</p></details></>;
 }
 
-export default function MailActivity({ record, deliveryBlocked, connected, busy, dirty, refresh, run }) {
+export default function MailActivity({ record, deliveryBlocked, authorizedRecipient, connected, busy, dirty, refresh, run }) {
   const replies = new Map((record.outreach_replies ?? []).filter(r => r.provider_message_id).map(r => [r.provider_message_id, r]));
   const events = [
     { kind:"CREATED", at:record.created_at }, { kind:"GENERATED", at:record.draft_generated_at },
@@ -44,6 +44,7 @@ export default function MailActivity({ record, deliveryBlocked, connected, busy,
     <header><div><h3>Mail activity</h3><p className="field-help">Recorded events only. Submission does not confirm delivery.</p></div><button className="button button-secondary" disabled={busy || dirty} onClick={refresh}>Refresh history</button></header>
     {!timeline.length && <p>No recorded mail activity yet.</p>}
     <ol>{timeline.map(({ key, kind, at, text, message, eventKey }) => {
+      const replyBlocked = deliveryBlocked || !authorizedRecipient || message?.recipient?.toLowerCase() !== authorizedRecipient;
       const [label, Icon] = types[kind] || [kind, Mail];
       return <li key={key || kind}><span className="activity-icon"><Icon size={15} aria-hidden="true"/></span>
         <div className={kind === "REPLIED" ? "activity-entry bc-incoming-message" : "activity-entry"}><header><strong>{label}</strong><time dateTime={at}>{new Date(at).toLocaleString()}</time></header>
@@ -53,21 +54,21 @@ export default function MailActivity({ record, deliveryBlocked, connected, busy,
         e.preventDefault();
         const form = e.currentTarget;
         const replyBody = form.elements.reply.value.trim();
-        if (busy || deliveryBlocked || !connected || dirty || !replyBody || !window.confirm("Send reply to " + message.recipient + "?")) return;
+        if (busy || replyBlocked || !connected || dirty || !replyBody || !window.confirm("Send reply to " + message.recipient + "?")) return;
         form.dataset.requestId ||= crypto.randomUUID();
         run(async () => {
-          const result = await post("/outreach/messages/" + message.id + "/sync", replyPayload({message,eventKey,body:replyBody,requestId:form.dataset.requestId,deliveryBlocked,connected,dirty}));
+          const result = await post("/outreach/messages/" + message.id + "/sync", replyPayload({message,eventKey,body:replyBody,requestId:form.dataset.requestId,deliveryBlocked:replyBlocked,connected,dirty}));
           if (result?.message?.submission === "SUBMITTED") { form.reset(); delete form.dataset.requestId; }
           return result;
         });
       }}><label>Message<textarea className="input" name="reply" rows={5} disabled={busy} required maxLength={10000}/></label>
-        <button className="button button-secondary" disabled={busy || dirty || deliveryBlocked || !connected}>Send reply</button>{deliveryBlocked && <p className="field-help">Reply delivery is locked during passive review.</p>}</form>
+        <button className="button button-secondary" disabled={busy || dirty || replyBlocked || !connected}>Send reply</button>{replyBlocked && <p className="field-help">Load the matching qualified controlled recipient in live development before replying.</p>}</form>
           </details>}
         </div></li>;
     })}</ol>
     {(record.mail_messages ?? []).filter(m => m.thread_id||['SENDING','DELIVERY_UNKNOWN'].includes(m.submission)).map(m => <footer key={m.id}>
       <div><strong>{m.subject}</strong><small>{m.links?.length || 0} tracked {m.links?.length === 1 ? "link" : "links"}</small></div>
-      <button className="button button-secondary" aria-label={"Sync Gmail thread for " + m.subject} disabled={busy || dirty || !connected || deliveryBlocked}
+      <button className="button button-secondary" aria-label={"Sync Gmail thread for " + m.subject} disabled={busy || dirty || !connected}
         onClick={() => run(() => post("/outreach/messages/" + m.id + "/sync", {}))}>{m.submission==='SUBMITTED'?'Sync Gmail thread':'Check Gmail Sent'}</button></footer>)}
   </section>;
 }

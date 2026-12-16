@@ -76,18 +76,12 @@ export function controlledHunter(env,config,status){
   if(env.BC_HOSTED_RC!=='1'||env.BC_HUNTER_10!=='0'||env.BC_HOSTED_GMAIL_CONNECT==='1'||env.BC_TEST_RECIPIENT)
     throw Error('Incompatible Domain Search permissions');
   const domain='podiumsys.com',limit=10;
-  const {HUNTER_DM_CREDIT_UNIT:unit,HUNTER_DM_INR_PER_CREDIT:rate,HUNTER_DM_MAX_INR:maxInr}=config;
-  status.domainSearch='pricing_locked';
-  if(config.HUNTER_DM_PRICING_APPROVED!=='true'||!unit||!/^[A-Za-z0-9_.-]{1,48}$/.test(unit)
-    ||!/^[0-9]{1,8}(\.[0-9]{1,8})?$/.test(rate)||!(Number(rate)>0)
-    ||!/^[0-9]{1,8}(\.[0-9]{1,2})?$/.test(maxInr)||Number(maxInr)<Number(rate))return;
-  if(config.Hunter_Lock_Key?.toLowerCase()!=='false'||!config.HUNTER_API_KEY?.trim()||/^\.+$/.test(config.HUNTER_API_KEY)){
-    status.domainSearch='locked';return;
-  }
+  const policy=domainPricing(config,status);
+  if(!policy)return;
   status.domainSearch='ready';
   status.dmDomain=domain;
   let armed=false,used=false;
-  return {domain,limit,key:config.HUNTER_API_KEY,policy:{unit,rate,maxInr},
+  return {domain,limit,key:config.HUNTER_API_KEY,policy,
     arm(){if(used||armed)throw Error('Grant spent');armed=true;},
     authorize(url,method){
       if(!armed||used||method!=='GET'||url.href!=='https://api.hunter.io/v2/domain-search?domain='+domain+'&type=personal&limit=10')return false;
@@ -153,4 +147,16 @@ export function permitted(url,method,body,env,discovery) {
   const headers=Buffer.from(JSON.parse(body).raw,'base64url').toString().split('\r\n\r\n')[0].split(/\r?\n/);
   const recipients=headers.filter(h=>/^(?:resent-)?(?:to|cc|bcc)\s*:/i.test(h));
   return !headers.some(h=>/^\s/.test(h))&&recipients.length===1&&recipients[0]==='To: '+env.BC_TEST_RECIPIENT;
+}
+
+export function domainPricing(config,status){
+  const {HUNTER_DM_CREDIT_UNIT:unit,HUNTER_DM_INR_PER_CREDIT:rate,HUNTER_DM_MAX_INR:maxInr}=config;
+  status.domainSearch='pricing_locked';
+  if(config.HUNTER_DM_PRICING_APPROVED!=='true'||!unit||!/^[A-Za-z0-9_.-]{1,48}$/.test(unit)
+    ||!/^[0-9]{1,8}(\.[0-9]{1,8})?$/.test(rate)||!(Number(rate)>0)
+    ||!/^[0-9]{1,8}(\.[0-9]{1,2})?$/.test(maxInr)||Number(maxInr)<Number(rate))return;
+  if(config.Hunter_Lock_Key?.toLowerCase()!=='false'||!config.HUNTER_API_KEY?.trim()||/^\.+$/.test(config.HUNTER_API_KEY)){
+    status.domainSearch='locked';return;
+  }
+  return {unit,rate,maxInr};
 }

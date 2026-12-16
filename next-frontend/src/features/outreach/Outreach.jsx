@@ -1,4 +1,6 @@
 "use client";
+import {sampleEvidence} from '../demo.mjs';
+import {canSearch} from '../discovery/discoveryProfiles.mjs';
 import WorkspaceSkeleton from "../../shared/components/ui/WorkspaceSkeleton.jsx";
 import { LoadingState, StateMessage } from "../../shared/components/ui/AsyncStates.jsx";
 import { Mail, Paperclip, CalendarDays, Inbox, FileText, Upload, Send } from "lucide-react";
@@ -16,7 +18,7 @@ import { PageHeader, Pill } from "../../shared/components/ui/UI.jsx";
 
 
 import {outreachPage,outreachRecord} from "./read-state.mjs";
-import { selectedRecipient, draftRequest, terminalBatch, hasExactApproval } from "./outreachRequest.mjs";
+import { selectedRecipient, draftRequest, terminalBatch, hasExactApproval, matchesControlledRecipient } from "./outreachRequest.mjs";
 
 const limit = 25;
 const mock = false;
@@ -29,7 +31,7 @@ function displayStatus(outreach) {
 }
 
 
-function Conversation({ record, deliveryBlocked, mailbox, refresh, onSubmission }) {
+function Conversation({ record, testRecipient, deliveryBlocked, mailbox, refresh, onSubmission }) {
   const auth=useAuth();
   const revisionWritable=typeof auth.outreachAction==="function"&&!auth.passive;
   const startup={},account={},bookingUrl="";
@@ -59,7 +61,8 @@ function Conversation({ record, deliveryBlocked, mailbox, refresh, onSubmission 
   const hasActiveSubmission = record.mail_messages?.some(m => ["SUBMITTED", "SENDING"].includes(m.submission));
   const hasUncertainSubmission = record.mail_messages?.some(m => m.submission === "DELIVERY_UNKNOWN");
   const hasPersistedContent = Boolean(record.subject?.trim() && record.body?.trim());
-  const sendBlockReason = deliveryBlocked ? 'Sending is locked until a test recipient and Gmail cost policy are authorized.' : !isApproved
+  const sendBlockReason = deliveryBlocked ? 'Save a controlled test address before sending.' :
+    (testRecipient?.recipientId!==record.decision_maker_id||testRecipient?.evaluation?.id!==revision?.context_snapshot?.evaluation||testRecipient?.address!==recipientEmail.toLowerCase())?'The exact approved recipient must match the test address. No redirection.': !isApproved
     ? "Approve this draft before sending."
     : !hasExactApproval(record, revision)
       ? "Refresh and approve the current revision before sending."
@@ -96,7 +99,8 @@ function Conversation({ record, deliveryBlocked, mailbox, refresh, onSubmission 
     if (!window.confirm(`Send this approved email to ${recipientEmail}?`)) return;
     sendingRef.current = true;
     try {
-      await run(()=>change('enqueue',{confirm:true}));
+      await run(()=>post('/outreach/revisions',{action:'enqueue',revisionId:revision.id,confirm:true,
+        testRecipient:testRecipient.address,recipientId:testRecipient.recipientId}));
     } finally {
       sendingRef.current = false;
     }
@@ -136,11 +140,13 @@ function Conversation({ record, deliveryBlocked, mailbox, refresh, onSubmission 
        {!mock&&<button className="button button-secondary" disabled={true} onClick={()=>run(regenerate)}>Regenerate draft</button>}
        <button className="button button-primary" disabled={busy||dirty||!hasPersistedContent||!hasValidRecipient} onClick={()=>run(()=>change('approve'))}>Approve revision {revision.revision}</button>
       </>}
-      {revisionWritable&&revision&&record.status==='approved'&&<button className="button button-secondary" disabled={busy} onClick={()=>run(()=>change('revoke'))}>Revoke approval</button>}
       {!mock && isApproved && <div className="bc-send-review"><strong>Delivery authorization</strong><p>Sending is a separate action for the approved revision.</p>
-        <button type="button" className="button button-primary" disabled={busy || !canSend} title={sendBlockReason || undefined} onClick={handleSend}>
+        <div style={{display:'flex',flexWrap:'wrap',gap:8,alignItems:'center'}}>
+        {revisionWritable&&revision&&record.status==='approved'&&<button type="button" className="button button-secondary" style={{flex:'0 0 auto',width:'auto',minHeight:44}} disabled={busy} onClick={()=>run(()=>change('revoke'))}>Revoke approval</button>}
+        <button type="button" style={{flex:'0 0 auto',width:'auto'}} className="button button-primary" disabled={busy || !canSend} title={sendBlockReason || undefined} onClick={handleSend}>
           <Send size={16} /> {busy ? "Sending…" : "Send Email"}
         </button>
+        </div>
         {sendBlockReason && <p className="field-help" role="status">{sendBlockReason}</p>}
       </div>}
       {mock && ['approved','queued'].includes(record.status)&&<p role="status">{record.status==='queued'?'Queued for simulated campaign delivery.':'Approved — awaiting required campaign approvals.'} No live email is sent.</p>}
@@ -148,15 +154,32 @@ function Conversation({ record, deliveryBlocked, mailbox, refresh, onSubmission 
     </section>
     {mock && record.outreach_replies?.length > 0 && <><section className="bc-conversation-section"><div className="eyebrow">INCOMING EMAIL</div><h3><Inbox size={19}/> Prospect’s reply</h3><p><strong>From:</strong> {record.prospects?.person} · {contact?.email}</p><p><strong>Subject:</strong> Re: {record.subject}</p><div className="bc-reply">{record.outreach_replies[0].body}</div><p><strong>Reply analysis:</strong> {intent} intent.</p></section><section className="bc-conversation-section"><div className="eyebrow">REPLY RESPONSE DRAFT</div><h3><CalendarDays size={19}/> {intent==='Positive'?'Meeting-booking email':intent==='Neutral'?'Personalized reply':'Closing response'}</h3><p><strong>To:</strong> {contact?.email}</p><p><strong>Subject:</strong> {intent==='Positive'?"Let's schedule a conversation":'Re: '+record.subject}</p><label>Email preview<textarea className="input" rows={8} readOnly value={response}/></label>{intent==='Positive' && <><div className="bc-booking"><strong>{bookingUrl?'Calendly booking link included':'Booking link not configured'}</strong><p>{bookingUrl||'Add your booking URL in Settings.'}</p></div>{mock && !record.bookingLinkSent&&<button className="button button-primary" disabled={busy||!bookingUrl} onClick={()=>run(()=>post(url+'/demo-booking',{}))}>{record.bookingLinkSent?'Booking link shared (preview)':'Share booking link (preview)'}</button>}{record.bookingLinkSent&&<Pill tone="green">Booking link shared (preview)</Pill>}</>}{mock && intent==='Negative'&&<p>Sequence stopped. No further outreach.</p>}{!record.bookingLinkSent&&<button className="button button-secondary" onClick={()=>navigator.clipboard.writeText(response).catch(e=>setError(e.message))}>Copy response</button>}</section></>}
     {!mock&&record.outreach_replies?.length>0&&<p>Replies received · {record.outreach_replies.length}. Review verified messages in Mail activity below.</p>}
-    <MailActivity deliveryBlocked={deliveryBlocked} record={record} connected={mailbox?.connected} busy={busy} dirty={dirty} refresh={refresh} run={run}/>
+    <MailActivity deliveryBlocked={deliveryBlocked || !revisionWritable || !liveApiEnabled || mock || record.draft_provider === "mock" || testRecipient?.recipientId !== record.decision_maker_id || testRecipient?.evaluation?.id !== revision?.context_snapshot?.evaluation || !revision?.approved_at || testRecipient?.address !== recipientEmail.toLowerCase()} authorizedRecipient={testRecipient?.address} record={record} connected={mailbox?.connected} busy={busy} dirty={dirty} refresh={refresh} run={run}/>
     {error && <p role="alert">{error}</p>}
   </section>;
 }
 
 export default function Outreach() {
-  const local=false;
+  const local=liveApiEnabled;
   const ready=useFounderRead(local?'/ready':null);
-  const deliveryBlocked=true; // Explicit delivery authorization is a separate acceptance gate.
+  const [address,setAddress]=useState('');
+  const [formRecipient,setFormRecipient]=useState(null);
+  const [restoredRecipient,setRestoredRecipient]=useState(null);
+  const [savingRecipient,setSavingRecipient]=useState(false);
+  const meeting=local&&ready.data?.localProviders?.development===true;
+  const profiles=useFounderRead(meeting?'/icp/profiles':null);
+  const [testIcp,setTestIcp]=useState('');
+  const [facts,setFacts]=useState({});
+  const [testRole,setTestRole]=useState('');
+  const approved=(profiles.data?.items??[]).filter(canSearch);
+  const profile=approved.find(p=>p.id+'@'+p.approved_at===testIcp);
+  function fillSample(p=profile){
+    const values=p?sampleEvidence(p):{};delete values.sourceUrl;setFacts(values);
+  }
+  function newTestRecipient(){
+    setAddress('');setFormRecipient(null);fillSample();setError('');
+  }
+  const hasEvidence=Object.values(facts).some(value=>typeof value==='string'&&value.trim());
   const [pageNumber,setPageNumber]=useState(1);
   const params = useSearchParams();
   const router=useRouter(), pathname=usePathname();
@@ -168,6 +191,7 @@ export default function Outreach() {
   const [selection,select]=useState({});
   const selected=target?(recipient?{[target]:recipient}:{}):selection;
   const [generating,generate]=useState(false);
+  const [pendingSelection,setPendingSelection]=useState(null);
   const generationLock=useRef(false);
   const [instructions,setInstructions]=useState('');
   async function createDrafts(){
@@ -181,6 +205,7 @@ export default function Outreach() {
     const saved=Array.isArray(batch?.items)?batch.items.filter(x=>x?.id):[];
     if(!terminalBatch(batch,selections.length)){
       setError(saved.length+' of '+selections.length+' saved. Retry the same selection to resume. Unconfirmed items remain on hold.');
+      if(selections.length===1&&batch?.status==='generating')setPendingSelection(selections[0]);
       await refresh();
       return;
     }
@@ -191,10 +216,10 @@ export default function Outreach() {
    }catch(e){setError(e.message);}finally{generationLock.current=false;generate(false);}
   }
 
-  const [generationOpen,setGenerationOpen]=useState(!!target);
+  const [generationOpen,setGenerationOpen]=useState(false);
+  const handledTarget=useRef(null);
   const generationDialog=useRef(null);
   const generationTrigger=useRef(null);
-  useEffect(()=>{if(target)setGenerationOpen(true);},[target,params.get('contactId')]);
   useEffect(()=>{
     const dialog=generationDialog.current;
     if(generationOpen&&!dialog.open)dialog.showModal();
@@ -217,6 +242,58 @@ export default function Outreach() {
   const detail=useFounderRead(id?'/outreach/'+encodeURIComponent(id):null);
   const record=detail.error?null:outreachRecord(detail.data,id);
   const detailError=detail.error?.message||(detail.data&&!record?'Conversation identity mismatch':'');
+  // Wait for the scoped conversation list before opening generation.
+  useEffect(()=>{
+    if(!target){handledTarget.current=null;return;}
+    const key=params.toString();
+    if(handledTarget.current===key||listing||listError||!page.valid||!list.data)return;
+    if(page.total>0){
+      if(!record)return;
+      const rev=record.outreach_draft_revisions?.filter(r=>r.stage===0).sort((a,b)=>b.revision-a.revision)[0];
+      if(record.decision_maker_id!==params.get('contactId')||rev?.context_snapshot?.evaluation!==params.get('evaluationId')){
+        handledTarget.current=key;setError('An existing conversation was found. Review it before generating another draft.');return;
+      }
+      handledTarget.current=key;setGenerationOpen(false);
+      router.replace(pathname+'?'+new URLSearchParams({id:record.id}),{scroll:false});return;
+    }
+    handledTarget.current=key;setGenerationOpen(true);
+  },[target,params,listing,listError,page.valid,page.total,list.data,record,router,pathname]);
+  // Recover authorization from the server, never from an email address alone.
+  const initialRevision=record?.outreach_draft_revisions?.filter(r=>r.stage===0).sort((a,b)=>b.revision-a.revision)[0];
+  const recoveryAddress=initialRevision?.recipient?.trim().toLowerCase();
+  const recoveryRevision=initialRevision?.context_snapshot?.icpRevision;
+  const recoveryProfile=approved.find(p=>p.approved_at===recoveryRevision && (!params.get('icpId')||p.id===params.get('icpId')));
+  const recoveryContact=record?.decision_maker_id;
+  const recoveryEvaluation=initialRevision?.context_snapshot?.evaluation;
+  const recoveryProfileId=recoveryProfile?.id;
+  const recoveryKey=meeting&&record?.id&&recoveryAddress&&recoveryProfileId&&recoveryRevision&&recoveryContact&&recoveryEvaluation&&
+    initialRevision?.context_snapshot?.domain?.endsWith('.invalid')
+    ?JSON.stringify([record.id,recoveryContact,recoveryAddress,recoveryProfileId,recoveryRevision,recoveryEvaluation]):null;
+  const matchingFormRecipient=recoveryKey&&profile?.id===recoveryProfileId&&profile?.approved_at===recoveryRevision&&
+    matchesControlledRecipient(formRecipient,recoveryContact,recoveryAddress,recoveryEvaluation)?formRecipient:null;
+  // Conversation authorization is independent of the editable new-recipient form.
+  const testRecipient=matchingFormRecipient||(recoveryKey&&restoredRecipient?.key===recoveryKey?restoredRecipient.recipient:null);
+  const deliveryBlocked=!meeting||!testRecipient;
+  useEffect(()=>{
+    if(!recoveryKey||matchingFormRecipient)return;
+    let active=true;
+    post('/outreach/test-recipient',{address:recoveryAddress,icpId:recoveryProfileId,revision:recoveryRevision,statusOnly:true}).then(saved=>{
+      if(!active)return;
+      if(!matchesControlledRecipient(saved,recoveryContact,recoveryAddress,recoveryEvaluation))throw Error('Controlled recipient authorization could not be restored.');
+      setRestoredRecipient({key:recoveryKey,recipient:saved});
+    }).catch(e=>{if(active)setRestoredRecipient({key:recoveryKey,recipient:null,error:e.message});});
+    return ()=>{active=false;};
+  },[recoveryKey,recoveryAddress,recoveryProfileId,recoveryRevision,recoveryContact,recoveryEvaluation,matchingFormRecipient]);
+  useEffect(()=>{
+    if(!pendingSelection)return;
+    const rev=record?.outreach_draft_revisions?.find(r=>r.stage===0&&r.context_snapshot?.evaluation===pendingSelection.evaluationId);
+    if(rev&&record.decision_maker_id===pendingSelection.contactId){
+      setPendingSelection(null);setGenerationOpen(false);setError('');setParams({id:record.id});return;
+    }
+    const timer=setInterval(()=>{list.retry();if(id)detail.retry();},10000);
+    const stop=setTimeout(()=>{setPendingSelection(null);setError('Generation status not confirmed. Review saved conversations before retrying.');},120000);
+    return ()=>{clearInterval(timer);clearTimeout(stop);};
+  },[pendingSelection,record?.id,record?.outreach_draft_revisions?.length,id]);
   const mailboxRequest=useFounderRead('/mail/auth/status');
   const mailbox=mailboxRequest.error?null:mailboxRequest.data;
   async function refresh(){await Promise.all([list.retry(),detail.retry()]);setVersion(v=>v+1);}
@@ -239,7 +316,46 @@ export default function Outreach() {
 </div>}/>
     {!liveApiEnabled&&<p role="status">{list.enabled?"Saved conversations are available. Delivery and Gmail operations are locked.":"Outreach and Gmail operations are unavailable."}</p>}
     <p className="field-help">Campaign scheduling is unavailable. Each draft requires individual approval and send authorization.</p>
-    {deliveryBlocked&&<p role="status">Local delivery, replies and Gmail synchronization are locked.</p>}
+    {meeting?<form className="panel" onSubmit={async e=>{
+      e.preventDefault();
+      if(savingRecipient||formRecipient||!profile||!testRole||!hasEvidence||!window.confirm('Prepare a synthetic contact for '+address+' and evaluate against '+profile.name+'? AI and qualification usage applies. No email will be sent.'))return;
+      setSavingRecipient(true);setError('');
+      try{
+       const saved=await post('/outreach/test-recipient',{address,icpId:profile.id,revision:profile.approved_at,role:testRole,evidence:facts,confirm:true});
+       if(!saved?.recipientId||saved.address!==address.trim().toLowerCase())throw Error('Save unconfirmed.');
+       setFormRecipient(saved);setTestRole(saved.role||testRole);leads.retry();
+      }catch(e){setError(e.message);}finally{setSavingRecipient(false);}
+    }}>
+     <label>Controlled test recipient<input type="email" className="input" required disabled={savingRecipient} value={address} onChange={e=>{setAddress(e.target.value);if(formRecipient)fillSample();setFormRecipient(null);setError('');}}/></label>
+     <label>Approved ICP for synthetic testing<select className="input" required disabled={savingRecipient} value={testIcp} onChange={e=>{
+       setFormRecipient(null);setTestIcp(e.target.value);setError('');
+       const p=approved.find(p=>p.id+'@'+p.approved_at===e.target.value);
+       setTestRole(p?.roles?.includes('CEO')?'CEO':p?.roles?.[0]||'');
+       fillSample(p??null);
+     }}><option value="">Choose an approved ICP</option>{approved.map(p=><option key={p.id} value={p.id+'@'+p.approved_at}>{p.name}</option>)}</select></label>
+     {profile&&<label>Exact decision maker role<select className="input" required value={testRole} disabled={savingRecipient||!!formRecipient} onChange={e=>setTestRole(e.target.value)}>{(profile.roles??[]).map(role=><option key={role} value={role}>{role}</option>)}</select></label>}
+     {formRecipient?.role&&<p>Saved contact role: {formRecipient.role}</p>}
+     {profiles.error&&<p role="alert">{profiles.error.message}</p>}
+     {profile&&!formRecipient&&<fieldset disabled={savingRecipient}><legend>Synthetic evidence · editable until submitted</legend>
+       <button type="button" className="button button-secondary" disabled={savingRecipient} onClick={()=>fillSample()}>Fill sample evidence</button>
+       {Object.entries({industry:'Industry',location:'Country',company_size:'Employee band',company_type:'Company type',description:'Description'}).map(([key,label])=><label key={key}>{label}
+        {key==='description'?<textarea className="input" rows={5} value={facts[key]??''} maxLength={1180} onChange={e=>setFacts({...facts,[key]:e.target.value})}/>:<input className="input" value={facts[key]??''} maxLength={200} onChange={e=>setFacts({...facts,[key]:e.target.value})}/>}</label>)}
+     </fieldset>}
+     {formRecipient&&<p className="field-help">Saved evidence is frozen for this address and ICP revision. Review it in Prospects or start a new test recipient.</p>}
+     <button type="button" className="button button-secondary" disabled={savingRecipient} onClick={newTestRecipient}>New test recipient</button>
+     <button className="button button-secondary" disabled={savingRecipient||!profile||!testRole||!hasEvidence||!!formRecipient}>Prepare test recipient and evaluate</button>
+     <button type="button" className="button button-secondary" disabled={savingRecipient||!profile||!address.trim()} onClick={async()=>{
+       setSavingRecipient(true);setError('');
+       try{const saved=await post('/outreach/test-recipient',{address,icpId:profile.id,revision:profile.approved_at,statusOnly:true});
+        if(!saved?.recipientId||saved.address!==address.trim().toLowerCase())throw Error('Lookup unconfirmed.');
+        setFormRecipient(saved);setTestRole(saved.role||testRole);leads.retry();
+       }catch(e){setError(e.message);}finally{setSavingRecipient(false);}
+     }}>Load existing recipient status</button>
+     {formRecipient?.status&&<p role="status">Job: {formRecipient.status}{formRecipient.jobReason?' · '+formRecipient.jobReason:''}{formRecipient.evaluation?.status?' · Evaluation: '+formRecipient.evaluation.status:''}{formRecipient.evaluation?.reason?' · '+formRecipient.evaluation.reason:''}</p>}
+     {formRecipient?.evaluation?.status==='qualified'&&profile&&<button type="button" className="button button-primary" onClick={()=>{setInstructions('Controlled development test only. Write a short email about BlueCode OS and ask the recipient to reply Received. Do not claim verified company facts.');setParams({prospectId:formRecipient.prospectId,contactId:formRecipient.recipientId,icpId:profile.id,evaluationId:formRecipient.evaluation.id});}}>Generate test outreach draft</button>}
+     {formRecipient&&<p><Link href={'/prospects?icpId='+profile?.id}>Check qualification in Prospects</Link> · <button type="button" onClick={()=>leads.retry()}>Refresh eligible recipients</button></p>}
+     <p role="status">{formRecipient?'Synthetic contact saved. ':''}Delivery requires a matching eligible, approved draft. This does not redirect mail.</p>
+    </form>:<p role="status">Delivery and replies are locked.</p>}
     <details className="panel bc-mailbox-panel">
       <summary><strong>Gmail mailbox</strong><span>{!mailboxRequest.enabled?'Status unavailable':!mailbox?'Status unavailable':mailbox.connected?'Connected':mailbox.status==='reauthorization_required'?'Reauthorization required':'Not connected'}</span></summary>
       <div className="bc-mailbox-content">
@@ -252,7 +368,7 @@ export default function Outreach() {
         </div>
       </div>
     </details>
-    <dialog ref={generationDialog} id="outreach-generation" aria-labelledby="generation-title" className="panel email-editor bc-generation-panel" onCancel={e=>{e.preventDefault();closeGeneration();}}>
+    <dialog ref={generationDialog} id="outreach-generation" aria-labelledby="generation-title" className="panel email-editor bc-generation-panel" style={{inset:0,margin:"auto",width:"min(620px, calc(100% - 32px))",height:"fit-content",maxHeight:"calc(100dvh - 32px)",borderRadius:16}} onCancel={e=>{e.preventDefault();closeGeneration();}}>
      <div className="bc-generation-heading"><h2 id="generation-title">Generate outreach drafts</h2><button type="button" className="button button-secondary" disabled={generating} onClick={closeGeneration}>Close</button></div>
      <p className="field-help">Generation creates drafts only. No email is sent.</p>
      <div className="panel-heading"><h2>Qualified prospects</h2><Pill>{Object.keys(selected).length} / 10</Pill></div>
@@ -271,11 +387,12 @@ export default function Outreach() {
      <div className="email-editor-actions">
       <button className="button button-secondary" disabled={generating||!!target||pageNumber<=1} onClick={()=>setPageNumber(pageNumber-1)}>Previous</button>
       <button className="button button-secondary" disabled={generating||!!target||!leads.data||pageNumber*leads.data.limit>=leads.data.total} onClick={()=>setPageNumber(pageNumber+1)}>Next</button>
-      <button className="button button-primary" disabled={!liveApiEnabled||generating||!Object.keys(selected).length||mock} onClick={createDrafts}>{generating?'Generating…':'Generate drafts'}</button>
+      <button className="button button-primary" disabled={!liveApiEnabled||generating||!!pendingSelection||!Object.keys(selected).length||mock} onClick={createDrafts}>{generating||pendingSelection?'Generating…':'Generate drafts'}</button>
      </div>
     </dialog>
 
     {error && <p role="alert">{error}</p>}
+    {recoveryKey&&restoredRecipient?.key===recoveryKey&&restoredRecipient.error&&!matchingFormRecipient&&<p role="status">{restoredRecipient.error}</p>}
     <div className="outreach-layout"><section className="panel draft-list-panel">
       <div className="panel-heading"><div><h2>Prospect conversations</h2><p>{listing||listError||!page.valid?null:page.total+" conversations"} {requestedProspect&&<Link href="/outreach">Show all</Link>}</p></div></div>
       <label className="bc-conversation-search">Search this page<input className="input" type="search" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Company or subject"/></label>
@@ -288,7 +405,7 @@ export default function Outreach() {
 
     </section>
     {detail.enabled&&id&&record?.id!==id&&(detailError?<p role="alert">{detailError} <button onClick={detail.retry}>Retry conversation</button></p>:<WorkspaceSkeleton view="outreach" part="detail"/>)}
-    {id && record?.id === id && <Conversation deliveryBlocked={deliveryBlocked} key={record.id + record.status + version + (record.outreach_draft_revisions?.filter(r=>r.stage===0).map(r=>r.id).sort().join('')??'')} record={record} mailbox={mailbox} refresh={refresh}
+    {id && record?.id === id && <Conversation testRecipient={testRecipient} deliveryBlocked={deliveryBlocked} key={record.id + record.status + version + (record.outreach_draft_revisions?.filter(r=>r.stage===0).map(r=>r.id).sort().join('')??'')} record={record} mailbox={mailbox} refresh={refresh}
       onSubmission={({synced, message}) => setNotice({id, text: synced ? "" : message.submission === "SUBMITTED"
         ? "Gmail accepted the email."
         : message.submission === "SEND_FAILED"

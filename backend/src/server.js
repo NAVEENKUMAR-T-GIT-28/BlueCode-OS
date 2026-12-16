@@ -11,6 +11,10 @@ try { config = loadConfig(); }
 catch (error) { console.error(`[startup] ${error.message}`); process.exit(1); }
 
 export const app = createApp(config);
+if(config.nodeEnv==='development'&&config.host==='127.0.0.1'&&process.env.BC_LIVE_PROVIDERS===undefined){
+  const {installDevelopment}=await import('../scripts/meeting.mjs');
+  installDevelopment(app);
+}
 const server = app.listen(config.port, config.host, () => {
   printStartupSummary(app, config);
   if (!config.supabaseConfigured) console.warn('[startup] Supabase settings are template values; API routes that use the database will return 503 until backend/.env has the real project URL and service_role key.');

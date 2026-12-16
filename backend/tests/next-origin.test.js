@@ -32,5 +32,8 @@ test('Next origin exception does not broaden loopback or production policy',t=>{
   process.env.CORS_ORIGINS=nextOrigin;
   process.env.GOOGLE_REDIRECT_URI=nextOrigin+'/oauth/gmail/callback';
   assert.throws(()=>loadConfig(),/redirect/);
+  process.env.HOST='127.0.0.1';
+  assert.equal(loadConfig().host,'127.0.0.1');
+  assert.equal(process.env.NEXT_PUBLIC_BLUECODE_LIVE,undefined);
   process.env.NODE_ENV='production'; assert.throws(()=>loadConfig(),/CORS/);
 });
