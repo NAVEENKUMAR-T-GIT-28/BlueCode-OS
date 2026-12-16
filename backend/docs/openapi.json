@@ -3,11 +3,12 @@
   "info": {
     "title": "BlueCode OS API",
     "version": "2.2.0",
-    "description": "Active Founder cookie API including user-initiated discovery. Provider operations run outside submission."
+    "description": "Founder API reference. Use the same host as the signed-in browser. Cookie authentication uses bc_access; refresh uses bc_refresh. Mutations require X-CSRF-Token: bluecode-browser and an allowed browser origin. Approval does not send email. Explicit delivery actions may send real mail. Discovery submission queues work; poll job progress. Development-only operations are not production capabilities."
   },
   "servers": [
     {
-      "url": "/"
+      "url": "/",
+      "description": "Current API origin (local development: http://127.0.0.1:4000)"
     }
   ],
   "paths": {
@@ -40,7 +41,11 @@
             "description": "Request rejected"
           }
         },
-        "description": "Founder overview. The actions view returns only counts, active entitlement and pipeline stages for review. It does not authorize execution."
+        "description": "Founder overview. The actions view returns only counts, active entitlement and pipeline stages for review. It does not authorize execution.",
+        "tags": [
+          "Analytics"
+        ],
+        "operationId": "get_api_dashboard"
       }
     },
     "/api/pipeline": {
@@ -103,7 +108,12 @@
           "default": {
             "description": "Request rejected"
           }
-        }
+        },
+        "tags": [
+          "Analytics"
+        ],
+        "operationId": "get_api_pipeline",
+        "description": "Read workspace pipeline."
       }
     },
     "/api/reports": {
@@ -145,7 +155,11 @@
             "description": "Request rejected"
           }
         },
-        "description": "Compatibility period is validated but never selects a custom date range. Server gates the completed trial window. Paid monthly reports remain unavailable."
+        "description": "Compatibility period is validated but never selects a custom date range. Server gates the completed trial window. Paid monthly reports remain unavailable.",
+        "tags": [
+          "Analytics"
+        ],
+        "operationId": "get_api_reports"
       }
     },
     "/api/follow-ups": {
@@ -206,7 +220,12 @@
           "default": {
             "description": "Request rejected"
           }
-        }
+        },
+        "tags": [
+          "Follow-ups"
+        ],
+        "operationId": "get_api_follow_ups",
+        "description": "List follow-up stages."
       }
     },
     "/api/follow-ups/automation/status": {
@@ -225,7 +244,12 @@
           "default": {
             "description": "Request rejected"
           }
-        }
+        },
+        "tags": [
+          "Follow-ups"
+        ],
+        "operationId": "get_api_follow_ups_automation_status",
+        "description": "Read queue timing."
       }
     },
     "/api/follow-ups/{id}": {
@@ -253,7 +277,12 @@
           "default": {
             "description": "Request rejected"
           }
-        }
+        },
+        "tags": [
+          "Follow-ups"
+        ],
+        "operationId": "get_api_follow_ups_id",
+        "description": "Read sent history and sequence."
       },
       "patch": {
         "summary": "Manage current revision or authorize a follow-up",
@@ -275,7 +304,8 @@
               "enum": [
                 "bluecode-browser"
               ]
-            }
+            },
+            "description": "Required mutation header; use bluecode-browser."
           }
         ],
         "security": [
@@ -401,7 +431,12 @@
           "default": {
             "description": "Request rejected"
           }
-        }
+        },
+        "tags": [
+          "Follow-ups"
+        ],
+        "operationId": "patch_api_follow_ups_id",
+        "description": "Manage current revision or authorize a follow-up."
       }
     },
     "/api/outreach": {
@@ -420,7 +455,12 @@
           "default": {
             "description": "Request rejected"
           }
-        }
+        },
+        "tags": [
+          "Outreach"
+        ],
+        "operationId": "get_api_outreach",
+        "description": "List workspace drafts."
       }
     },
     "/api/outreach/{id}": {
@@ -448,7 +488,12 @@
           "default": {
             "description": "Request rejected"
           }
-        }
+        },
+        "tags": [
+          "Outreach"
+        ],
+        "operationId": "get_api_outreach_id",
+        "description": "Review draft revisions and message history."
       }
     },
     "/api/outreach/generate": {
@@ -464,7 +509,8 @@
               "enum": [
                 "bluecode-browser"
               ]
-            }
+            },
+            "description": "Required mutation header; use bluecode-browser."
           }
         ],
         "security": [
@@ -561,7 +607,12 @@
           "default": {
             "description": "Request rejected"
           }
-        }
+        },
+        "tags": [
+          "Outreach"
+        ],
+        "operationId": "post_api_outreach_generate",
+        "description": "Generate one to ten drafts."
       }
     },
     "/api/outreach/revisions": {
@@ -577,7 +628,8 @@
               "enum": [
                 "bluecode-browser"
               ]
-            }
+            },
+            "description": "Required mutation header; use bluecode-browser."
           }
         ],
         "security": [
@@ -722,7 +774,12 @@
           "default": {
             "description": "Request rejected"
           }
-        }
+        },
+        "tags": [
+          "Outreach"
+        ],
+        "operationId": "post_api_outreach_revisions",
+        "description": "Edit, regenerate, approve or revoke a draft. Approval alone never sends. The enqueue action requires explicit confirmation and may submit real email."
       }
     },
     "/api/outreach/messages/{id}/sync": {
@@ -746,7 +803,8 @@
               "enum": [
                 "bluecode-browser"
               ]
-            }
+            },
+            "description": "Required mutation header; use bluecode-browser."
           }
         ],
         "security": [
@@ -814,7 +872,12 @@
           "default": {
             "description": "Request rejected"
           }
-        }
+        },
+        "tags": [
+          "Outreach"
+        ],
+        "operationId": "post_api_outreach_messages_id_sync",
+        "description": "An empty JSON object synchronizes the Gmail thread. The reply action requires explicit confirmation and may send real email."
       }
     },
     "/api/mail/track/open/{token}.gif": {
@@ -838,7 +901,12 @@
           "default": {
             "description": "Request rejected"
           }
-        }
+        },
+        "tags": [
+          "Tracking"
+        ],
+        "operationId": "get_api_mail_track_open_token_gif",
+        "description": "Observe pixel load."
       }
     },
     "/api/mail/track/click/{token}/{link}": {
@@ -870,7 +938,12 @@
           "default": {
             "description": "Request rejected"
           }
-        }
+        },
+        "tags": [
+          "Tracking"
+        ],
+        "operationId": "get_api_mail_track_click_token_link",
+        "description": "Redirect stored link."
       }
     },
     "/api/outreach/track/open/{token}.gif": {
@@ -894,7 +967,12 @@
           "default": {
             "description": "Request rejected"
           }
-        }
+        },
+        "tags": [
+          "Tracking"
+        ],
+        "operationId": "get_api_outreach_track_open_token_gif",
+        "description": "Observe pixel load."
       }
     },
     "/api/outreach/track/click/{token}/{link}": {
@@ -926,7 +1004,12 @@
           "default": {
             "description": "Request rejected"
           }
-        }
+        },
+        "tags": [
+          "Tracking"
+        ],
+        "operationId": "get_api_outreach_track_click_token_link",
+        "description": "Redirect stored link."
       }
     },
     "/api/health": {
@@ -1019,7 +1102,8 @@
               }
             }
           }
-        }
+        },
+        "operationId": "get_api_health"
       }
     },
     "/api/ready": {
@@ -1124,9 +1208,17 @@
             }
           },
           "503": {
-            "description": "Database not ready"
+            "description": "Database not ready",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           }
-        }
+        },
+        "operationId": "get_api_ready"
       }
     },
     "/api/auth/register": {
@@ -1253,7 +1345,8 @@
               "enum": [
                 "bluecode-browser"
               ]
-            }
+            },
+            "description": "Required mutation header; use bluecode-browser."
           }
         ],
         "requestBody": {
@@ -1526,7 +1619,8 @@
               }
             }
           }
-        }
+        },
+        "operationId": "post_api_auth_register"
       }
     },
     "/api/auth/forgot-password": {
@@ -1626,7 +1720,8 @@
               "enum": [
                 "bluecode-browser"
               ]
-            }
+            },
+            "description": "Required mutation header; use bluecode-browser."
           }
         ],
         "requestBody": {
@@ -1649,7 +1744,8 @@
               }
             }
           }
-        }
+        },
+        "operationId": "post_api_auth_forgot_password"
       }
     },
     "/api/auth/verify-otp": {
@@ -1746,7 +1842,8 @@
               "enum": [
                 "bluecode-browser"
               ]
-            }
+            },
+            "description": "Required mutation header; use bluecode-browser."
           }
         ],
         "requestBody": {
@@ -1774,7 +1871,8 @@
               }
             }
           }
-        }
+        },
+        "operationId": "post_api_auth_verify_otp"
       }
     },
     "/api/auth/reset-password": {
@@ -1871,7 +1969,8 @@
               "enum": [
                 "bluecode-browser"
               ]
-            }
+            },
+            "description": "Required mutation header; use bluecode-browser."
           }
         ],
         "requestBody": {
@@ -1906,7 +2005,8 @@
               }
             }
           }
-        }
+        },
+        "operationId": "post_api_auth_reset_password"
       }
     },
     "/api/auth/login": {
@@ -2033,7 +2133,8 @@
               "enum": [
                 "bluecode-browser"
               ]
-            }
+            },
+            "description": "Required mutation header; use bluecode-browser."
           }
         ],
         "requestBody": {
@@ -2059,7 +2160,8 @@
               }
             }
           }
-        }
+        },
+        "operationId": "post_api_auth_login"
       }
     },
     "/api/auth/me": {
@@ -2186,7 +2288,8 @@
               ]
             }
           }
-        ]
+        ],
+        "operationId": "get_api_auth_me"
       }
     },
     "/api/auth/refresh": {
@@ -2297,9 +2400,11 @@
               "enum": [
                 "bluecode-browser"
               ]
-            }
+            },
+            "description": "Required mutation header; use bluecode-browser."
           }
-        ]
+        ],
+        "operationId": "post_api_auth_refresh"
       }
     },
     "/api/auth/logout": {
@@ -2406,9 +2511,11 @@
               "enum": [
                 "bluecode-browser"
               ]
-            }
+            },
+            "description": "Required mutation header; use bluecode-browser."
           }
-        ]
+        ],
+        "operationId": "post_api_auth_logout"
       }
     },
     "/api/startup": {
@@ -2517,7 +2624,8 @@
               }
             }
           }
-        }
+        },
+        "operationId": "get_api_startup"
       },
       "patch": {
         "summary": "Update startup",
@@ -2622,7 +2730,8 @@
               "enum": [
                 "bluecode-browser"
               ]
-            }
+            },
+            "description": "Required mutation header; use bluecode-browser."
           }
         ],
         "requestBody": {
@@ -2694,14 +2803,15 @@
               }
             }
           }
-        }
+        },
+        "operationId": "patch_api_startup"
       }
     },
     "/api/settings": {
       "get": {
         "summary": "Read settings",
         "tags": [
-          "Onboarding"
+          "Settings"
         ],
         "description": "",
         "security": [
@@ -2801,12 +2911,13 @@
               }
             }
           }
-        }
+        },
+        "operationId": "get_api_settings"
       },
       "patch": {
         "summary": "Update settings",
         "tags": [
-          "Onboarding"
+          "Settings"
         ],
         "description": "Workspace derived from authenticated session. Setup completion requires Founder name, company, product and problem solved.",
         "security": [
@@ -2906,7 +3017,8 @@
               "enum": [
                 "bluecode-browser"
               ]
-            }
+            },
+            "description": "Required mutation header; use bluecode-browser."
           }
         ],
         "requestBody": {
@@ -3012,7 +3124,8 @@
               }
             }
           }
-        }
+        },
+        "operationId": "patch_api_settings"
       }
     },
     "/api/icp": {
@@ -3128,7 +3241,8 @@
               ]
             }
           }
-        ]
+        ],
+        "operationId": "get_api_icp"
       },
       "put": {
         "summary": "Save current ICP",
@@ -3238,7 +3352,8 @@
               "enum": [
                 "bluecode-browser"
               ]
-            }
+            },
+            "description": "Required mutation header; use bluecode-browser."
           }
         ],
         "requestBody": {
@@ -3312,7 +3427,8 @@
               }
             }
           }
-        }
+        },
+        "operationId": "put_api_icp"
       }
     },
     "/api/icp/approve": {
@@ -3424,7 +3540,8 @@
               "enum": [
                 "bluecode-browser"
               ]
-            }
+            },
+            "description": "Required mutation header; use bluecode-browser."
           }
         ],
         "requestBody": {
@@ -3442,7 +3559,8 @@
               }
             }
           }
-        }
+        },
+        "operationId": "post_api_icp_approve"
       }
     },
     "/api/onboarding/complete": {
@@ -3554,9 +3672,11 @@
               "enum": [
                 "bluecode-browser"
               ]
-            }
+            },
+            "description": "Required mutation header; use bluecode-browser."
           }
-        ]
+        ],
+        "operationId": "post_api_onboarding_complete"
       }
     },
     "/api/onboarding/dismiss-trial": {
@@ -3667,9 +3787,11 @@
               "enum": [
                 "bluecode-browser"
               ]
-            }
+            },
+            "description": "Required mutation header; use bluecode-browser."
           }
-        ]
+        ],
+        "operationId": "post_api_onboarding_dismiss_trial"
       }
     },
     "/api/subscriptions/current": {
@@ -3771,7 +3893,8 @@
               }
             }
           }
-        }
+        },
+        "operationId": "get_api_subscriptions_current"
       }
     },
     "/api/subscriptions/claim-trial": {
@@ -3883,9 +4006,11 @@
               "enum": [
                 "bluecode-browser"
               ]
-            }
+            },
+            "description": "Required mutation header; use bluecode-browser."
           }
-        ]
+        ],
+        "operationId": "post_api_subscriptions_claim_trial"
       }
     },
     "/api/subscriptions/plans": {
@@ -3979,7 +4104,8 @@
               }
             }
           }
-        }
+        },
+        "operationId": "get_api_subscriptions_plans"
       }
     },
     "/api/subscriptions/history": {
@@ -4090,7 +4216,8 @@
               "default": 1
             }
           }
-        ]
+        ],
+        "operationId": "get_api_subscriptions_history"
       }
     },
     "/api/subscriptions/cancel": {
@@ -4202,9 +4329,11 @@
               "enum": [
                 "bluecode-browser"
               ]
-            }
+            },
+            "description": "Required mutation header; use bluecode-browser."
           }
-        ]
+        ],
+        "operationId": "post_api_subscriptions_cancel"
       }
     },
     "/api/billing/checkout": {
@@ -4221,7 +4350,14 @@
         ],
         "responses": {
           "503": {
-            "description": "PAYMENT_DISABLED"
+            "description": "PAYMENT_DISABLED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           }
         },
         "parameters": [
@@ -4243,9 +4379,11 @@
               "enum": [
                 "bluecode-browser"
               ]
-            }
+            },
+            "description": "Required mutation header; use bluecode-browser."
           }
-        ]
+        ],
+        "operationId": "post_api_billing_checkout"
       }
     },
     "/api/subscriptions/usage": {
@@ -4375,7 +4513,8 @@
               }
             }
           }
-        }
+        },
+        "operationId": "get_api_subscriptions_usage"
       }
     },
     "/api/icp/profiles": {
@@ -4481,7 +4620,8 @@
               ]
             }
           }
-        ]
+        ],
+        "operationId": "get_api_icp_profiles"
       },
       "post": {
         "summary": "Create ICP profile",
@@ -4591,7 +4731,8 @@
               "enum": [
                 "bluecode-browser"
               ]
-            }
+            },
+            "description": "Required mutation header; use bluecode-browser."
           }
         ],
         "requestBody": {
@@ -4665,7 +4806,8 @@
               }
             }
           }
-        }
+        },
+        "operationId": "post_api_icp_profiles"
       }
     },
     "/api/icp/profiles/{id}": {
@@ -4786,7 +4928,8 @@
               "enum": [
                 "bluecode-browser"
               ]
-            }
+            },
+            "description": "Required mutation header; use bluecode-browser."
           }
         ],
         "requestBody": {
@@ -4873,7 +5016,8 @@
               }
             }
           }
-        }
+        },
+        "operationId": "put_api_icp_profiles_id"
       }
     },
     "/api/icp/profiles/{id}/approve": {
@@ -4994,7 +5138,8 @@
               "enum": [
                 "bluecode-browser"
               ]
-            }
+            },
+            "description": "Required mutation header; use bluecode-browser."
           }
         ],
         "requestBody": {
@@ -5015,7 +5160,8 @@
               }
             }
           }
-        }
+        },
+        "operationId": "post_api_icp_profiles_id_approve"
       }
     },
     "/api/prospects/discover": {
@@ -5036,7 +5182,8 @@
             "required": true,
             "schema": {
               "type": "string"
-            }
+            },
+            "description": "Required mutation header; use bluecode-browser."
           }
         ],
         "responses": {
@@ -5051,28 +5198,84 @@
             }
           },
           "400": {
-            "description": "Request refused or unavailable"
+            "description": "Request refused or unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           },
           "401": {
-            "description": "Request refused or unavailable"
+            "description": "Request refused or unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           },
           "403": {
-            "description": "Request refused or unavailable"
+            "description": "Request refused or unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           },
           "404": {
-            "description": "Request refused or unavailable"
+            "description": "Request refused or unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           },
           "409": {
-            "description": "Request refused or unavailable"
+            "description": "Request refused or unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           },
           "423": {
-            "description": "Request refused or unavailable"
+            "description": "Request refused or unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           },
           "429": {
-            "description": "Request refused or unavailable"
+            "description": "Request refused or unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           },
           "503": {
-            "description": "Request refused or unavailable"
+            "description": "Request refused or unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           }
         },
         "requestBody": {
@@ -5108,7 +5311,9 @@
               }
             }
           }
-        }
+        },
+        "operationId": "post_api_prospects_discover",
+        "description": "Queue an approved ICP search. HTTP 202 acknowledges submission, not completion. In development, requestedCount may replace batchSize; a 10-result search reserves 25 units and requires a version-8 request UUID."
       }
     },
     "/api/prospects/discovery-jobs/{id}": {
@@ -5145,30 +5350,88 @@
             }
           },
           "400": {
-            "description": "Request refused or unavailable"
+            "description": "Request refused or unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           },
           "401": {
-            "description": "Request refused or unavailable"
+            "description": "Request refused or unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           },
           "403": {
-            "description": "Request refused or unavailable"
+            "description": "Request refused or unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           },
           "404": {
-            "description": "Request refused or unavailable"
+            "description": "Request refused or unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           },
           "409": {
-            "description": "Request refused or unavailable"
+            "description": "Request refused or unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           },
           "423": {
-            "description": "Request refused or unavailable"
+            "description": "Request refused or unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           },
           "429": {
-            "description": "Request refused or unavailable"
+            "description": "Request refused or unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           },
           "503": {
-            "description": "Request refused or unavailable"
+            "description": "Request refused or unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           }
-        }
+        },
+        "operationId": "get_api_prospects_discovery_jobs_id",
+        "description": "Read stored progress."
       }
     },
     "/api/prospects/discovery-jobs/{id}/cancel": {
@@ -5198,7 +5461,8 @@
             "required": true,
             "schema": {
               "type": "string"
-            }
+            },
+            "description": "Required mutation header; use bluecode-browser."
           }
         ],
         "responses": {
@@ -5213,30 +5477,88 @@
             }
           },
           "400": {
-            "description": "Request refused or unavailable"
+            "description": "Request refused or unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           },
           "401": {
-            "description": "Request refused or unavailable"
+            "description": "Request refused or unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           },
           "403": {
-            "description": "Request refused or unavailable"
+            "description": "Request refused or unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           },
           "404": {
-            "description": "Request refused or unavailable"
+            "description": "Request refused or unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           },
           "409": {
-            "description": "Request refused or unavailable"
+            "description": "Request refused or unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           },
           "423": {
-            "description": "Request refused or unavailable"
+            "description": "Request refused or unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           },
           "429": {
-            "description": "Request refused or unavailable"
+            "description": "Request refused or unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           },
           "503": {
-            "description": "Request refused or unavailable"
+            "description": "Request refused or unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           }
-        }
+        },
+        "operationId": "post_api_prospects_discovery_jobs_id_cancel",
+        "description": "Cancel undispatched work."
       }
     },
     "/api/prospects": {
@@ -5309,30 +5631,88 @@
             }
           },
           "400": {
-            "description": "Request refused or unavailable"
+            "description": "Request refused or unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           },
           "401": {
-            "description": "Request refused or unavailable"
+            "description": "Request refused or unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           },
           "403": {
-            "description": "Request refused or unavailable"
+            "description": "Request refused or unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           },
           "404": {
-            "description": "Request refused or unavailable"
+            "description": "Request refused or unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           },
           "409": {
-            "description": "Request refused or unavailable"
+            "description": "Request refused or unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           },
           "423": {
-            "description": "Request refused or unavailable"
+            "description": "Request refused or unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           },
           "429": {
-            "description": "Request refused or unavailable"
+            "description": "Request refused or unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           },
           "503": {
-            "description": "Request refused or unavailable"
+            "description": "Request refused or unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           }
-        }
+        },
+        "operationId": "get_api_prospects",
+        "description": "List persisted companies."
       }
     },
     "/api/prospects/{id}": {
@@ -5414,30 +5794,88 @@
             }
           },
           "400": {
-            "description": "Request refused or unavailable"
+            "description": "Request refused or unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           },
           "401": {
-            "description": "Request refused or unavailable"
+            "description": "Request refused or unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           },
           "403": {
-            "description": "Request refused or unavailable"
+            "description": "Request refused or unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           },
           "404": {
-            "description": "Request refused or unavailable"
+            "description": "Request refused or unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           },
           "409": {
-            "description": "Request refused or unavailable"
+            "description": "Request refused or unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           },
           "423": {
-            "description": "Request refused or unavailable"
+            "description": "Request refused or unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           },
           "429": {
-            "description": "Request refused or unavailable"
+            "description": "Request refused or unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           },
           "503": {
-            "description": "Request refused or unavailable"
+            "description": "Request refused or unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           }
-        }
+        },
+        "operationId": "get_api_prospects_id",
+        "description": "Company by prospect ID."
       }
     },
     "/api/prospects/{id}/intelligence": {
@@ -5519,30 +5957,88 @@
             }
           },
           "400": {
-            "description": "Request refused or unavailable"
+            "description": "Request refused or unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           },
           "401": {
-            "description": "Request refused or unavailable"
+            "description": "Request refused or unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           },
           "403": {
-            "description": "Request refused or unavailable"
+            "description": "Request refused or unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           },
           "404": {
-            "description": "Request refused or unavailable"
+            "description": "Request refused or unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           },
           "409": {
-            "description": "Request refused or unavailable"
+            "description": "Request refused or unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           },
           "423": {
-            "description": "Request refused or unavailable"
+            "description": "Request refused or unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           },
           "429": {
-            "description": "Request refused or unavailable"
+            "description": "Request refused or unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           },
           "503": {
-            "description": "Request refused or unavailable"
+            "description": "Request refused or unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           }
-        }
+        },
+        "operationId": "get_api_prospects_id_intelligence",
+        "description": "History by prospect ID."
       }
     },
     "/api/prospects/{id}/decision-makers": {
@@ -5572,7 +6068,8 @@
             "required": true,
             "schema": {
               "type": "string"
-            }
+            },
+            "description": "Required mutation header; use bluecode-browser."
           }
         ],
         "requestBody": {
@@ -5624,21 +6121,58 @@
             }
           },
           "400": {
-            "description": "Invalid identifiers"
+            "description": "Invalid identifiers",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           },
           "401": {
-            "description": "Authentication required"
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           },
           "403": {
-            "description": "Founder owner and CSRF required"
+            "description": "Founder owner and CSRF required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           },
           "423": {
-            "description": "Missing grant or verified pricing"
+            "description": "Missing grant or verified pricing",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           },
           "503": {
-            "description": "Lookup unconfirmed"
+            "description": "Lookup unconfirmed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           }
-        }
+        },
+        "operationId": "post_api_prospects_id_decision_makers",
+        "description": "Request one evaluation-bound Hunter Domain Search."
       },
       "get": {
         "summary": "Eligible company contacts",
@@ -5718,37 +6252,95 @@
             }
           },
           "400": {
-            "description": "Request refused or unavailable"
+            "description": "Request refused or unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           },
           "401": {
-            "description": "Request refused or unavailable"
+            "description": "Request refused or unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           },
           "403": {
-            "description": "Request refused or unavailable"
+            "description": "Request refused or unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           },
           "404": {
-            "description": "Request refused or unavailable"
+            "description": "Request refused or unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           },
           "409": {
-            "description": "Request refused or unavailable"
+            "description": "Request refused or unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           },
           "423": {
-            "description": "Request refused or unavailable"
+            "description": "Request refused or unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           },
           "429": {
-            "description": "Request refused or unavailable"
+            "description": "Request refused or unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           },
           "503": {
-            "description": "Request refused or unavailable"
+            "description": "Request refused or unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           }
-        }
+        },
+        "operationId": "get_api_prospects_id_decision_makers",
+        "description": "Eligible company contacts."
       }
     },
     "/api/leads": {
       "get": {
         "summary": "Qualified evaluations",
         "tags": [
-          "Discovery"
+          "Leads"
         ],
         "security": [
           {
@@ -5814,37 +6406,95 @@
             }
           },
           "400": {
-            "description": "Request refused or unavailable"
+            "description": "Request refused or unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           },
           "401": {
-            "description": "Request refused or unavailable"
+            "description": "Request refused or unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           },
           "403": {
-            "description": "Request refused or unavailable"
+            "description": "Request refused or unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           },
           "404": {
-            "description": "Request refused or unavailable"
+            "description": "Request refused or unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           },
           "409": {
-            "description": "Request refused or unavailable"
+            "description": "Request refused or unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           },
           "423": {
-            "description": "Request refused or unavailable"
+            "description": "Request refused or unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           },
           "429": {
-            "description": "Request refused or unavailable"
+            "description": "Request refused or unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           },
           "503": {
-            "description": "Request refused or unavailable"
+            "description": "Request refused or unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           }
-        }
+        },
+        "operationId": "get_api_leads",
+        "description": "Qualified evaluations."
       }
     },
     "/api/leads/{id}": {
       "get": {
         "summary": "Lead by evaluation ID",
         "tags": [
-          "Discovery"
+          "Leads"
         ],
         "security": [
           {
@@ -5919,37 +6569,95 @@
             }
           },
           "400": {
-            "description": "Request refused or unavailable"
+            "description": "Request refused or unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           },
           "401": {
-            "description": "Request refused or unavailable"
+            "description": "Request refused or unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           },
           "403": {
-            "description": "Request refused or unavailable"
+            "description": "Request refused or unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           },
           "404": {
-            "description": "Request refused or unavailable"
+            "description": "Request refused or unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           },
           "409": {
-            "description": "Request refused or unavailable"
+            "description": "Request refused or unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           },
           "423": {
-            "description": "Request refused or unavailable"
+            "description": "Request refused or unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           },
           "429": {
-            "description": "Request refused or unavailable"
+            "description": "Request refused or unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           },
           "503": {
-            "description": "Request refused or unavailable"
+            "description": "Request refused or unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           }
-        }
+        },
+        "operationId": "get_api_leads_id",
+        "description": "Lead by evaluation ID."
       }
     },
     "/api/decision-makers": {
       "get": {
         "summary": "Companies with contacts",
         "tags": [
-          "Discovery"
+          "Decision Makers"
         ],
         "security": [
           {
@@ -6015,37 +6723,95 @@
             }
           },
           "400": {
-            "description": "Request refused or unavailable"
+            "description": "Request refused or unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           },
           "401": {
-            "description": "Request refused or unavailable"
+            "description": "Request refused or unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           },
           "403": {
-            "description": "Request refused or unavailable"
+            "description": "Request refused or unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           },
           "404": {
-            "description": "Request refused or unavailable"
+            "description": "Request refused or unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           },
           "409": {
-            "description": "Request refused or unavailable"
+            "description": "Request refused or unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           },
           "423": {
-            "description": "Request refused or unavailable"
+            "description": "Request refused or unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           },
           "429": {
-            "description": "Request refused or unavailable"
+            "description": "Request refused or unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           },
           "503": {
-            "description": "Request refused or unavailable"
+            "description": "Request refused or unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           }
-        }
+        },
+        "operationId": "get_api_decision_makers",
+        "description": "Companies with contacts."
       }
     },
     "/api/decision-makers/{id}": {
       "patch": {
         "summary": "Choose primary contact",
         "tags": [
-          "Discovery"
+          "Decision Makers"
         ],
         "security": [
           {
@@ -6068,7 +6834,8 @@
             "required": true,
             "schema": {
               "type": "string"
-            }
+            },
+            "description": "Required mutation header; use bluecode-browser."
           }
         ],
         "responses": {
@@ -6088,28 +6855,84 @@
             }
           },
           "400": {
-            "description": "Request refused or unavailable"
+            "description": "Request refused or unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           },
           "401": {
-            "description": "Request refused or unavailable"
+            "description": "Request refused or unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           },
           "403": {
-            "description": "Request refused or unavailable"
+            "description": "Request refused or unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           },
           "404": {
-            "description": "Request refused or unavailable"
+            "description": "Request refused or unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           },
           "409": {
-            "description": "Request refused or unavailable"
+            "description": "Request refused or unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           },
           "423": {
-            "description": "Request refused or unavailable"
+            "description": "Request refused or unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           },
           "429": {
-            "description": "Request refused or unavailable"
+            "description": "Request refused or unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           },
           "503": {
-            "description": "Request refused or unavailable"
+            "description": "Request refused or unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           }
         },
         "requestBody": {
@@ -6138,7 +6961,9 @@
               }
             }
           }
-        }
+        },
+        "operationId": "patch_api_decision_makers_id",
+        "description": "Choose primary contact."
       }
     },
     "/api/mail/auth/status": {
@@ -6232,7 +7057,9 @@
               }
             }
           }
-        }
+        },
+        "operationId": "get_api_mail_auth_status",
+        "description": "Read Gmail mailbox status."
       }
     },
     "/api/mail/auth/connect": {
@@ -6326,9 +7153,12 @@
               "enum": [
                 "bluecode-browser"
               ]
-            }
+            },
+            "description": "Required mutation header; use bluecode-browser."
           }
-        ]
+        ],
+        "operationId": "post_api_mail_auth_connect",
+        "description": "Start Gmail OAuth."
       }
     },
     "/api/mail/auth/callback": {
@@ -6450,7 +7280,9 @@
               "type": "string"
             }
           }
-        ]
+        ],
+        "operationId": "get_api_mail_auth_callback",
+        "description": "Complete Gmail OAuth."
       }
     },
     "/api/mail/auth/disconnect": {
@@ -6532,9 +7364,12 @@
               "enum": [
                 "bluecode-browser"
               ]
-            }
+            },
+            "description": "Required mutation header; use bluecode-browser."
           }
-        ]
+        ],
+        "operationId": "post_api_mail_auth_disconnect",
+        "description": "Disconnect Gmail and request Google revocation once."
       }
     },
     "/api/prospects/{id}/company-evidence": {
@@ -6563,7 +7398,12 @@
           "default": {
             "description": "Request rejected or unconfirmed"
           }
-        }
+        },
+        "tags": [
+          "Discovery"
+        ],
+        "operationId": "get_api_prospects_id_company_evidence",
+        "description": "Read staged Founder evidence and version (development only)."
       },
       "put": {
         "summary": "Stage at least one Founder fact with a public HTTPS citation (development only)",
@@ -6586,7 +7426,8 @@
               "enum": [
                 "bluecode-browser"
               ]
-            }
+            },
+            "description": "Required mutation header; use bluecode-browser."
           }
         ],
         "security": [
@@ -6663,7 +7504,12 @@
               }
             }
           }
-        }
+        },
+        "tags": [
+          "Discovery"
+        ],
+        "operationId": "put_api_prospects_id_company_evidence",
+        "description": "Stage at least one Founder fact with a public HTTPS citation (development only)."
       }
     },
     "/api/prospects/{id}/re-evaluate": {
@@ -6688,7 +7534,8 @@
               "enum": [
                 "bluecode-browser"
               ]
-            }
+            },
+            "description": "Required mutation header; use bluecode-browser."
           }
         ],
         "security": [
@@ -6738,7 +7585,12 @@
               }
             }
           }
-        }
+        },
+        "tags": [
+          "Discovery"
+        ],
+        "operationId": "post_api_prospects_id_re_evaluate",
+        "description": "Request eligible insufficient-data recovery on the approved revision (development only)."
       }
     }
   },
@@ -6747,12 +7599,14 @@
       "accessCookie": {
         "type": "apiKey",
         "in": "cookie",
-        "name": "bc_access"
+        "name": "bc_access",
+        "description": "HTTP-only session cookie managed by the browser; do not paste session secrets into shared documentation."
       },
       "refreshCookie": {
         "type": "apiKey",
         "in": "cookie",
-        "name": "bc_refresh"
+        "name": "bc_refresh",
+        "description": "HTTP-only session cookie managed by the browser; do not paste session secrets into shared documentation."
       }
     },
     "schemas": {
@@ -6896,5 +7750,63 @@
         }
       }
     }
-  }
+  },
+  "tags": [
+    {
+      "name": "Core",
+      "description": "Service health and readiness"
+    },
+    {
+      "name": "Identity",
+      "description": "Authentication and account recovery"
+    },
+    {
+      "name": "Onboarding",
+      "description": "Startup profile and onboarding"
+    },
+    {
+      "name": "Settings",
+      "description": "Workspace preferences"
+    },
+    {
+      "name": "ICP",
+      "description": "Ideal customer profiles and approval"
+    },
+    {
+      "name": "Subscription",
+      "description": "Plans, billing and usage"
+    },
+    {
+      "name": "Discovery",
+      "description": "Company discovery, job control and evidence"
+    },
+    {
+      "name": "Leads",
+      "description": "Qualified company reads"
+    },
+    {
+      "name": "Decision Makers",
+      "description": "Contact review and selection"
+    },
+    {
+      "name": "Outreach",
+      "description": "Draft generation, approval and explicit delivery"
+    },
+    {
+      "name": "Follow-ups",
+      "description": "Sequence review and explicit delivery"
+    },
+    {
+      "name": "Gmail",
+      "description": "Mailbox authorization"
+    },
+    {
+      "name": "Tracking",
+      "description": "Public tracking endpoints"
+    },
+    {
+      "name": "Analytics",
+      "description": "Dashboard, pipeline and reports"
+    }
+  ]
 }
